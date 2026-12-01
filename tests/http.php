@@ -58,6 +58,9 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'wrong']); verify($r['status'] === 422, 'HTTP invalid login rejected');
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 303, 'HTTP valid login redirects');
         $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
+        require_once __DIR__ . '/remember-http.php';
+        run_remember_checks($request, $token, $cookies);
+        $r = $request('/index.php'); $csrf = $token($r['body']);
         $productionTables = ['users', 'productions', 'jobs', 'materials', 'documents', 'file_versions', 'production_access']; $beforeBranding = [];
         foreach ($productionTables as $table) $beforeBranding[$table] = all('SELECT * FROM ' . $table . ' ORDER BY 1, 2');
         $configHash = hash_file('sha256', $configPath);
