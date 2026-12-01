@@ -27,7 +27,7 @@ Fehlanmeldungen werden pro E-Mail und Quell-IP begrenzt. Hinter einem Proxy zäh
 ## Technische Grenzen
 
 - Frequenzkoordinationen und Workbench-Projekte werden archiviert und versioniert; die App berechnet keine Funkfrequenzen und bearbeitet keine proprietären Dateien.
-- Ein Dateiupload pro Formular. Kein resumierbarer oder Chunk-Upload.
+- Bis zu 20 neue Dokumente je Upload; für eine neue Version genau eine Datei. Kein resumierbarer oder Chunk-Upload. Die maximale Anfragegröße des Servers gilt zusätzlich zur Dateigröße.
 - Keine Malware-Prüfung integriert. Die App führt Uploads nicht aus; Originaldateien bleiben Downloadmaterial.
 - Vorschau für PNG, JPG, GIF, WebP und PDF über den Browser. HTML, SVG und andere Formate werden als Anhang ausgeliefert.
 - Druck-/PDF-Ausgabe nutzt den Browserdruck der geöffneten Produktions-/Unterjobseite, keinen separaten PDF-Renderer.
@@ -57,3 +57,16 @@ Alle Benutzerrollen können unter **Mein Konto** ein eigenes Profilbild hochlade
 Die Originaldateien liegen im bestehenden privaten Dateispeicher, die Zuordnung zum Konto in der vorhandenen Einstellungsablage. Dafür ist keine Schemaänderung und keine Neuinstallation nötig. Profilbilder werden nur nach Anmeldung und ausschließlich für das eigene Konto ausgeliefert; eine frei erreichbare Profilbild-URL gibt es nicht. Freelancer können ihr persönliches Bild ändern, erhalten dadurch aber keine Bearbeitungsrechte an Produktionen.
 
 Ersetzen und Entfernen ändern die Zuordnung; bisherige Dateiblöcke werden wie bei Firmenlogos vorsorglich behalten. Datenbank und vollständiger Dateispeicher bleiben deshalb gemeinsam Teil des Backups.
+
+
+## Gewerk-Vorlagen, Künstler-Rider und Dateiablage
+
+Administratoren pflegen die **Gewerk-Vorlagen** unter Einstellungen. Name und zugehöriges Gewerk können geändert, Vorlagen ergänzt oder entfernt werden. Bei einer Produktion legt ein Klick auf eine Vorlage den Unterjob mit deren Namen an; im erweiterten Formular kann optional ein eigener Name angegeben werden. Vorlagenänderungen benennen bestehende Jobs nicht um.
+
+Technical Rider sind hochgeladene Dokumente, die beispielsweise von einem Künstler oder einer Band geliefert werden. **Rider-PDF hinzufügen** öffnet den Datei-Upload mit vorausgewählter Kategorie. Bestehende Texte aus dem früheren Rider-Feld bleiben als weitere technische Notizen sichtbar und editierbar, werden beim Duplizieren mitgenommen und bei älteren Formularen nicht gelöscht.
+
+Neue Dateien können per Drag-and-Drop oder Dateiauswahl einzeln oder in Gruppen bis 20 Dateien hinzugefügt werden. Jede Datei bekommt einen eigenen Dokumenteintrag. Namen werden standardmäßig aus Dateinamen übernommen. Die automatische Kategorisierung verwendet Dateityp, bekannte Endungen und Begriffe im Dateinamen; uneindeutige Dateien landen bei „Weitere Dokumente“. Browser-Vorschlag und Server verwenden dieselben Regeln. Ein ausgewählter manueller Wert hat Vorrang. Namen und Kategorien lassen sich später am Dokument ändern, ohne Dateien oder Versionshistorie zu ersetzen. Neue Versionen behalten die korrigierte Kategorie.
+
+Für ein Dateiversions-Update bleibt es bei genau einer Datei. Ungültige Mehrfachuploads werden vor dem Speichern geprüft; bei Fehlern beim Speichern wird die ganze Gruppe zurückgerollt. Große Dateien einzeln senden, da PHP/Webserver die Gesamtgröße einer Anfrage zusätzlich begrenzen. `.user.ini` lässt PHP bis zu 100 Dateiteile entgegennehmen; die Anwendung begrenzt auf 20, damit zu große Gruppen nicht unbemerkt nur teilweise übernommen werden.
+
+Diese Erweiterungen verwenden die vorhandenen Tabellen und die private Instanzeinstellung für Gewerk-Vorlagen. Keine Neuinstallation und kein Schemaimport erforderlich. Programmdateien aktualisieren und private Konfiguration, Abschlussmarkierung sowie Dateispeicher erhalten.

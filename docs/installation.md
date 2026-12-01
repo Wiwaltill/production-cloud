@@ -75,8 +75,8 @@ Eine verfügbare PHP-8.2+-CLI auswählen. Installationspasswort sicher aufbewahr
 ## Funktionstest nach Installation
 
 1. Als Administrator anmelden, eigenes Passwort ändern, Firmenprofil setzen.
-2. Produktion „Weihnachtsmarkt 2026“ mit drei Unterjobs „Dach“, „Beschallung“ und „Licht“ anlegen.
-3. Unter Dach Materialposition und Vectorworks-Datei hochladen; unter Licht grandMA-Datei und unter Beschallung WING-/Shure-Dateien ablegen. Ein PDF als Rider hochladen und einen Rider-Text speichern.
+2. Produktion „Weihnachtsmarkt 2026“ anlegen und über die Schnellauswahl drei Unterjobs „Dach“, „Beschallung“ und „Licht“ ohne eigenen Namen erstellen.
+3. Unter Dach Materialposition und Vectorworks-Datei hochladen; unter Licht grandMA-Datei und unter Beschallung WING-/Shure-Dateien ablegen. Ein Künstler-PDF über „Rider-PDF hinzufügen“ hochladen. Mehrere Dateien per Drag-and-Drop ablegen und vorgeschlagene Kategorien prüfen.
 4. Neue Version eines Dokuments hochladen; beide Downloads überprüfen. Bild/PDF in neuem Tab öffnen.
 5. Freelancer anlegen und genau diese Produktion freigeben. In separater Browsersitzung anmelden und Passwort ändern. Lesezugriff prüfen; andere Produktionen dürfen auch per direkter URL nicht erreichbar sein.
 6. Produktion mit optionalen Dateien für das Folgejahr duplizieren. Prüfen, dass Original und Historie erhalten bleiben und keine Freelancer-Freigabe übernommen wurde.
