@@ -68,7 +68,14 @@ function infer_document_category(string $name, string $mime): string {
     return 'other';
 }
 function document_title(string $name): string {
-    return preg_match('/^.{1,200}/us', $name, $match) ? $match[0] : 'Datei';
+    $characters = preg_split('//u', $name, -1, PREG_SPLIT_NO_EMPTY);
+    if ($characters === false) return 'Datei';
+    $title = '';
+    foreach ($characters as $character) {
+        if (strlen($title . $character) > 200) break;
+        $title .= $character;
+    }
+    return $title ?: 'Datei';
 }
 function document_uploads_received(): array {
     $file = $_FILES['file'] ?? null;
