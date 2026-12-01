@@ -43,7 +43,11 @@ function run_http_checks(string $configPath): void {
             $result = file_get_contents($base . $path, false, $context);
             if ($result === false) throw new RuntimeException('HTTP request failed: ' . $path);
             $responseHeaders = $http_response_header;
-            foreach ($responseHeaders as $header) if (preg_match('/^Set-Cookie:\s*([^=]+)=([^;]*)/i', $header, $match)) $cookies[$match[1]] = $match[2];
+            foreach ($responseHeaders as $header) if (preg_match('/^Set-Cookie:\s*([^=]+)=([^;]*)/i', $header, $match)) {
+                $expired = preg_match('/;\s*Max-Age=(-?\d+)/i', $header, $age) && (int)$age[1] <= 0;
+                if (preg_match('/;\s*Expires=([^;]+)/i', $header, $expiry) && strtotime($expiry[1]) <= time()) $expired = true;
+                if ($expired) unset($cookies[$match[1]]); else $cookies[$match[1]] = $match[2];
+            }
             preg_match('/HTTP\/\S+ (\d+)/', $responseHeaders[0], $status);
             // The server is a separate process; do not reuse cached local file stats.
             clearstatcache();
