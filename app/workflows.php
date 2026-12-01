@@ -136,3 +136,34 @@ function document_uploads_received(): array {
     foreach ($indices as $i) $files[] = validate_received_upload(['name' => $file['name'][$i], 'tmp_name' => $file['tmp_name'][$i], 'error' => $file['error'][$i], 'size' => $file['size'][$i]]);
     return $files;
 }
+
+function used_job_templates(array $jobs, array $templates): array {
+    if (!$jobs) return [];
+    $keys = array_map(fn($job) => 'job_template_' . $job['id'], $jobs);
+    $metadata = array_column(all('SELECT setting_key, setting_value FROM settings WHERE setting_key IN (' . implode(',', array_fill(0, count($keys), '?')) . ')', $keys), 'setting_value', 'setting_key');
+    $used = [];
+    foreach ($templates as $template) foreach ($jobs as $job) {
+        $source = $metadata['job_template_' . $job['id']] ?? null;
+        if ($source === $template['id'] || ($source === null && $job['discipline'] === $template['discipline'] && $job['title'] === $template['name'])) { $used[$template['id']] = (int)$job['id']; break; }
+    }
+    return $used;
+}
+function create_production_job(array $p): bool {
+    $templates = active_job_templates();
+    [$title, $discipline] = new_job_values($templates, disciplines());
+    $templateId = text_input('template_id', 32);
+    $notes = text_input('notes', 200000); $rider = text_input('rider', 200000);
+    db()->beginTransaction();
+    try {
+        if (!one('SELECT id FROM productions WHERE id = ? FOR UPDATE', [$p['id']])) fail(404, 'Produktion nicht gefunden.');
+        $jobs = all('SELECT * FROM jobs WHERE production_id = ? ORDER BY id', [$p['id']]);
+        $used = used_job_templates($jobs, $templates);
+        $created = $templateId === '' || !isset($used[$templateId]);
+        if ($created) {
+            query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$p['id'], $title, $discipline, $notes, $rider]);
+            $id = (int)db()->lastInsertId();
+            if ($templateId !== '') setting_write('job_template_' . $id, $templateId);
+        }
+        db()->commit(); return $created;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+}

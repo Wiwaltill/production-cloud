@@ -78,7 +78,10 @@ function delete_production_scope(array $p, ?array $j): bool {
             }
             query('DELETE FROM documents WHERE ' . $where, $params);
             $jobs = $j ? [$j] : all('SELECT id FROM jobs WHERE production_id = ?', [$p['id']]);
-            foreach ($jobs as $job) query('DELETE FROM materials WHERE job_id = ?', [$job['id']]);
+            foreach ($jobs as $job) {
+                query('DELETE FROM materials WHERE job_id = ?', [$job['id']]);
+                query('DELETE FROM settings WHERE setting_key = ?', ['job_template_' . $job['id']]);
+            }
             if ($j) query('DELETE FROM jobs WHERE id = ? AND production_id = ?', [$j['id'], $p['id']]);
             else {
                 query('DELETE FROM jobs WHERE production_id = ?', [$p['id']]);
