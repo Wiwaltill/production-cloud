@@ -1,7 +1,9 @@
+import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, applyUploadedDocuments} from './upload-tools.mjs';
 
 document.documentElement.classList.add('js');
+bindJobCreation(document);
 
 // Core actions remain usable without JavaScript.
 document.addEventListener('click', event => {
@@ -11,7 +13,7 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('submit', event => {
   const form = event.target;
-  if (form.method.toLowerCase() !== 'post') return;
+  if (event.defaultPrevented || form.method.toLowerCase() !== 'post') return;
   if (form.matches('[data-document-upload], [data-document-delete]') && window.XMLHttpRequest && window.FormData) {
     event.preventDefault();
     void uploadDocumentForm(form);
