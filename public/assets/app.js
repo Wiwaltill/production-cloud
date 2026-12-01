@@ -98,3 +98,14 @@ document.addEventListener('click', event => {
   const remove = event.target.closest('[data-remove-template]');
   if (remove) remove.closest('.template-row').remove();
 });
+
+document.addEventListener('click', event => {
+  const add = event.target.closest('[data-add-discipline]');
+  if (add) {
+    const form = add.closest('form');
+    if (form.querySelectorAll('.discipline-row').length >= 100) return;
+    form.querySelector('[data-discipline-rows]').append(document.querySelector('#discipline-row').content.cloneNode(true));
+  }
+  const remove = event.target.closest('[data-remove-discipline]');
+  if (remove) remove.closest('.discipline-row').remove();
+});
