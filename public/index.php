@@ -31,7 +31,19 @@ try {
         try { handle_action($user); }
         catch (InvalidArgumentException $ex) { $error = $ex->getMessage(); http_response_code(422); }
     }
-    if (!$user) { render_login($error); exit; }
+    if (!$user) {
+        if ($page === 'avatar') fail(401, 'Bitte zuerst anmelden.');
+        render_login($error); exit;
+    }
+    if ($page === 'avatar') {
+        if (isset($_GET['user_id']) && (int)$_GET['user_id'] !== (int)$user['id']) fail(403, 'Profilbilder sind nur für das eigene Konto abrufbar.');
+        $key = user_avatar_key((int)$user['id']);
+        if ($key === '') fail(404, 'Kein Profilbild hinterlegt.');
+        $path = storage_path($key);
+        if (!is_file($path)) fail(404, 'Profilbild nicht gefunden.');
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+        stream_file($path, 'Profilbild', $mime ?: 'application/octet-stream', true);
+    }
     if ($user['must_change_password']) $page = 'account';
     if ($page === 'download') {
         $v = one('SELECT v.*, d.production_id FROM file_versions v JOIN documents d ON d.id = v.document_id WHERE v.id = ?', [(int)($_GET['version'] ?? 0)]);
