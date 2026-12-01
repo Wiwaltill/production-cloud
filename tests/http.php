@@ -30,7 +30,7 @@ function run_http_checks(string $configPath): void {
                     $boundary = 'ProductionCloudTest' . bin2hex(random_bytes(6));
                     $headers[] = 'Content-Type: multipart/form-data; boundary=' . $boundary;
                     foreach ($post as $key => $value) $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"$key\"\r\n\r\n$value\r\n";
-                    $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" . $file['name'] . "\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $file['content'] . "\r\n--$boundary--\r\n";
+                    $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"" . ($file['field'] ?? 'file') . "\"; filename=\"" . $file['name'] . "\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $file['content'] . "\r\n--$boundary--\r\n";
                 } else { $headers[] = 'Content-Type: application/x-www-form-urlencoded'; $body = http_build_query($post); }
             }
             $context = stream_context_create(['http' => ['method' => $post === null ? 'GET' : 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 30]]);
@@ -47,6 +47,31 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'wrong']); verify($r['status'] === 422, 'HTTP invalid login rejected');
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 303, 'HTTP valid login redirects');
         $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
+        $productionTables = ['users', 'productions', 'jobs', 'materials', 'documents', 'file_versions', 'production_access']; $beforeBranding = [];
+        foreach ($productionTables as $table) $beforeBranding[$table] = all('SELECT * FROM ' . $table . ' ORDER BY 1, 2');
+        $configHash = hash_file('sha256', $configPath);
+        $oldLogo = settings()['logo'];
+        // A genuine RGBA PNG: wider than 4096 pixels and larger than 2 MiB.
+        $chunk = fn(string $type, string $data): string => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
+        $scanlines = ''; for ($row = 0; $row < 128; $row++) $scanlines .= "\0" . random_bytes(5000 * 4);
+        $png = "\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', 5000, 128, 8, 6, 0, 0, 0)) . $chunk('IDAT', gzcompress($scanlines)) . $chunk('IEND', '');
+        verify(strlen($png) > 2 * 1024 * 1024, 'Logo regression fixture exceeds previous 2 MiB limit');
+        $branding = ['action' => 'settings', 'csrf' => $csrf, 'app_name' => 'Tour Workspace', 'company_name' => 'Test Veranstaltungstechnik', 'accent' => '#334455'];
+        $r = $request('/index.php?page=settings', $branding, ['field' => 'logo', 'name' => 'firma.png', 'content' => $png]);
+        verify($r['status'] === 303, 'Large PNG logo with width over 4096 pixels is accepted');
+        $brand = settings(); verify($brand['app_name'] === 'Tour Workspace' && $brand['company_name'] === 'Test Veranstaltungstechnik', 'WebApp and company names saved independently');
+        verify(hash_file('sha256', storage_path($brand['logo'])) === hash('sha256', $png), 'Large PNG logo is stored without conversion or loss');
+        verify(is_file(storage_path($oldLogo)), 'Previous logo blob is retained');
+        $r = $request('/index.php?page=logo'); verify($r['status'] === 200 && $r['body'] === $png, 'Large logo can be retrieved byte-for-byte');
+        $r = $request('/index.php?page=settings'); verify(str_contains($r['body'], '<title>Tour Workspace · Test Veranstaltungstechnik</title>'), 'Workspace title renders both independent names');
+        $beforeInvalid = all('SELECT * FROM settings ORDER BY setting_key');
+        $r = $request('/index.php?page=settings', array_replace($branding, ['app_name' => 'Should not save']), ['field' => 'logo', 'name' => 'invalid.png', 'content' => '<html>not an image</html>']);
+        verify($r['status'] === 422 && all('SELECT * FROM settings ORDER BY setting_key') === $beforeInvalid, 'Invalid logo cannot partially overwrite branding');
+        unset($branding['app_name']); $branding['company_name'] = 'Neue Firma';
+        $r = $request('/index.php?page=settings', $branding); verify($r['status'] === 303 && settings()['app_name'] === 'Tour Workspace' && settings()['company_name'] === 'Neue Firma', 'Settings form opened before update preserves new WebApp name');
+        verify(settings()['logo'] === $brand['logo'] && settings()['custom_integration'] === 'keep-this-value', 'Settings save retains logo and unrelated instance settings');
+        foreach ($beforeBranding as $table => $rows) verify(all('SELECT * FROM ' . $table . ' ORDER BY 1, 2') === $rows, 'Branding update preserves existing records: ' . $table);
+        verify(hash_file('sha256', $configPath) === $configHash, 'Branding update retains private instance configuration');
         $payload = ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'title' => 'Shure Workbench', 'category' => 'wireless', 'version_note' => 'Initial'];
         $bytes = str_repeat("WWB\0", 50 * 1024 * 1024 / 4);
         $r = $request('/index.php?page=production&id=1&job=1', $payload, ['name' => 'wireless.shw', 'content' => $bytes]); verify($r['status'] === 303, 'HTTP actual 50 MiB binary upload accepted');
