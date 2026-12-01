@@ -67,6 +67,19 @@ try {
     $_GET = ['id' => 1, 'job' => 1]; ob_start(); render_production($admin); $html = ob_get_clean();
     verify(str_contains($html, 'Traverse 2 m') && str_contains($html, 'dach.vwx'), 'Job renders material list and versioned files');
     $_GET = []; ob_start(); render_settings(); $html = ob_get_clean(); verify(str_contains($html, 'Production Cloud'), 'Neutral instance defaults render');
+    verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === '', 'WebApp name has an independent default and company starts empty');
+    foreach (['company_name' => 'Bestehende Veranstaltungstechnik', 'accent' => '#8844ff', 'logo' => $key, 'custom_integration' => 'keep-this-value'] as $settingKey => $value) query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', [$settingKey, $value]);
+    verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === 'Bestehende Veranstaltungstechnik', 'Existing company name survives update without app_name setting');
+    ob_start(); render_header($admin, 'settings'); render_settings(); render_footer(); $html = ob_get_clean();
+    verify(str_contains($html, 'name="app_name"') && str_contains($html, 'name="company_name"') && str_contains($html, 'Bestehende Veranstaltungstechnik'), 'Settings render separate WebApp and existing company fields');
+    if ($mysql) {
+        $snapshot = [];
+        foreach (all('SHOW TABLES') as $table) { $name = array_values($table)[0]; $snapshot[$name] = all('SELECT * FROM `' . $name . '` ORDER BY 1, 2'); }
+        $configHash = hash_file('sha256', PRODUCTION_CLOUD_CONFIG); $blobHash = hash_file('sha256', storage_path($key));
+        foreach (explode(';', file_get_contents($schema)) as $sql) if (trim($sql)) db()->exec($sql);
+        foreach ($snapshot as $name => $rows) verify(all('SELECT * FROM `' . $name . '` ORDER BY 1, 2') === $rows, 'Existing data preserved when schema is reapplied: ' . $name);
+        verify(hash_file('sha256', PRODUCTION_CLOUD_CONFIG) === $configHash && hash_file('sha256', storage_path($key)) === $blobHash, 'Existing configuration and upload bytes remain unchanged');
+    }
     if ($mysql && getenv('TEST_HTTP') === '1') { require __DIR__ . '/http.php'; run_http_checks($testDirectory . '/config.php'); }
     echo "\n$count integration checks passed (" . ($mysql ? 'MariaDB' : 'SQLite portable fixture; MariaDB-specific locking/upserts require separate MariaDB run') . ").\n";
 } finally {
