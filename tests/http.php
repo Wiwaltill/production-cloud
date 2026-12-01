@@ -10,7 +10,7 @@ function run_http_checks(string $configPath): void {
     $root = dirname(__DIR__);
     $environment = getenv(); $environment['PRODUCTION_CLOUD_TEST_HTTP_CONFIG'] = $configPath;
     $log = dirname($configPath) . '/http.log';
-    $server = proc_open([PHP_BINARY, '-d', 'upload_max_filesize=110M', '-d', 'post_max_size=115M', '-S', $address, '-t', $root . '/public', $root . '/tests/http-router.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $root, $environment);
+    $server = proc_open([PHP_BINARY, '-d', 'upload_max_filesize=110M', '-d', 'post_max_size=115M', '-d', 'max_file_uploads=100', '-S', $address, '-t', $root . '/public', $root . '/tests/http-router.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $root, $environment);
     if (!is_resource($server)) throw new RuntimeException('HTTP test server did not start.');
     fclose($pipes[0]);
     try {
@@ -30,7 +30,12 @@ function run_http_checks(string $configPath): void {
                     $boundary = 'ProductionCloudTest' . bin2hex(random_bytes(6));
                     $headers[] = 'Content-Type: multipart/form-data; boundary=' . $boundary;
                     foreach ($post as $key => $value) $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"$key\"\r\n\r\n$value\r\n";
-                    $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"" . ($file['field'] ?? 'file') . "\"; filename=\"" . $file['name'] . "\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $file['content'] . "\r\n--$boundary--\r\n";
+                    $parts = array_is_list($file) ? $file : [$file];
+                    foreach ($parts as $part) {
+                        $field = $part['field'] ?? (array_is_list($file) ? 'file[]' : 'file');
+                        $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"" . $part['name'] . "\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $part['content'] . "\r\n";
+                    }
+                    $body .= "--$boundary--\r\n";
                 } else { $headers[] = 'Content-Type: application/x-www-form-urlencoded'; $body = http_build_query($post); }
             }
             $context = stream_context_create(['http' => ['method' => $post === null ? 'GET' : 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 30]]);
@@ -84,6 +89,43 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php?page=account'); verify(str_contains($r['body'], 'page=avatar') && str_contains($r['body'], 'avatar-large'), 'Profile image is rendered in account and navigation');
         verify(!array_key_exists('user_avatar_1', settings()), 'Personal avatar metadata is excluded from instance settings');
         foreach ($beforeBranding as $table => $rows) verify(all('SELECT * FROM ' . $table . ' ORDER BY 1, 2') === $rows, 'Profile upload preserves existing records: ' . $table);
+        $existingJobs = all('SELECT * FROM jobs WHERE production_id = 1 ORDER BY id');
+        $templates = ['action' => 'job_templates', 'csrf' => $csrf, 'template_id' => ['audio', 'lighting', 'rigging', ''], 'template_name' => ['Beschallung', 'Licht', 'Rigging', 'Streaming'], 'template_discipline' => ['audio', 'lighting', 'roof', 'video']];
+        $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 303 && count(job_templates()) === 4, 'Admin can configure quick job templates');
+        $r = $request('/index.php?page=production&id=1', ['action' => 'job_create', 'csrf' => $csrf, 'production_id' => 1, 'template_id' => 'audio']);
+        $quickJob = one("SELECT * FROM jobs WHERE production_id = 1 AND discipline = 'audio' ORDER BY id DESC LIMIT 1");
+        verify($r['status'] === 303 && $quickJob['title'] === 'Beschallung' && $quickJob['rider'] === '', 'Quick selection creates named discipline without mandatory custom name or rider text');
+        $r = $request('/index.php?page=production&id=1', ['action' => 'job_create', 'csrf' => $csrf, 'production_id' => 1, 'template_id' => 'rigging', 'title' => 'Bühne A']);
+        verify($r['status'] === 303 && one('SELECT * FROM jobs ORDER BY id DESC LIMIT 1')['title'] === 'Bühne A', 'Quick job template accepts optional custom name');
+        $templates['template_id'] = array_column(job_templates(), 'id'); $templates['template_name'][0] = 'PA';
+        $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 303 && job((int)$quickJob['id'], 1)['title'] === 'Beschallung', 'Editing templates leaves existing jobs unchanged');
+        foreach ($existingJobs as $oldJob) verify(job((int)$oldJob['id'], 1) === $oldJob, 'Original job preserved: ' . $oldJob['title']);
+        $productionBefore = production(1, one('SELECT * FROM users WHERE id = 1'));
+        $update = array_intersect_key($productionBefore, array_flip(['title', 'customer', 'location', 'contact', 'start_date', 'end_date', 'status', 'notes']));
+        $r = $request('/index.php?page=production&id=1', $update + ['action' => 'production_update', 'csrf' => $csrf, 'production_id' => 1]);
+        verify($r['status'] === 303 && one('SELECT rider FROM productions WHERE id = 1')['rider'] === $productionBefore['rider'], 'Production edits without rider field retain historical technical notes');
+        $oldJob = job(1, 1);
+        $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'job_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'title' => $oldJob['title'], 'discipline' => $oldJob['discipline'], 'notes' => $oldJob['notes']]);
+        verify($r['status'] === 303 && job(1, 1)['rider'] === $oldJob['rider'], 'Job edits retain historical rider text as notes');
+        $batch = ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'category' => 'auto'];
+        $pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF";
+        $parts = [['name' => 'Band_Technical_Rider.pdf', 'content' => $pdf], ['name' => 'Aufbau.vwx', 'content' => 'vectorworks-original']];
+        $r = $request('/index.php?page=production&id=1&job=1', $batch, $parts); verify($r['status'] === 303, 'Multipart batch upload accepts multiple files');
+        $rider = one("SELECT * FROM documents WHERE title = 'Band_Technical_Rider.pdf'");
+        $drawing = one("SELECT * FROM documents WHERE title = 'Aufbau.vwx'");
+        verify($rider['category'] === 'rider' && $drawing['category'] === 'drawing', 'Each batch file gets its own automatically inferred category and filename');
+        $riderVersion = one('SELECT * FROM file_versions WHERE document_id = ?', [$rider['id']]);
+        $r = $request('/index.php?page=download&version=' . $riderVersion['id']); verify($r['body'] === $pdf, 'Artist PDF remains an unchanged original document');
+        $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'document_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'document_id' => $rider['id'], 'title' => 'Künstlerdokument', 'category' => 'other']);
+        verify($r['status'] === 303 && one('SELECT category FROM documents WHERE id = ?', [$rider['id']])['category'] === 'other', 'Document category can be changed after upload');
+        $r = $request('/index.php?page=production&id=1&job=1', $batch + ['document_id' => $rider['id']], ['name' => 'New_Rider.pdf', 'content' => $pdf . 'updated']);
+        verify($r['status'] === 303 && one('SELECT category FROM documents WHERE id = ?', [$rider['id']])['category'] === 'other' && (int)one('SELECT COUNT(*) n FROM file_versions WHERE document_id = ?', [$rider['id']])['n'] === 2, 'New version retains manually corrected category and previous PDF');
+        $r = $request('/index.php?page=production&id=1&job=2', ['action' => 'document_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 2, 'document_id' => $rider['id'], 'title' => 'Wrong job', 'category' => 'rider']); verify($r['status'] === 404, 'Document edits cannot cross job boundaries');
+        $beforeBatch = (int)one('SELECT COUNT(*) n FROM documents')['n'];
+        $r = $request('/index.php?page=production&id=1&job=1', $batch, [['name' => 'good.pdf', 'content' => $pdf], ['name' => 'empty.pdf', 'content' => '']]);
+        verify($r['status'] === 422 && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $beforeBatch, 'Invalid batch file leaves no partial document records');
+        $r = $request('/index.php?page=production&id=1&job=1', $batch + ['document_id' => $rider['id']], $parts); verify($r['status'] === 422, 'Version upload refuses multiple files');
+        $r = $request('/index.php?page=production&id=1&job=1', $batch, array_fill(0, 21, ['name' => 'many.pdf', 'content' => $pdf])); verify($r['status'] === 422 && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $beforeBatch, 'Server rejects oversized file batches without partial uploads');
         $payload = ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'title' => 'Shure Workbench', 'category' => 'wireless', 'version_note' => 'Initial'];
         $bytes = str_repeat("WWB\0", 50 * 1024 * 1024 / 4);
         $r = $request('/index.php?page=production&id=1&job=1', $payload, ['name' => 'wireless.shw', 'content' => $bytes]); verify($r['status'] === 303, 'HTTP actual 50 MiB binary upload accepted');
@@ -103,6 +145,9 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php'); $csrf = $token($r['body']);
         $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user2@example.invalid', 'password' => 'test-password-only']);
         $r = $request('/index.php'); $csrf = $token($r['body']);
+        $templates['csrf'] = $csrf;
+        $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 403, 'Freelancer cannot change job templates');
+        $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'document_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'document_id' => $rider['id'], 'title' => 'Forbidden', 'category' => 'rider']); verify($r['status'] === 403, 'Freelancer cannot change document category');
         $r = $request('/index.php?page=account', ['action' => 'avatar_upload', 'csrf' => $csrf, 'user_id' => 1], ['field' => 'avatar', 'name' => 'freelancer.png', 'content' => $png]);
         verify($r['status'] === 303 && user_avatar_key(3) !== '' && user_avatar_key(1) === $adminAvatar, 'Freelancer can upload own picture without changing another user');
         $firstAvatar = user_avatar_key(3);

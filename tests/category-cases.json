@@ -1,0 +1,12 @@
+[
+  ["Band_Technical_Rider.pdf", "application/pdf", "rider"],
+  ["Stadtplan.vwx", "application/octet-stream", "drawing"],
+  ["Wireless.shw", "application/octet-stream", "wireless"],
+  ["Christmas.show.gz", "application/gzip", "console"],
+  ["WING.snap", "application/json", "console"],
+  ["Frequenzkoordination.csv", "text/csv", "frequency"],
+  ["Materialliste.pdf", "application/pdf", "material"],
+  ["Foto.JPG", "image/jpeg", "photo"],
+  ["rider-scan.png", "image/png", "photo"],
+  ["Unbekannt.pdf", "application/pdf", "other"]
+]
