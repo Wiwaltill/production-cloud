@@ -62,6 +62,16 @@ function run_remember_checks(callable $request, callable $token, array &$cookies
     $cookies = [REMEMBER_COOKIE => $resetCookie]; $r = $request('/index.php');
     verify(str_contains($r['body'], 'Willkommen zurück'), 'Password fingerprint invalidates tokens even after an external reset');
     query('UPDATE users SET password_hash = ? WHERE id = 4', [$savedHash]);
+    query('UPDATE users SET must_change_password = 1 WHERE id = 4');
+    $login();
+    verify(empty($cookies[REMEMBER_COOKIE]), 'Temporary passwords cannot issue persistent credentials');
+    $r = $request('/index.php');
+    $r = $request('/index.php', ['action' => 'password', 'csrf' => $token($r['body']), 'current_password' => 'test-password-only', 'password' => 'permanent-test-password-only', 'password_confirmation' => 'permanent-test-password-only']);
+    verify($r['status'] === 303 && !empty($cookies[REMEMBER_COOKIE]), 'Initial password change honors the selected remember option');
+    $cookies = [REMEMBER_COOKIE => $cookies[REMEMBER_COOKIE]]; $r = $request('/index.php');
+    verify(str_contains($r['body'], 'Produktionen im Blick.'), 'Remembered login works after setting the initial permanent password');
+    remember_revoke_user(4);
+    query('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = 4', [$savedHash]);
     // Leave the caller authenticated as the admin used by the remaining HTTP suite.
     $cookies = []; $r = $request('/index.php');
     $request('/index.php', ['action' => 'login', 'csrf' => $token($r['body']), 'email' => 'user0@example.invalid', 'password' => 'test-password-only']);
