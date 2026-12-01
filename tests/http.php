@@ -222,6 +222,33 @@ function run_http_checks(string $configPath): void {
         verify($r['status'] === 200 && $r['json']['removed'] === [(int)$copyDocument['id']], 'Deleting final version removes the empty copied document');
         verify(!is_file(storage_path($copyVersion['storage_key'])), 'Final shared blob is removed after its last reference');
         $r = $request('/index.php?page=download&version=' . $v1['id']); verify($r['status'] === 200 && $r['body'] === $bytes, 'Deleting uploads preserves unrelated existing showfiles');
+        $copyJob = one('SELECT * FROM jobs WHERE production_id = ? ORDER BY id LIMIT 1', [$copy['id']]);
+        $r = $request('/index.php', ['action' => 'upload', 'csrf' => $csrf, 'production_id' => $copy['id'], 'job_id' => $copyJob['id'], 'category' => 'auto'], ['name' => 'Only_in_job.bin', 'content' => 'unique-scope-blob'], true);
+        $scopeDocument = $r['json']['documents'][0]['id'];
+        $scopeVersion = one('SELECT * FROM file_versions WHERE document_id = ?', [$scopeDocument]);
+        $scopeForm = ['action' => 'job_delete', 'csrf' => $csrf, 'production_id' => $copy['id'], 'job_id' => $copyJob['id']];
+        $r = $request('/index.php?page=production&id=' . $copy['id'] . '&job=' . $copyJob['id']);
+        verify(str_contains($r['body'], 'Unterjob endgültig löschen') && str_contains($r['body'], 'data-confirm='), 'Job deletion exposes confirmation and scope warning');
+        $r = $request('/index.php', array_replace($scopeForm, ['csrf' => 'invalid']));
+        verify($r['status'] === 403 && one('SELECT id FROM jobs WHERE id = ?', [$copyJob['id']]) !== null, 'Job deletion requires CSRF');
+        $r = $request('/index.php', array_replace($scopeForm, ['production_id' => 1]));
+        verify($r['status'] === 404 && one('SELECT id FROM jobs WHERE id = ?', [$copyJob['id']]) !== null, 'Job deletion rejects foreign production');
+        $r = $request('/index.php', $scopeForm);
+        verify($r['status'] === 303 && one('SELECT id FROM jobs WHERE id = ?', [$copyJob['id']]) === null && one('SELECT id FROM productions WHERE id = ?', [$copy['id']]) !== null, 'Deleting job keeps its production');
+        verify(!is_file(storage_path($scopeVersion['storage_key'])) && !one('SELECT setting_key FROM settings WHERE setting_key = ?', ['document_version_' . $scopeDocument]), 'Job deletion removes unshared blob and version counter');
+        verify(!one('SELECT id FROM documents WHERE job_id = ?', [$copyJob['id']]) && !one('SELECT id FROM materials WHERE job_id = ?', [$copyJob['id']]), 'Job deletion removes documents and material lists');
+        $r = $request('/index.php?page=production&id=' . $copy['id']);
+        verify(str_contains($r['body'], 'Produktion endgültig löschen'), 'Production deletion is available on overview');
+        $scopeForm = ['action' => 'production_delete', 'csrf' => $csrf, 'production_id' => $copy['id']];
+        $r = $request('/index.php', array_replace($scopeForm, ['csrf' => 'invalid']));
+        verify($r['status'] === 403 && one('SELECT id FROM productions WHERE id = ?', [$copy['id']]) !== null, 'Production deletion requires CSRF');
+        query('INSERT INTO production_access (production_id, user_id) VALUES (?, 3)', [$copy['id']]);
+        $remainingDocuments = all('SELECT id FROM documents WHERE production_id = ?', [$copy['id']]);
+        $r = $request('/index.php', $scopeForm);
+        verify($r['status'] === 303 && !one('SELECT id FROM productions WHERE id = ?', [$copy['id']]) && !one('SELECT id FROM jobs WHERE production_id = ?', [$copy['id']]) && !one('SELECT production_id FROM production_access WHERE production_id = ?', [$copy['id']]), 'Production deletion removes jobs and access grants');
+        foreach ($remainingDocuments as $document) verify(!one('SELECT id FROM file_versions WHERE document_id = ?', [$document['id']]) && !one('SELECT setting_key FROM settings WHERE setting_key = ?', ['document_version_' . $document['id']]), 'Production deletion removes version records and private counters');
+        $r = $request('/index.php?page=download&version=' . $v1['id']);
+        verify($r['status'] === 200 && $r['body'] === $bytes, 'Deleting copied job and production preserves original showfile bytes');
         // Create freelancer grant, then verify web sessions enforce it on downloads too.
         query('INSERT INTO production_access (production_id, user_id) VALUES (1, 3)');
         $request('/index.php', ['action' => 'logout', 'csrf' => $csrf]);
@@ -236,6 +263,10 @@ function run_http_checks(string $configPath): void {
         verify($r['status'] === 403 && $r['json']['ok'] === false && one('SELECT id FROM documents WHERE id = ?', [$rider['id']]) !== null, 'Freelancer cannot delete document even with a production grant');
         $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'version_delete', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'document_id' => $rider['id'], 'version_id' => $riderVersion['id']], null, true);
         verify($r['status'] === 403 && one('SELECT id FROM file_versions WHERE id = ?', [$riderVersion['id']]) !== null, 'Freelancer cannot delete individual versions');
+        foreach (['production_delete', 'job_delete'] as $action) {
+            $r = $request('/index.php', ['action' => $action, 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1]);
+            verify($r['status'] === 403 && one('SELECT id FROM jobs WHERE id = 1') !== null, 'Freelancer cannot delete production or job: ' . $action);
+        }
         $templates['csrf'] = $csrf;
         $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 403, 'Freelancer cannot change job templates');
         $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'document_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'document_id' => $rider['id'], 'title' => 'Forbidden', 'category' => 'rider']); verify($r['status'] === 403, 'Freelancer cannot change document category');
