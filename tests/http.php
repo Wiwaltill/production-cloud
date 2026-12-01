@@ -114,6 +114,29 @@ function run_http_checks(string $configPath): void {
         verify($r['status'] === 303 && $quickJob['title'] === 'Beschallung' && $quickJob['rider'] === '', 'Quick selection creates named discipline without mandatory custom name or rider text');
         $r = $request('/index.php?page=production&id=1', ['action' => 'job_create', 'csrf' => $csrf, 'production_id' => 1, 'template_id' => 'rigging', 'title' => 'Bühne A']);
         verify($r['status'] === 303 && one('SELECT * FROM jobs ORDER BY id DESC LIMIT 1')['title'] === 'Bühne A', 'Quick job template accepts optional custom name');
+        verify(!array_key_exists('job_template_' . $quickJob['id'], settings()), 'Job template metadata stays out of instance settings');
+        $beforeJobs = (int)one('SELECT COUNT(*) n FROM jobs WHERE production_id = 1')['n'];
+        $asyncJob = ['action' => 'job_create', 'csrf' => $csrf, 'production_id' => 1, 'template_id' => 'lighting'];
+        $r = $request('/index.php?page=production&id=1', $asyncJob, null, true);
+        verify($r['status'] === 200 && $r['json']['ok'] && $r['json']['count'] === $beforeJobs + 1 && str_contains($r['json']['rows'], 'Licht') && str_contains($r['json']['tabs'], 'data-job-tabs') && in_array('lighting', $r['json']['used_templates'], true), 'Background job creation returns updated list tabs count and used templates without redirect');
+        $lightingJob = one("SELECT * FROM jobs WHERE production_id = 1 AND discipline = 'lighting' ORDER BY id DESC LIMIT 1");
+        $r = $request('/index.php?page=production&id=1', $asyncJob, null, true);
+        verify($r['status'] === 200 && $r['json']['count'] === $beforeJobs + 1, 'Repeated quick selection is idempotent and creates no duplicate job');
+        $r = $request('/index.php?page=production&id=1');
+        verify(!str_contains($r['body'], 'data-job-template-id="lighting"') && !str_contains($r['body'], 'data-job-template-id="rigging"'), 'Used templates and custom-named template jobs disappear from quick selection on reload');
+        $r = $request('/index.php?page=production&id=1', array_replace($asyncJob, ['csrf' => 'invalid', 'template_id' => 'audio']), null, true);
+        verify($r['status'] === 403 && $r['json']['ok'] === false, 'Background job creation requires valid CSRF');
+        $r = $request('/index.php?page=production&id=1', array_replace($asyncJob, ['template_id' => 'missing']), null, true);
+        verify($r['status'] === 422 && $r['json']['ok'] === false, 'Stale background template selection returns JSON validation error');
+        $r = $request('/index.php?page=production&id=1', ['action' => 'job_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => $lightingJob['id'], 'title' => 'Licht Hauptbühne', 'discipline' => 'lighting']);
+        verify(isset(used_job_templates(all('SELECT * FROM jobs WHERE production_id = 1'), active_job_templates())['lighting']), 'Renaming an existing template job preserves its used-template identity');
+        query("INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (2, 'Licht', 'lighting', '', '')");
+        $legacyJob = (int)db()->lastInsertId();
+        $r = $request('/index.php?page=production&id=2');
+        verify(!str_contains($r['body'], 'data-job-template-id="lighting"'), 'Legacy jobs without template metadata are recognized by title and discipline');
+        $r = $request('/index.php?page=production&id=2', ['action' => 'job_delete', 'csrf' => $csrf, 'production_id' => 2, 'job_id' => $legacyJob]);
+        $r = $request('/index.php?page=production&id=2');
+        verify(str_contains($r['body'], 'data-job-template-id="lighting"'), 'Deleting a legacy job makes its template available again');
         $templates['template_id'] = array_column(job_templates(), 'id'); $templates['template_name'][0] = 'PA';
         $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 303 && job((int)$quickJob['id'], 1)['title'] === 'Beschallung', 'Editing templates leaves existing jobs unchanged');
         foreach ($existingJobs as $oldJob) verify(job((int)$oldJob['id'], 1) === $oldJob, 'Original job preserved: ' . $oldJob['title']);
@@ -214,6 +237,7 @@ function run_http_checks(string $configPath): void {
         verify($r['status'] === 200 && one('SELECT id FROM documents WHERE id = ?', [$deleteId]) !== null, 'GET cannot delete an upload');
         $r = $request('/index.php?page=production&id=1', ['action' => 'duplicate', 'csrf' => $csrf, 'production_id' => 1, 'title' => 'Deletion reference copy', 'include_files' => 1]);
         $copy = one("SELECT * FROM productions WHERE title = 'Deletion reference copy' ORDER BY id DESC LIMIT 1");
+        verify(isset(used_job_templates(all('SELECT * FROM jobs WHERE production_id = ?', [$copy['id']]), active_job_templates())['lighting']), 'Production copies retain template identity even after custom job naming');
         $copyDocument = one("SELECT * FROM documents WHERE production_id = ? AND title = 'Delete_Me.bin'", [$copy['id']]);
         $copyVersion = one('SELECT * FROM file_versions WHERE document_id = ?', [$copyDocument['id']]);
         verify($r['status'] === 303 && $copyVersion['storage_key'] === $deleteVersions[2]['storage_key'], 'Duplicated production shares latest immutable blob');
@@ -279,6 +303,8 @@ function run_http_checks(string $configPath): void {
             $r = $request('/index.php', ['action' => $action, 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1]);
             verify($r['status'] === 403 && one('SELECT id FROM jobs WHERE id = 1') !== null, 'Freelancer cannot delete production or job: ' . $action);
         }
+        $r = $request('/index.php?page=production&id=1', ['action' => 'job_create', 'csrf' => $csrf, 'production_id' => 1, 'template_id' => 'lighting'], null, true);
+        verify($r['status'] === 403 && $r['json']['ok'] === false, 'Freelancers cannot create background jobs');
         $templates['csrf'] = $csrf;
         $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 403, 'Freelancer cannot change job templates');
         $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'document_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'document_id' => $rider['id'], 'title' => 'Forbidden', 'category' => 'rider']); verify($r['status'] === 403, 'Freelancer cannot change document category');
