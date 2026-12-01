@@ -20,7 +20,7 @@ try {
     if ($mysql && all('SHOW TABLES')) throw new RuntimeException('Test database must be empty. Nothing has been changed.');
     $schema = dirname(__DIR__) . ($mysql ? '/database/schema.sql' : '/tests/schema.sqlite.sql');
     foreach (explode(';', file_get_contents($schema)) as $sql) if (trim($sql)) db()->exec($sql);
-    foreach ([['Alex Admin', 'admin'], ['Mila Team', 'member'], ['Finn Freelance', 'freelancer'], ['No Access', 'freelancer']] as $i => $u) query('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)', [$u[0], 'user' . $i . '@example.invalid', password_hash('test-password-only', PASSWORD_DEFAULT), $u[1]]);
+    foreach ([['Alex Admin', 'admin'], ['Mila Team', 'member'], ['Finn Freelance', 'freelancer'], ['No Access', 'freelancer']] as $i => $u) query('INSERT INTO users (name, email, password_hash, role, must_change_password) VALUES (?, ?, ?, ?, 0)', [$u[0], 'user' . $i . '@example.invalid', password_hash('test-password-only', PASSWORD_DEFAULT), $u[1]]);
     $admin = one('SELECT * FROM users WHERE id = 1'); $member = one('SELECT * FROM users WHERE id = 2'); $freelancer = one('SELECT * FROM users WHERE id = 3'); $outsider = one('SELECT * FROM users WHERE id = 4');
     query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ['Weihnachtsmarkt 2026', 'Stadt', 'Marktplatz', 'Kontakt', '2026-12-01', '2026-12-24', 'archived', 'Aufbauplan', 'CEE 32 A', 1]);
     $p = production(1, $admin);
