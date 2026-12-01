@@ -79,3 +79,10 @@ Unter **Einstellungen → Gewerke** können Administratoren die Gewerkauswahl se
 Nicht mehr benötigte Gewerke werden über **Aktiv** deaktiviert. Sie verschwinden aus der Auswahl für neue Unterjobs; zugehörige Vorlagen werden aus der Schnellauswahl ausgeblendet. Bestehende Unterjobs bleiben lesbar und bearbeitbar, und ihre Zuordnung bleibt erhalten. Reaktivieren macht die Auswahl und die gespeicherten Vorlagen wieder verfügbar. Vorlagennamen und individuelle Unterjobnamen sind unabhängig vom Gewerknamen. Mindestens ein Gewerk muss aktiv bleiben.
 
 Die Definitionen werden in der vorhandenen privaten Einstellungsablage gespeichert. Es sind weder Schemaänderung noch Neuinstallation erforderlich. Vorhandene Installationen ohne eigene Definitionen verwenden weiterhin ihre bisherigen Standardgewerke.
+
+
+## Hintergrund-Uploads
+
+Datei-Uploads und neue Dateiversionen werden bei aktiviertem JavaScript im Hintergrund übertragen. Die Fortschrittsanzeige unterscheidet zwischen Übertragung und anschließendem Speichern auf dem Server. Nach Erfolg werden nur die betroffenen Dateikarten und der Dokumentzähler aktualisiert; andere Formulare und ungespeicherte Eingaben bleiben auf der Seite erhalten. Das gilt sowohl für direkt abgelegte Dateien als auch für den Upload über die Dateiauswahl.
+
+CSRF-, Rollen-, Projekt-/Unterjobprüfungen, Größenlimits und automatische Kategorisierung gelten unverändert. Fehler werden direkt im Dateibereich angezeigt, die Auswahl bleibt für einen manuellen Wiederholungsversuch erhalten. Bei einem Verbindungsabbruch wird nicht automatisch erneut hochgeladen, da der Server die Datei bereits gespeichert haben könnte; in diesem Fall erst die Dateiliste prüfen. Ohne unterstütztes JavaScript bleibt der bisherige Formular-Upload mit Seitenwechsel als Fallback nutzbar. Es ist keine Schemaänderung oder Neuinstallation erforderlich.
