@@ -37,3 +37,15 @@ Fehlanmeldungen werden pro E-Mail und Quell-IP begrenzt. Hinter einem Proxy zäh
 ## Mögliche nächste Schritte
 
 Englische Übersetzung, Verknüpfungen zu bestehenden Planungs-/Inventarwerkzeugen, Unterjobfreigaben, SSO/2FA, Aufbewahrung/Löschung, dedizierter PDF-Export und CSV-Import. Diese Erweiterungen sind nicht Bestandteil der ersten Version.
+
+## Bestehende Instanz auf den aktuellen Stand bringen
+
+Dieses Update trennt WebApp- und Firmennamen und erweitert Logo-Uploads. Es benötigt **keine Änderung am Datenbankschema** und keine Neuinstallation. Vorhandene Firmenangaben, Logos, Benutzer, Produktionen, Unterjobs, Freigaben, Rider, Materiallisten und Dateiversionen werden weiterverwendet. Der neue WebApp-Name lautet zunächst „Production Cloud“; ein bereits gespeicherter Firmenname wird unverändert übernommen.
+
+1. Datenbank, private Konfiguration und den vollständigen Dateispeicher sichern.
+2. Auf dem Server ausschließlich die versionierten Programmdateien aktualisieren, per `git pull --ff-only origin main` oder durch Überschreiben der Programmdateien per SFTP. Beim SFTP-Abgleich keine Funktion verwenden, die Dateien löscht, die nur auf dem Server existieren.
+3. **config.local.php, .install.complete und storage/ beziehungsweise den konfigurierten privaten Speicherpfad behalten.** Das Projektverzeichnis nicht löschen und neu hochladen. Diese privaten Daten sind absichtlich nicht im Repository enthalten.
+4. Kein Installationsskript erneut ausführen, keine neue Datenbank anlegen und kein Schema importieren. Die App verbindet sich nach dem Update mit derselben vorhandenen Datenbank.
+5. Anmelden, vorhandene Produktion mit einem älteren Dateidownload prüfen und unter Einstellungen die beiden Namen bei Bedarf unabhängig voneinander setzen.
+
+Die App liest neue Einstellungen mit neutralen Standardwerten, ohne alte Daten umzuschreiben. Ein bereits vor dem Update geöffnetes Einstellungsformular behält beim Speichern den neuen WebApp-Namen bei. Zukünftige Schemaänderungen müssen als ausdrückliche, datenerhaltende Migrationen mit dokumentiertem Updateweg umgesetzt und gegen vorhandene Daten getestet werden; eine Neuinstallation ist kein Updateverfahren.
