@@ -22,6 +22,20 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      installer-db:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: production_cloud_install_test
+          MARIADB_USER: production_cloud
+          MARIADB_PASSWORD: test-password-only
+          MARIADB_ROOT_PASSWORD: root-test-only
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - name: Syntax, validation, MariaDB and actual HTTP uploads
@@ -31,10 +45,13 @@ jobs:
             -e TEST_MYSQL_DSN='mysql:host=127.0.0.1;dbname=production_cloud_test;charset=utf8mb4' \
             -e TEST_MYSQL_USER=production_cloud \
             -e TEST_MYSQL_PASSWORD=test-password-only \
+            -e TEST_INSTALL_MYSQL_DSN='mysql:host=127.0.0.1;port=3307;dbname=production_cloud_install_test;charset=utf8mb4' \
             -e TEST_HTTP=1 \
             php:8.2-cli sh -ec '
               docker-php-ext-install pdo_mysql
               find app public bin tests -name "*.php" -exec php -l {} \;
               php tests/run.php
+              php tests/installer.php
               php tests/integration.php
+              php tests/installer-http.php
             '
