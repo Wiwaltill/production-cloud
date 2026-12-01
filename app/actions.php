@@ -105,18 +105,29 @@ function handle_action(?array $user): void {
     }
     if ($action === 'settings') {
         require_admin($user);
-        $name = text_input('company_name', 150, true); $accent = text_input('accent', 7, true);
+        $name = text_input('company_name', 150);
+        // Forms opened before this update do not yet contain app_name.
+        $appName = array_key_exists('app_name', $_POST) ? text_input('app_name', 150, true) : settings()['app_name'];
+        $accent = text_input('accent', 7, true);
         if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $accent)) throw new InvalidArgumentException('Ungültige Akzentfarbe.');
         $logo = null;
         if (isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE) {
             $f = upload_received('logo');
             $image = @getimagesize($f['tmp_name']);
-            if ($f['size'] > 2 * 1024 * 1024 || !in_array($f['mime'], ['image/png', 'image/jpeg', 'image/webp'], true) || !$image || $image[0] > 4096 || $image[1] > 4096) throw new InvalidArgumentException('Logo: PNG, JPG oder WebP, höchstens 2 MB und 4096 × 4096 Pixel.');
+            if (!in_array($f['mime'], ['image/png', 'image/jpeg', 'image/webp'], true) || !$image || $image[0] < 1 || $image[1] < 1) throw new InvalidArgumentException('Bitte ein gültiges PNG-, JPG- oder WebP-Bild als Logo hochladen.');
             $logo = store_upload($f);
         }
-        setting_write('company_name', $name); setting_write('accent', $accent);
-        if ($logo !== null) setting_write('logo', $logo);
-        elseif (isset($_POST['remove_logo'])) setting_write('logo', '');
+        db()->beginTransaction();
+        try {
+            setting_write('app_name', $appName); setting_write('company_name', $name); setting_write('accent', $accent);
+            if ($logo !== null) setting_write('logo', $logo);
+            elseif (isset($_POST['remove_logo'])) setting_write('logo', '');
+            db()->commit();
+        } catch (Throwable $e) {
+            db()->rollBack();
+            if ($logo !== null) unlink(storage_path($logo));
+            throw $e;
+        }
         flash('Erscheinungsbild gespeichert.'); redirect(['page' => 'settings']);
     }
     if (in_array($action, ['user_create', 'user_update', 'user_reset'], true)) {

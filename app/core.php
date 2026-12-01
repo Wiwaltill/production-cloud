@@ -73,7 +73,7 @@ function production_values(): array {
     return [text_input('title', 200, true), text_input('customer'), text_input('location'), text_input('contact', 255), $start, $end, choice('status', STATUSES), text_input('notes', 200000), text_input('rider', 200000)];
 }
 function settings(): array {
-    $s = ['company_name' => 'Production Cloud', 'accent' => '#4769ed', 'logo' => ''];
+    $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#4769ed', 'logo' => ''];
     foreach (all('SELECT * FROM settings') as $row) $s[$row['setting_key']] = $row['setting_value'];
     if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#4769ed';
     return $s;

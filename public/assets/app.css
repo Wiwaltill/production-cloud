@@ -12,3 +12,4 @@
 @media print{body{background:#fff;color:#000;font-size:11pt}.sidebar,.topbar,.footer,.button,.job-tabs,.breadcrumbs,.editor,.upload-box,.versions,.skip-link,.notice{display:none!important}.workspace{margin:0}.content{padding:0;max-width:none}.panel{border:0;padding:10px 0;break-inside:avoid}.detail-columns{display:block}.prose{color:#000}.table-scroll{overflow:visible}.page-heading{margin:0 0 20px}.page-heading .badge{border:1px solid #ccc}.document{break-inside:avoid}a{color:#000}table{font-size:10pt}td:last-child:has(details),th:last-child:has(+ td details){display:none}details:not([open]){display:none}.file-actions{display:none}.heading-meta{color:#333}}
 .rider-heading{margin-top:24px}@media print{.no-print{display:none!important}}
 .nav-mobile{display:none}@media(max-width:650px){.nav-mobile{display:flex}}
+.brand>span:last-child{min-width:0;overflow-wrap:anywhere}.brand small{line-height:1.55}.topbar-label{max-width:40%;overflow-wrap:anywhere}
