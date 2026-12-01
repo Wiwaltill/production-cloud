@@ -10,6 +10,7 @@ header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+$renderBuffer = false;
 try {
     $c = config();
     session_name('production_cloud');
@@ -44,6 +45,8 @@ try {
     if ($page === 'theme') {
         header('Content-Type: text/css; charset=utf-8'); echo ':root{--accent:' . settings()['accent'] . '}'; exit;
     }
+    // Buffer HTML until access checks/rendering succeed, so errors retain their HTTP status.
+    ob_start(); $renderBuffer = true;
     render_header($user, $page);
     if ($error) echo '<div class="notice error" role="alert">' . e($error) . '</div>';
     if (isset($_SESSION['flash'])) { echo '<div class="notice" role="status">' . e($_SESSION['flash']) . '</div>'; unset($_SESSION['flash']); }
@@ -57,7 +60,9 @@ try {
         default: fail(404, 'Seite nicht gefunden.');
     }
     render_footer();
+    ob_end_flush(); $renderBuffer = false;
 } catch (Throwable $ex) {
+    if ($renderBuffer) ob_end_clean();
     $known = $ex instanceof DomainException || $ex instanceof InvalidArgumentException;
     $status = $ex instanceof DomainException ? $ex->getCode() : ($known ? 422 : 500);
     http_response_code($status >= 400 && $status <= 599 ? $status : 500);
