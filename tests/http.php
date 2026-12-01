@@ -24,7 +24,7 @@ function run_http_checks(string $configPath): void {
         }
         if (!$ready) throw new RuntimeException('HTTP test server is not ready.');
         $cookies = [];
-        $request = function (string $path, ?array $post = null, ?array $file = null, bool $async = false, array $extraHeaders = []) use ($base, &$cookies): array {
+        $request = function (string $path, ?array $post = null, ?array $file = null, bool $async = false, array $extraHeaders = [], ?string $requestBase = null) use ($base, &$cookies): array {
             $headers = ['Cookie: ' . implode('; ', array_map(fn($k, $v) => $k . '=' . $v, array_keys($cookies), $cookies))];
             $headers = array_merge($headers, $extraHeaders);
             if ($async) { $headers[] = 'Accept: application/json'; $headers[] = 'X-Requested-With: XMLHttpRequest'; }
@@ -43,7 +43,7 @@ function run_http_checks(string $configPath): void {
                 } else { $headers[] = 'Content-Type: application/x-www-form-urlencoded'; $body = http_build_query($post); }
             }
             $context = stream_context_create(['http' => ['method' => $post === null ? 'GET' : 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 30]]);
-            $result = file_get_contents($base . $path, false, $context);
+            $result = file_get_contents(($requestBase ?? $base) . $path, false, $context);
             if ($result === false) throw new RuntimeException('HTTP request failed: ' . $path);
             $responseHeaders = $http_response_header;
             foreach ($responseHeaders as $header) if (preg_match('/^Set-Cookie:\s*([^=]+)=([^;]*)/i', $header, $match)) {
@@ -202,6 +202,8 @@ function run_http_checks(string $configPath): void {
         verify(one('SELECT category FROM documents WHERE id = ?', [$asyncDocument['id']])['category'] === 'rider', 'Background upload uses normal automatic categorization');
         $r = $request('/index.php?page=production&id=1&job=1', $batch + ['document_id' => $rider['id']], ['name' => 'Async_Rider_Version.pdf', 'content' => $pdf . 'async-version'], true);
         verify($r['status'] === 200 && $r['json']['documents'][0]['id'] === (int)$rider['id'] && str_contains($r['json']['documents'][0]['html'], 'Version 3'), 'Background version upload refreshes existing card and history');
+        require_once __DIR__ . '/upload-limits-http.php';
+        run_upload_limit_checks($configPath, $request, $batch);
         $countBeforeAsyncError = (int)one('SELECT COUNT(*) n FROM documents')['n'];
         $r = $request('/index.php?page=production&id=1&job=1', array_replace($batch, ['csrf' => 'invalid']), ['name' => 'Rejected.pdf', 'content' => $pdf], true);
         verify($r['status'] === 403 && $r['json']['ok'] === false && str_contains($r['json']['message'], 'Sitzung'), 'Background CSRF errors are returned as readable JSON');

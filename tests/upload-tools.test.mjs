@@ -1,7 +1,8 @@
 import {test} from 'node:test';
+import {setImmediate} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, applyUploadedDocuments} from '../public/assets/upload-tools.mjs';
+import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, uploadSelectionInBackground, applyUploadedDocuments} from '../public/assets/upload-tools.mjs';
 const rules = JSON.parse(readFileSync(new URL('../public/assets/category-rules.json', import.meta.url)));
 const cases = JSON.parse(readFileSync(new URL('./category-cases.json', import.meta.url)));
 for (const [name, mime, category] of cases) test(`Category suggestion: ${name}`, () => assert.equal(inferCategory(name, mime, rules), category));
@@ -181,4 +182,61 @@ test('Conflicting delete response cannot mutate existing cards', () => {
   const fixture = fakeDocumentList();
   assert.throws(() => applyUploadedDocuments(fixture.section, {count: 0, documents: [{id: 1, html: '1'}], removed: [1]}, fixture.createCard), /aktualisiert/);
   assert.equal(fixture.cards.get(1), fixture.existing);
+});
+
+class SelectionBody {
+  constructor(form) { this.values = form ? [...form.values] : []; }
+  append(key, value) { this.values.push([key, value]); }
+  get(key) { return this.values.find(([name]) => name === key)?.[1] ?? null; }
+  getAll(key) { return this.values.filter(([name]) => name === key).map(([, value]) => value); }
+  entries() { return this.values.values(); }
+}
+function sixPhotoForm() {
+  const files = Array.from({length: 6}, (_, i) => ({name: `Photo_${i + 1}.jpg`, size: 12 * 1024 * 1024}));
+  return {files, form: {action: '/index.php?job=1', values: [['action', 'upload'], ['csrf', 'token'], ['production_id', '1'], ['job_id', '1'], ['category', 'auto'], ['title', 'Ignored for a multi selection'], ...files.map(file => ['file[]', file])]}};
+}
+test('Six dropped photos send six sequential requests with immediate acknowledgements and stable metadata', async () => {
+  const {form, files} = sixPhotoForm(); const requests = [], saved = [], progress = [];
+  class Request extends FakeRequest { constructor() { super(); requests.push(this); } }
+  const pending = uploadSelectionInBackground(form, (percent, detail) => progress.push({percent, detail}), {Request, Body: SelectionBody, onSaved: result => saved.push(result.documents[0].id)});
+  for (let i = 0; i < 6; i++) {
+    assert.equal(requests.length, i + 1);
+    assert.deepEqual(requests[i].body.getAll('file[]'), [files[i]]);
+    assert.equal(requests[i].body.get('csrf'), 'token'); assert.equal(requests[i].body.get('job_id'), '1');
+    assert.equal(requests[i].body.get('category'), 'auto'); assert.equal(requests[i].body.get('title'), null);
+    requests[i].upload.onprogress({lengthComputable: true, loaded: 100, total: 100});
+    requests[i].respond(200, {ok: true, count: i + 1, documents: [{id: i + 1, html: 'card'}]});
+    await setImmediate();
+    assert.equal(saved.length, i + 1);
+  }
+  assert.equal((await pending).message, '6 Dateien gespeichert.');
+  assert.deepEqual(saved, [1, 2, 3, 4, 5, 6]); assert.equal(progress.at(-1).percent, 100);
+  assert.equal(progress.at(-1).detail.name, 'Photo_6.jpg');
+});
+test('A failed photo stops the queue, reports HTTP status and excludes acknowledged files from retry selection', async () => {
+  const {form, files} = sixPhotoForm(); const requests = [], saved = [];
+  class Request extends FakeRequest { constructor() { super(); requests.push(this); } }
+  const pending = uploadSelectionInBackground(form, () => {}, {Request, Body: SelectionBody, onSaved: result => saved.push(result.documents[0].id)});
+  const rejected = assert.rejects(pending, error => {
+    assert.match(error.message, /1 von 6/); assert.match(error.message, /Photo_2/); assert.match(error.message, /HTTP 500/);
+    assert.deepEqual(error.remainingFiles, files.slice(1)); return true;
+  });
+  requests[0].respond(200, {ok: true, count: 1, documents: [{id: 1, html: 'card'}]});
+  await setImmediate(); requests[1].respond(500, null);
+  await rejected; assert.equal(requests.length, 2); assert.deepEqual(saved, [1]);
+});
+test('A display error after acknowledgement never reselects an already saved file', async () => {
+  const {form, files} = sixPhotoForm();
+  const pending = uploadSelectionInBackground(form, () => {}, {Request: FakeRequest, Body: SelectionBody, onSaved() { throw new Error('DOM failure'); }});
+  const rejected = assert.rejects(pending, error => { assert.match(error.message, /Datei gespeichert/); assert.deepEqual(error.remainingFiles, files.slice(1)); return true; });
+  FakeRequest.last.respond(200, {ok: true, count: 1, documents: []}); await rejected;
+});
+test('Single-file uploads retain their custom title and version uploads are not split', async () => {
+  const {form} = sixPhotoForm(); form.values = form.values.filter(([name]) => name !== 'file[]');
+  form.values.push(['file', {name: 'new-version.jpg'}], ['document_id', '7']);
+  const pending = uploadSelectionInBackground(form, () => {}, {Request: FakeRequest, Body: SelectionBody});
+  assert.equal(FakeRequest.last.body.get('title'), 'Ignored for a multi selection');
+  assert.equal(FakeRequest.last.body.get('document_id'), '7');
+  FakeRequest.last.respond(200, {ok: true, count: 1, documents: [], message: 'Datei gespeichert.'});
+  assert.equal((await pending).message, 'Datei gespeichert.');
 });
