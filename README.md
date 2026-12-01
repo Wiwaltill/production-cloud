@@ -11,6 +11,7 @@ Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produk
 - Technical Rider als Originaldokumente von Künstlern/Bands, insbesondere PDF, mit Vorschau und Versionshistorie. Ältere Rider-Texte bleiben als zusätzliche technische Notizen erhalten.
 - Dateiablage an Produktion oder Unterjob: Hintergrund-Upload mit Fortschrittsanzeige ohne Seitenneuladen, direkter Drag-and-Drop auf den zunächst zugeklappten Bereich oder manuelle Dateiauswahl, bis zu 20 neue Dateien gemeinsam, automatische Kategorie nach Dateityp/-name, nachträglich änderbare Namen und Kategorien, unveränderliche Versionen und Downloads.
 - Kategorien für Fotos, Materiallisten, Vectorworks/Zeichnungen, Rider, grandMA-/WING-Pultfiles, Shure Wireless Workbench und Frequenzkoordinationen. Alle Dateiformate werden unverändert gespeichert; Bilder und PDFs können im Browser geöffnet werden. Proprietäre Show-/Planungsdateien werden nicht interpretiert oder konvertiert.
+- Uploads nach Sicherheitsabfrage vollständig oder als einzelne Version löschen. Die Liste aktualisiert sich ohne Neuladen; geteilte Dateien anderer Produktionen bleiben erhalten.
 - Produktionen duplizieren: neue Termine, alle Unterjobs, Notizen, Rider und Materiallisten; optional jeweils aktuelle Dateien. Das Original und seine Historie bleiben erhalten. Freigaben werden nicht kopiert.
 - Eigene Profilbilder unter „Mein Konto“ hochladen, ersetzen und entfernen; geschützte Auslieferung für das eigene Konto, keine zusätzliche Schemaänderung nötig.
 - Administratoren, Mitarbeiter und Freelancer. Freelancer erhalten ausschließlich Lese-/Downloadzugriff auf explizit freigegebene ganze Produktionen inklusive aller Unterjobs und Versionen.
@@ -88,7 +89,7 @@ Passwörter werden gehasht, Zugänge starten mit erzwungenem Passwortwechsel. Ei
 
 Siehe [docs/operations.md](docs/operations.md#bestehende-instanz-auf-den-aktuellen-stand-bringen). Dieses Update benötigt keine Schemaänderung und keine Neuinstallation: nur Programmdateien aktualisieren und private Konfiguration, Abschlussmarkierung sowie Dateispeicher erhalten. `config.local.php` und `storage/` sind ausgeschlossen und dürfen niemals ins öffentliche Repository gelangen. Die Datenbank enthält unter anderem Unternehmensname, Branding, Benutzer und Projektinformationen.
 
-Dateiversionen werden nicht überschrieben. Beim Duplizieren werden unveränderliche Dateiblöcke geteilt und neue Dokumenteinträge erstellt, damit die Speichernutzung nicht unnötig wächst. Archivieren löscht nichts. Eine Lösch-/Aufbewahrungsverwaltung ist für eine spätere Version vorgesehen.
+Dateiversionen werden nicht überschrieben. Beim Duplizieren werden unveränderliche Dateiblöcke geteilt und neue Dokumenteinträge erstellt, damit die Speichernutzung nicht unnötig wächst. Archivieren löscht nichts. Dokumente und einzelne Versionen können gezielt gelöscht werden. Nur nicht mehr referenzierte Dateiblöcke werden dabei entfernt. Eine vollständige Produktionslöschung und automatische Aufbewahrungsregeln sind für eine spätere Version vorgesehen.
 
 ## Prüfungen
 
