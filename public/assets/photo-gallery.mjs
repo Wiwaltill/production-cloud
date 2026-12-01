@@ -1,3 +1,5 @@
+import {bindPhotoSwipe} from './photo-swipe.mjs';
+
 // Delegation also covers images added by background uploads.
 let dialog;
 let images = [];
@@ -33,6 +35,9 @@ function createGallery() {
   next = dialog.querySelector('[data-gallery-next]');
   image.addEventListener('load', () => { image.hidden = false; status.textContent = ''; });
   image.addEventListener('error', () => { image.hidden = true; status.textContent = 'Bild konnte nicht geladen werden. Bitte erneut versuchen.'; });
+  const resetSwipe = bindPhotoSwipe(dialog.querySelector('.photo-gallery-image'), direction => {
+    if (dialog.open && images.length > 1) showPhoto(current + direction);
+  });
   previous.addEventListener('click', () => showPhoto(current - 1));
   next.addEventListener('click', () => showPhoto(current + 1));
   dialog.querySelector('[data-gallery-close]').addEventListener('click', () => dialog.close());
@@ -44,6 +49,7 @@ function createGallery() {
     }
   });
   dialog.addEventListener('close', () => {
+    resetSwipe();
     document.documentElement.classList.remove('photo-gallery-open');
     image.removeAttribute('src');
     images = [];
