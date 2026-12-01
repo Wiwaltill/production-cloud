@@ -4,3 +4,7 @@
 .DS_Store
 /.idea/
 /.vscode/
+
+/setup.key
+/.install*
+/config.local.*.php

@@ -12,6 +12,8 @@ header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 $renderBuffer = false;
 try {
+    $configurationFile = defined('PRODUCTION_CLOUD_CONFIG') ? PRODUCTION_CLOUD_CONFIG : dirname(__DIR__) . '/config.local.php';
+    if (!is_file($configurationFile)) { header('Location: install.php', true, 303); exit; }
     $c = config();
     session_name('production_cloud');
     session_start(['use_strict_mode' => 1, 'cookie_httponly' => 1, 'cookie_secure' => $c['secure_cookies'], 'cookie_samesite' => 'Lax', 'cookie_path' => ($c['base_path'] ?: '') . '/']);
@@ -68,5 +70,5 @@ try {
     http_response_code($status >= 400 && $status <= 599 ? $status : 500);
     if (!$known) error_log('Production Cloud: ' . $ex->getMessage());
     $message = $known ? $ex->getMessage() : 'Die Anwendung ist derzeit nicht verfügbar. Bitte Installation, Datenbank und Serverprotokoll prüfen.';
-    echo '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Production Cloud</title><body><main><h1>Anfrage nicht abgeschlossen</h1><p>' . e($message) . '</p><p><a href="index.php">Zur Startseite</a></p></main></body></html>';
+    echo '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Production Cloud</title><body><main><h1>Anfrage nicht abgeschlossen</h1><p>' . e($message) . '</p><p><a href="index.php">Zur Startseite</a> · <a href="install.php">Installationshilfe</a></p></main></body></html>';
 }
