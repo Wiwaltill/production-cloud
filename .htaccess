@@ -1,0 +1,2 @@
+# Defence in depth. Configure the domain document root to public/.
+Require all denied
