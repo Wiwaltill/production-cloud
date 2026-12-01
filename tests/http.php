@@ -24,8 +24,9 @@ function run_http_checks(string $configPath): void {
         }
         if (!$ready) throw new RuntimeException('HTTP test server is not ready.');
         $cookies = [];
-        $request = function (string $path, ?array $post = null, ?array $file = null, bool $async = false) use ($base, &$cookies): array {
+        $request = function (string $path, ?array $post = null, ?array $file = null, bool $async = false, array $extraHeaders = []) use ($base, &$cookies): array {
             $headers = ['Cookie: ' . implode('; ', array_map(fn($k, $v) => $k . '=' . $v, array_keys($cookies), $cookies))];
+            $headers = array_merge($headers, $extraHeaders);
             if ($async) { $headers[] = 'Accept: application/json'; $headers[] = 'X-Requested-With: XMLHttpRequest'; }
             $body = '';
             if ($post !== null) {
@@ -67,7 +68,7 @@ function run_http_checks(string $configPath): void {
         require_once __DIR__ . '/remember-http.php';
         run_remember_checks($request, $token, $cookies);
         require_once __DIR__ . '/password-reset-http.php';
-        run_password_reset_checks($request, $token, $cookies, $outbox);
+        run_password_reset_checks($request, $token, $cookies, $outbox, $base);
         $r = $request('/index.php'); $csrf = $token($r['body']);
         $productionTables = ['users', 'productions', 'jobs', 'materials', 'documents', 'file_versions', 'production_access']; $beforeBranding = [];
         foreach ($productionTables as $table) $beforeBranding[$table] = all('SELECT * FROM ' . $table . ' ORDER BY 1, 2');

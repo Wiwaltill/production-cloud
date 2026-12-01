@@ -4,6 +4,14 @@ require dirname(__DIR__) . '/app/core.php';
 $count = 0;
 function check(bool $ok, string $label): void { global $count; if (!$ok) throw new RuntimeException('FAIL: ' . $label); $count++; echo 'PASS: ' . $label . "\n"; }
 function rejects(callable $fn, string $label): void { try { $fn(); } catch (InvalidArgumentException $e) { check(true, $label); return; } check(false, $label); }
+check(instance_url_from_request(['HTTP_HOST' => 'Cloud.Example.org', 'HTTP_X_FORWARDED_HOST' => 'attacker.invalid'], '') === 'https://cloud.example.org', 'Automatic instance URL normalizes host and ignores forwarded headers');
+check(instance_url_from_request(['HTTP_HOST' => 'example.org:8443'], '/cloud') === 'https://example.org:8443/cloud', 'Automatic instance URL preserves install subdirectory and explicit port');
+check(instance_url_from_request(['SERVER_NAME' => 'example.org'], '/cloud') === 'https://example.org/cloud', 'Automatic instance URL supports server-name fallback');
+check(instance_url_from_request(['HTTP_HOST' => '[::1]:8443'], '') === 'https://[::1]:8443', 'Automatic instance URL supports IPv6 hosts');
+foreach (['evil.invalid/path', 'evil.invalid?query', 'user@evil.invalid', 'evil.invalid#fragment', "evil.invalid\r\nHost: other.invalid", 'evil.invalid:99999', 'evil.invalid\\path'] as $host) check(instance_url_from_request(['HTTP_HOST' => $host], '') === null, 'Automatic instance URL rejects malformed host: ' . json_encode($host));
+check(!valid_instance_url('https://example.org/other', '/cloud'), 'Stored instance URL must match configured install path');
+check(!valid_instance_url('https://user:pass@example.org', ''), 'Instance URL rejects embedded credentials');
+check(valid_instance_url('https://example.org/cloud', '/cloud'), 'Previously stored HTTPS instance URL remains valid');
 check(e('<script>"&') === '&lt;script&gt;&quot;&amp;', 'HTML output is escaped');
 check(valid_date('2028-02-29') === '2028-02-29', 'Leap date accepted');
 check(valid_date('') === null, 'Empty date remains unset');
