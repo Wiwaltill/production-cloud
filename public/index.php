@@ -27,6 +27,7 @@ try {
     }
     if (!$user) $user = remember_restore();
     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
+    capture_instance_url($user);
     $page = (string)($_GET['page'] ?? 'dashboard');
     if ($page === 'reset' && (isset($_GET['user']) || isset($_GET['token']))) {
         unset($_SESSION['password_reset_claim']);
