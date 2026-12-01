@@ -68,11 +68,11 @@ export function uploadInBackground(form, onProgress = () => {}, {Request = globa
       if (request.status >= 200 && request.status < 300 && result?.ok === true && Array.isArray(result.documents) && Number.isInteger(result.count)) {
         resolve(result);
       } else {
-        const fallback = request.status === 413 ? 'Die Dateien überschreiten das Uploadlimit des Servers.' : 'Uploadstatus unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.';
+        const fallback = request.status === 413 ? 'Die Dateien überschreiten das Uploadlimit des Servers.' : 'Status der Aktion unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.';
         reject(new Error(typeof result?.message === 'string' ? result.message : fallback));
       }
     };
-    const unknown = () => reject(new Error('Verbindung unterbrochen. Uploadstatus unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.'));
+    const unknown = () => reject(new Error('Verbindung unterbrochen. Status der Aktion unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.'));
     request.onerror = unknown; request.ontimeout = unknown; request.onabort = unknown;
     request.send(body);
   });
@@ -86,18 +86,25 @@ export function applyUploadedDocuments(section, result, createCard = html => {
 }) {
   const list = section.querySelector('[data-document-list]');
   const seen = new Set();
+  const removed = result.removed ?? [];
+  if (!Array.isArray(removed) || removed.some(id => !Number.isInteger(id) || id < 1) || new Set(removed).size !== removed.length) throw new Error('Die Dateiliste konnte nicht aktualisiert werden.');
   // Validate the entire response before touching any existing form or draft.
   const cards = result.documents.map(document => {
-    if (!Number.isInteger(document.id) || document.id < 1 || typeof document.html !== 'string' || seen.has(document.id)) throw new Error('Die Dateiliste konnte nicht aktualisiert werden.');
+    if (!Number.isInteger(document.id) || document.id < 1 || typeof document.html !== 'string' || seen.has(document.id) || removed.includes(document.id)) throw new Error('Die Dateiliste konnte nicht aktualisiert werden.');
     seen.add(document.id);
     const card = createCard(document.html);
     if (!card.matches('article.document') || Number(card.dataset.documentId) !== document.id) throw new Error('Die Dateiliste konnte nicht aktualisiert werden.');
     return {id: document.id, card};
   });
   list.querySelector('.file-empty')?.remove();
+  for (const id of removed) list.querySelector(`[data-document-id="${id}"]`)?.remove();
   for (const {id, card} of cards) {
     const existing = list.querySelector(`[data-document-id="${id}"]`);
     if (existing) existing.replaceWith(card); else list.prepend(card);
+  }
+  if (result.count === 0 && !list.querySelector('article.document')) {
+    const empty = section.ownerDocument.createElement('div');
+    empty.className = 'file-empty'; empty.textContent = 'Noch keine Dateien in diesem Bereich.'; list.append(empty);
   }
   section.querySelector('[data-document-count]').textContent = String(result.count);
   return cards.map(({card}) => card);
