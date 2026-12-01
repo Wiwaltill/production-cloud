@@ -37,6 +37,13 @@ function url(array $params = []): string { return (config()['base_path'] ?? '') 
 function asset(string $name): string { return (config()['base_path'] ?? '') . '/assets/' . $name; }
 function redirect(array $params = []): never { header('Location: ' . url($params), true, 303); exit; }
 function fail(int $code, string $message): never { http_response_code($code); throw new DomainException($message, $code); }
+function async_upload_request(): bool {
+    return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest' && str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+}
+function json_response(array $data, int $status = 200): never {
+    http_response_code($status); header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR); exit;
+}
 function flash(string $message): void { $_SESSION['flash'] = $message; }
 function csrf(): string { return '<input type="hidden" name="csrf" value="' . e($_SESSION['csrf']) . '">'; }
 function csrf_check(): void { if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) fail(403, 'Sitzung abgelaufen. Bitte Seite neu laden.'); }
