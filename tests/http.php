@@ -69,6 +69,8 @@ function run_http_checks(string $configPath): void {
         run_remember_checks($request, $token, $cookies);
         require_once __DIR__ . '/password-reset-http.php';
         run_password_reset_checks($request, $token, $cookies, $outbox, $base);
+        require_once __DIR__ . '/inline-edit-http.php';
+        run_inline_edit_checks($request, $token);
         $r = $request('/index.php'); $csrf = $token($r['body']);
         $productionTables = ['users', 'productions', 'jobs', 'materials', 'documents', 'file_versions', 'production_access']; $beforeBranding = [];
         foreach ($productionTables as $table) $beforeBranding[$table] = all('SELECT * FROM ' . $table . ' ORDER BY 1, 2');
@@ -305,6 +307,10 @@ function run_http_checks(string $configPath): void {
         }
         $r = $request('/index.php?page=production&id=1', ['action' => 'job_create', 'csrf' => $csrf, 'production_id' => 1, 'template_id' => 'lighting'], null, true);
         verify($r['status'] === 403 && $r['json']['ok'] === false, 'Freelancers cannot create background jobs');
+        foreach (['production_update', 'job_update', 'material_save', 'material_delete'] as $action) {
+            $r = $request('/index.php?page=production&id=1&job=1', ['action' => $action, 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1], null, true);
+            verify($r['status'] === 403 && $r['json']['ok'] === false, 'Freelancers cannot perform background edit: ' . $action);
+        }
         $templates['csrf'] = $csrf;
         $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 403, 'Freelancer cannot change job templates');
         $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'document_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'document_id' => $rider['id'], 'title' => 'Forbidden', 'category' => 'rider']); verify($r['status'] === 403, 'Freelancer cannot change document category');
