@@ -76,5 +76,8 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php'); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP password change preserves current session');
         query('UPDATE users SET password_hash = ? WHERE id = 3', [password_hash('reset-password-only', PASSWORD_DEFAULT)]);
         $r = $request('/index.php'); verify(str_contains($r['body'], 'Willkommen zurück'), 'HTTP password reset invalidates existing session');
+    } catch (Throwable $e) {
+        if (is_file($log)) fwrite(STDERR, file_get_contents($log));
+        throw $e;
     } finally { proc_terminate($server); proc_close($server); }
 }
