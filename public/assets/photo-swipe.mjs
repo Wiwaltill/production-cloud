@@ -1,4 +1,4 @@
-// Passive listeners preserve browser pinch zoom and native touch behavior.
+// Swipe recognition does not consume touch events; photo zoom is handled separately.
 export function bindPhotoSwipe(surface, navigate, viewport = () => globalThis.visualViewport) {
   let start = null;
   const reset = () => { start = null; };
