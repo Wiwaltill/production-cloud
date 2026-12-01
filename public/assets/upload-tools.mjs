@@ -24,3 +24,29 @@ export function setDroppedFiles(input, files, Transfer = globalThis.DataTransfer
   input.files = transfer.files;
   return selected;
 }
+
+
+// A drop on the common document area is an explicit direct-upload action.
+// The native form keeps CSRF, project/job scope, server validation and redirects.
+export function submitDroppedDocuments(zone, files, Transfer = globalThis.DataTransfer) {
+  if (zone.dataset.uploading === 'true') return false;
+  const form = zone.querySelector('form[data-document-upload]');
+  const input = form.querySelector('input[type="file"]');
+  setDroppedFiles(input, files, Transfer);
+  input.setCustomValidity('');
+  const category = form.querySelector('select[name="category"]');
+  if (category) category.value = 'auto';
+  input.dispatchEvent(new Event('change', {bubbles: true}));
+  if (!form.reportValidity()) { zone.open = true; return false; }
+  zone.dataset.uploading = 'true';
+  zone.setAttribute('aria-busy', 'true');
+  zone.querySelector('[data-drop-status]').textContent = 'Wird hochgeladen …';
+  try { form.requestSubmit(form.querySelector('button[type="submit"], button:not([type])')); }
+  catch (error) {
+    delete zone.dataset.uploading;
+    zone.removeAttribute('aria-busy');
+    zone.open = true;
+    throw new Error('Der Upload konnte nicht gestartet werden. Bitte „Dateien speichern“ wählen.');
+  }
+  return true;
+}

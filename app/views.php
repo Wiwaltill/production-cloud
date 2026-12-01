@@ -100,14 +100,12 @@ function render_materials(array $p, array $j, bool $edit): void {
 <?php }
 function material_fields(array $m = []): void { field('name', 'Material *', $m['name'] ?? '', required: true); ?><label>Menge *<input name="quantity" inputmode="decimal" value="<?= e($m['quantity'] ?? '1') ?>" required maxlength="16" pattern="[0-9]+([.,][0-9]{1,3})?"></label><?php field('unit', 'Einheit *', $m['unit'] ?? 'Stk.', required: true, max: 30); field('note', 'Bemerkung', $m['note'] ?? '', max: 500); }
 function render_documents(array $p, ?array $j, array $user): void {
-    $documents = all('SELECT d.* FROM documents d WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL') . " ORDER BY category = 'rider' DESC, category, id DESC", $j ? [$p['id'], $j['id']] : [$p['id']]);
-    $edit = editor($user); $riderUpload = ($_GET['upload'] ?? '') === 'rider';
-    $riderUrl = ['page' => 'production', 'id' => $p['id'], 'upload' => 'rider']; if ($j) $riderUrl['job'] = $j['id']; ?>
+    $documents = all('SELECT d.* FROM documents d WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL') . ' ORDER BY category, id DESC', $j ? [$p['id'], $j['id']] : [$p['id']]);
+    $edit = editor($user); ?>
 <section class="panel" id="dateien"><div class="section-heading"><div><h2>Dateien & Versionen <span class="count"><?= count($documents) ?></span></h2><p class="muted"><?= $j ? 'Dokumentation für diesen Unterjob.' : 'Übergreifende Dokumente. Jobbezogene Dateien findest du im jeweiligen Unterjob.' ?></p></div></div>
-<div class="rider-upload-hint"><div><h3>Technical Rider</h3><p class="muted">Lege hier die Rider-PDFs deiner Künstler und Bands ab. Sie bleiben als Original mit allen Dateiversionen erhalten.</p></div><?php if ($edit): ?><a class="button" href="<?= e(url($riderUrl)) ?>#dateien">Rider-PDF hinzufügen</a><?php endif ?></div>
-<?php if ($edit): ?><details class="upload-box" open><summary><?= icon('plus') ?>Dateien hochladen <small>bis <?= e(bytes_label((int)config()['max_upload_bytes'])) ?> je Datei</small></summary>
-<?php form_start('upload', $p, $j, true); ?><div class="form-grid"><?php field('title', 'Dokumentname (optional, für eine Datei)'); ?><label>Kategorie<select name="category"><?php options(['auto' => 'Automatisch erkennen'] + CATEGORIES, $riderUpload ? 'rider' : 'auto'); ?></select></label></div>
-<?php render_file_input('file[]', 'Dateien auswählen', true, true, $riderUpload ? 'application/pdf,.pdf' : ''); ?>
+<?php if ($edit): ?><details class="upload-box" data-auto-upload-zone><summary><?= icon('plus') ?>Dateien hochladen <small>Dateien hier ablegen · bis <?= e(bytes_label((int)config()['max_upload_bytes'])) ?> je Datei</small><span class="upload-status" data-drop-status role="status" aria-live="polite"></span></summary>
+<?php form_start('upload', $p, $j, true); ?><div class="form-grid"><?php field('title', 'Dokumentname (optional, für eine Datei)'); ?><label>Kategorie<select name="category"><?php options(['auto' => 'Automatisch erkennen'] + CATEGORIES, 'auto'); ?></select></label></div>
+<?php render_file_input('file[]', 'Dateien auswählen', true, true); ?>
 <p class="category-hint fine" data-category-hint aria-live="polite">Die Kategorie wird aus Dateityp und Dateinamen vorgeschlagen. Du kannst sie jederzeit ändern.</p>
 <?php field('version_note', 'Versionsnotiz', max: 500); ?><p class="fine">Bis zu 20 Dateien. Ohne eigenen Dokumentnamen wird der Dateiname verwendet. Große Dateien bitte einzeln hochladen.</p><button class="button primary">Dateien speichern</button></form></details><?php endif ?>
 <?php if (!$documents): ?><div class="file-empty"><?= icon('file') ?><p>Noch keine Dateien in diesem Bereich.</p><small>Pläne, Künstler-Rider, Fotos und Showfiles bekommen hier ihren festen Platz.</small></div><?php endif ?>
