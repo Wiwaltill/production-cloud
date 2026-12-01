@@ -127,23 +127,25 @@ test('Background upload handles proxy body limit and non-JSON responses', async 
 });
 test('Interrupted connection does not automatically retry possibly saved files', async () => {
   const response = uploadInBackground({action: '/index.php'}, () => {}, transport);
-  FakeRequest.last.onerror(); await assert.rejects(response, /Uploadstatus unklar/);
+  FakeRequest.last.onerror(); await assert.rejects(response, /Status der Aktion unklar/);
 });
 function fakeDocumentList() {
-  const cards = new Map(); let placeholderRemoved = false;
+  const cards = new Map(); let placeholderRemoved = false; let placeholderVisible = false;
   const createCard = html => {
     const id = Number(html); const card = {dataset: {documentId: String(id)}, matches: () => true};
     card.replaceWith = replacement => cards.set(id, replacement);
+    card.remove = () => cards.delete(id);
     return card;
   };
   const existing = createCard('1'); existing.draft = 'Noch nicht gespeicherte Notiz'; cards.set(1, existing);
   const list = {
-    querySelector: selector => selector === '.file-empty' ? {remove: () => { placeholderRemoved = true; }} : cards.get(Number(selector.match(/"(\d+)"/)[1])),
-    prepend: card => cards.set(Number(card.dataset.documentId), card)
+    querySelector: selector => selector === '.file-empty' ? (placeholderVisible ? {remove: () => { placeholderRemoved = true; placeholderVisible = false; }} : null) : selector === 'article.document' ? (cards.values().next().value ?? null) : cards.get(Number(selector.match(/"(\d+)"/)[1])),
+    prepend: card => cards.set(Number(card.dataset.documentId), card),
+    append: () => { placeholderVisible = true; }
   };
   const count = {textContent: '1'};
-  const section = {querySelector: selector => selector === '[data-document-list]' ? list : count};
-  return {section, cards, count, existing, createCard, placeholderRemoved: () => placeholderRemoved};
+  const section = {querySelector: selector => selector === '[data-document-list]' ? list : count, ownerDocument: {createElement: () => ({})}};
+  return {section, cards, count, existing, createCard, placeholderRemoved: () => placeholderRemoved, placeholderVisible: () => placeholderVisible};
 }
 test('Updating uploaded cards preserves unrelated document drafts', () => {
   const {section, cards, count, existing, createCard} = fakeDocumentList();
@@ -160,4 +162,23 @@ test('Malformed card response does not partially change existing list', () => {
   const fixture = fakeDocumentList();
   assert.throws(() => applyUploadedDocuments(fixture.section, {count: 3, documents: [{id: 2, html: '2'}, {id: 3, html: '4'}]}, fixture.createCard), /aktualisiert/);
   assert.equal(fixture.cards.size, 1); assert.equal(fixture.count.textContent, '1'); assert.equal(fixture.placeholderRemoved(), false);
+});
+
+
+test('Deleting a document removes only its card and preserves unrelated drafts', () => {
+  const fixture = fakeDocumentList();
+  applyUploadedDocuments(fixture.section, {count: 2, documents: [{id: 2, html: '2'}]}, fixture.createCard);
+  applyUploadedDocuments(fixture.section, {count: 1, documents: [], removed: [2]}, fixture.createCard);
+  assert.equal(fixture.cards.size, 1); assert.equal(fixture.cards.get(1), fixture.existing);
+  assert.equal(fixture.existing.draft, 'Noch nicht gespeicherte Notiz'); assert.equal(fixture.count.textContent, '1');
+});
+test('Deleting last document restores empty list without reload', () => {
+  const fixture = fakeDocumentList();
+  applyUploadedDocuments(fixture.section, {count: 0, documents: [], removed: [1]}, fixture.createCard);
+  assert.equal(fixture.cards.size, 0); assert.equal(fixture.count.textContent, '0'); assert.equal(fixture.placeholderVisible(), true);
+});
+test('Conflicting delete response cannot mutate existing cards', () => {
+  const fixture = fakeDocumentList();
+  assert.throws(() => applyUploadedDocuments(fixture.section, {count: 0, documents: [{id: 1, html: '1'}], removed: [1]}, fixture.createCard), /aktualisiert/);
+  assert.equal(fixture.cards.get(1), fixture.existing);
 });
