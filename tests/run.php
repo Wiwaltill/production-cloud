@@ -39,4 +39,5 @@ $custom = validate_job_templates($input, $templates); check($custom[0]['name'] =
 $input['template_name'][1] = 'pa'; rejects(fn() => validate_job_templates($input, $templates), 'Duplicate template labels rejected');
 $_POST = ['title' => 'Titel', 'status' => 'planning']; check(production_values(['rider' => 'Bestehende technische Notiz'])[8] === 'Bestehende technische Notiz', 'Missing legacy rider input does not erase stored notes');
 check(strlen(document_title(str_repeat('x', 240) . '.pdf')) === 200, 'Automatic document names fit database field');
+check(strlen(document_title(str_repeat('Ä', 140) . '.pdf')) <= 200, 'Unicode document titles remain editable within existing field limits');
 echo "\n$count checks passed.\n";
