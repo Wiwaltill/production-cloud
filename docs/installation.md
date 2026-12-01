@@ -90,10 +90,11 @@ Die PHP-`.user.ini` liegt unter `public/`. Für Nginx zusätzlich `client_max_bo
 
 ## Passwort vergessen per E-Mail
 
-Nach dem Aktualisieren der Programmdateien unter **Einstellungen → E-Mail für Passwort-Rücksetzung** eintragen:
+Nach dem Aktualisieren der Programmdateien die App einmal als Administrator über ihre normale Domain öffnen. Eine fehlende Instanzadresse wird dabei automatisch als HTTPS-Adresse mit dem konfigurierten Installationspfad gespeichert. Das funktioniert bei neuen und bestehenden Installationen; eine bereits gültige Adresse bleibt erhalten. Dafür gibt es kein Eingabefeld mehr.
 
-- **Absenderadresse:** eine für den Webserver beziehungsweise das Hosting freigegebene E-Mail-Adresse deiner Domain.
-- **Öffentliche URL:** die HTTPS-Adresse deiner Instanz, etwa `https://cloud.example.org` oder `https://example.org/cloud`. Kein `index.php`, keine Parameter. Dieser feste Wert verhindert, dass Rücksetzlinks aus einem manipulierten HTTP-Host entstehen.
+Unter **Einstellungen → E-Mail für Passwort-Rücksetzung** ist nur die **Absenderadresse** einzutragen: eine für den Webserver beziehungsweise das Hosting freigegebene E-Mail-Adresse deiner Domain. Bereits gespeicherte Absenderadressen bleiben erhalten.
+
+Die automatische Erkennung findet ausschließlich bei einem authentifizierten Administrator-Aufruf statt. Anschließende Passwort-Anfragen verwenden die gespeicherte Adresse, nicht den Host ihrer eigenen Anfrage. Anonyme Aufrufe und Forwarded-Header können die Instanzadresse nicht festlegen oder überschreiben.
 
 Die Anwendung verwendet PHP `mail()` und den lokalen Maildienst des Webservers. PHP muss diese Funktion erlauben und der Hosting-Mailversand muss eingerichtet sein. SMTP-Zugangsdaten werden von dieser Version nicht verwendet. Bei Zustellproblemen Absenderfreigabe, Hosting-Mailprotokolle sowie SPF/DKIM der Domain prüfen. Die erfolgreiche Übergabe an `mail()` bestätigt noch keine Zustellung ins Postfach.
 
