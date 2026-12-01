@@ -18,18 +18,17 @@ Beispielstruktur:
 
 Im Hetzner-Panel das Zielverzeichnis der gewünschten (Sub-)Domain auf `production-cloud/public` setzen und HTTPS aktivieren. Wenn das Paket keine Änderung des Domain-Ziels ermöglicht, muss das Projekt entsprechend außerhalb des bestehenden Webroots abgelegt und nur der Inhalt von `public/` öffentlich bereitgestellt werden; dabei müssen die drei `require`-Pfade in `index.php` und die Berechnung des öffentlichen Pfads in `app/core.php` zur tatsächlichen Struktur passen. Empfohlen wird unverändert die oben gezeigte Struktur.
 
-Für die empfohlene Web-Installation ist kein SSH nötig. SFTP oder der Hosting-Dateimanager genügen. Der Installer verwendet ausschließlich die im eigenen Browser eingegebenen Zugangsdaten und schreibt eine private Konfigurationsdatei; er schickt nichts an GitHub.
+Für die empfohlene Web-Installation ist kein SSH nötig. SFTP oder der Hosting-Dateimanager genügen zum Hochladen. Der Installer verwendet ausschließlich die im eigenen Browser eingegebenen Zugangsdaten und schreibt eine private Konfigurationsdatei; er schickt nichts an GitHub.
 
 ## Web-Installationsassistent
 
 1. Domain auf `public/` richten und HTTPS aktivieren. Noch keine `config.local.php` aus dem Beispiel erstellen.
 2. Im Hetzner-Panel eine leere MariaDB-Datenbank und einen eigenen Datenbankbenutzer anlegen. Host, Port (meist 3306), Datenbankname, Benutzer und Passwort bereithalten.
-3. Neben `config.example.php`, außerhalb von `public/`, die Datei **setup.key** anlegen. Nur ein zufälliges Passwort aus dem Passwortmanager mit 24 bis 256 Zeichen hineinschreiben, ohne PHP-Code. Wenn Dateirechte wählbar sind, `0600` verwenden; der PHP-Prozess muss die Datei lesen können.
-4. `https://DEINE-DOMAIN/install.php` öffnen. Ohne Konfiguration führt auch die Startseite automatisch dorthin. Die Serverprüfung zeigt fehlende PHP-Erweiterungen und Schreibrechte an.
-5. Einrichtungsschlüssel eingeben, dann Datenbankzugang und persönliches Administratorkonto ausfüllen. Den Speicherpfad unter „Privaten Dateispeicher festlegen“ nur bei Bedarf ändern.
-6. Installation abschließen und zur Anmeldung wechseln. Dein selbst gewähltes Administratorpasswort gilt sofort; es ist kein zusätzlicher temporärer Passwortwechsel nötig.
+3. `https://DEINE-DOMAIN/install.php` öffnen. Ohne Konfiguration führt auch die Startseite automatisch dorthin. Die Serverprüfung und das Datenbankformular sind direkt verfügbar.
+4. Datenbankzugang und persönliches Administratorkonto ausfüllen. Den Speicherpfad unter „Privaten Dateispeicher festlegen“ nur bei Bedarf ändern.
+5. Installation abschließen und zur Anmeldung wechseln. Dein selbst gewähltes Administratorpasswort gilt sofort; es ist kein zusätzlicher temporärer Passwortwechsel nötig.
 
-Der Assistent prüft die Verbindung, verweigert nichtleere Datenbanken, legt das Schema an, hasht das Administratorpasswort und schreibt die private `config.local.php`. Nach Erfolg ist der Assistent gesperrt. Die Datei `setup.key` wird entfernt, soweit die Dateirechte das erlauben. Verbleibende Schlüsseldateien selbst löschen. Eine Sitzung bleibt 30 Minuten freigeschaltet; Ändern/Entfernen der Schlüsseldatei entzieht eine bestehende Freischaltung sofort.
+Der Assistent prüft die Verbindung, verweigert nichtleere Datenbanken, legt das Schema an, hasht das Administratorpasswort und schreibt die private `config.local.php`. Nach Erfolg ist der Assistent durch die Konfiguration und die private Abschlussmarkierung `.install.complete` gesperrt. Die Markierung bleibt auch beim Verlust der Konfiguration bestehen und verhindert eine erneute Einrichtung. Auch ältere Instanzen ohne Markierung sind durch ihre vorhandene Konfigurationsdatei geschützt.
 
 Die Konfiguration wird nicht im Browser zum Herunterladen angeboten. Datenbank- und Administratorpasswörter werden weder in URLs noch bei Fehlern im Formular ausgegeben. HTTPS ist außerhalb lokaler Entwicklungsumgebungen Pflicht. Das Projektverzeichnis muss für die Installation beschreibbar sein; ansonsten den CLI-Weg verwenden.
 
@@ -38,7 +37,7 @@ Die Konfiguration wird nicht im Browser zum Herunterladen angeboten. Datenbank- 
 „Die Anwendung ist derzeit nicht verfügbar“ kann unter anderem eine fehlende/falsche Konfiguration, eine unerreichbare Datenbank, fehlende Tabellen oder einen nicht beschreibbaren Dateispeicher bedeuten. Die Nachricht allein benennt die Ursache nicht. Der Link **Installationshilfe** auf der Fehlerseite führt zum Assistenten.
 
 - **Noch keine echten Daten angelegt:** Die bestehende `config.local.php` zuerst per SFTP privat sichern, dann z. B. in `config.local.backup.php` umbenennen. Seite neu laden und den Web-Assistenten mit einer leeren Datenbank durchführen. Die Sicherung niemals in `public/` ablegen oder auf GitHub veröffentlichen.
-- **Bereits produktiv genutzte Instanz:** Konfiguration und Datenbestand erhalten. DB-Zugang, PHP-Erweiterungen, Speicherpfad/-rechte und PHP-Fehlerprotokoll prüfen; die vorhandene Konfiguration reparieren. Nicht neu installieren.
+- **Bereits produktiv genutzte Instanz:** Konfiguration, Abschlussmarkierung `.install.complete` und Datenbestand erhalten. Bei fehlender Konfiguration diese aus dem privaten Backup wiederherstellen. DB-Zugang, PHP-Erweiterungen, Speicherpfad/-rechte und PHP-Fehlerprotokoll prüfen; die vorhandene Konfiguration reparieren. Nicht neu installieren.
 - **Abgebrochene Schemaerstellung:** MariaDB-DDL ist nicht vollständig transaktional. Tabellen können nach einem Rechte-/Verbindungsfehler bereits existieren. Der Assistent verweigert den erneuten Lauf in diese nichtleere Datenbank. Nach Prüfung ausschließlich die Tabellen der fehlgeschlagenen Erstinstallation entfernen oder eine neue leere Datenbank verwenden. Er löscht niemals automatisch bestehende Tabellen.
 - **Datenbank fertig, Konfiguration konnte nicht aktiviert werden:** Der Assistent behält eine private `.install-config-….php` im Projektverzeichnis. Diese Datei per SFTP als `config.local.php` sichern, Rechte prüfen und anschließend die Anwendung öffnen. Nicht mit denselben Tabellen neu installieren.
 
