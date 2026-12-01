@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // Included by integration.php while its isolated configuration is alive.
 function run_http_checks(string $configPath): void {
+    ini_set('memory_limit', '512M'); // The client assembles a real 50 MiB multipart request.
     $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
     if (!$socket) throw new RuntimeException('Cannot reserve HTTP test port: ' . $errstr);
     $address = stream_socket_get_name($socket, false); fclose($socket);
@@ -47,8 +48,8 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 303, 'HTTP valid login redirects');
         $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
         $payload = ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'title' => 'Shure Workbench', 'category' => 'wireless', 'version_note' => 'Initial'];
-        $bytes = str_repeat("WWB\0showfile", 1000);
-        $r = $request('/index.php?page=production&id=1&job=1', $payload, ['name' => 'wireless.shw', 'content' => $bytes]); verify($r['status'] === 303, 'HTTP actual binary upload accepted');
+        $bytes = str_repeat("WWB\0", 50 * 1024 * 1024 / 4);
+        $r = $request('/index.php?page=production&id=1&job=1', $payload, ['name' => 'wireless.shw', 'content' => $bytes]); verify($r['status'] === 303, 'HTTP actual 50 MiB binary upload accepted');
         $d = one("SELECT * FROM documents WHERE title = 'Shure Workbench' ORDER BY id DESC LIMIT 1");
         $v1 = one('SELECT * FROM file_versions WHERE document_id = ?', [$d['id']]);
         verify($v1['sha256'] === hash('sha256', $bytes), 'Uploaded bytes retain original checksum');
