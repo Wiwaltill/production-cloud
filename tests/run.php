@@ -40,4 +40,16 @@ $input['template_name'][1] = 'pa'; rejects(fn() => validate_job_templates($input
 $_POST = ['title' => 'Titel', 'status' => 'planning']; check(production_values(['rider' => 'Bestehende technische Notiz'])[8] === 'Bestehende technische Notiz', 'Missing legacy rider input does not erase stored notes');
 check(strlen(document_title(str_repeat('x', 240) . '.pdf')) === 200, 'Automatic document names fit database field');
 check(strlen(document_title(str_repeat('Ä', 140) . '.pdf')) <= 200, 'Unicode document titles remain editable within existing field limits');
+$records = []; foreach (DISCIPLINES as $id => $name) $records[] = ['id' => $id, 'name' => $name, 'active' => true];
+$disciplineInput = ['discipline_id' => array_column($records, 'id'), 'discipline_name' => array_column($records, 'name'), 'discipline_active' => array_column($records, 'id')];
+$disciplineInput['discipline_name'][2] = 'Tontechnik';
+$disciplineInput['discipline_id'][] = ''; $disciplineInput['discipline_name'][] = 'Streaming';
+$changed = validate_disciplines($disciplineInput, $records);
+check($changed[2]['id'] === 'audio' && $changed[2]['name'] === 'Tontechnik', 'Renaming a discipline preserves its stable identifier');
+$customDiscipline = $changed[array_key_last($changed)];
+check($customDiscipline['active'] && strlen($customDiscipline['id']) <= 30, 'Custom disciplines fit existing database without migration');
+$_POST = ['discipline' => $customDiscipline['id']]; check(new_job_values([], [$customDiscipline['id'] => 'Streaming']) === ['Streaming', $customDiscipline['id']], 'Custom discipline creates job without mandatory name');
+$invalid = $disciplineInput; $invalid['discipline_active'] = []; $invalid['discipline_id'] = array_column($records, 'id'); $invalid['discipline_name'] = array_column($records, 'name'); rejects(fn() => validate_disciplines($invalid, $records), 'At least one active discipline required');
+$invalid = $disciplineInput; array_shift($invalid['discipline_id']); array_shift($invalid['discipline_name']); rejects(fn() => validate_disciplines($invalid, $records), 'Existing discipline identifiers cannot be discarded');
+$invalid = $disciplineInput; $invalid['discipline_name'][1] = $invalid['discipline_name'][0]; rejects(fn() => validate_disciplines($invalid, $records), 'Duplicate discipline names rejected');
 echo "\n$count checks passed.\n";

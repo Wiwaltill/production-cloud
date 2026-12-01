@@ -20,3 +20,6 @@ Profilbildtests prüfen Upload, Anzeige, Ersetzen und Entfernen für Administrat
 
 
 `node --test tests/upload-tools.test.mjs` prüft die gemeinsamen Kategoriebeispiele sowie Dateiauswahl über Drag-and-Drop, Einzeldatei-/Gruppenlimits und den nativen Fallback. Der MariaDB-HTTP-Lauf prüft konfigurierbare Unterjob-Vorlagen, optionale Namen, den Erhalt älterer Rider-Notizen, Künstler-PDFs, automatische Kategorien pro Datei, nachträgliche Änderungen, Versions-/Unterjobgrenzen und vollständig abgelehnte ungültige Gruppen. Browser und PHP nutzen dieselbe Regeldatei `public/assets/category-rules.json` und dieselben Testbeispiele.
+
+
+Gewerktests prüfen Umbenennen mit stabiler Zuordnung, eigene Gewerke und Vorlagen, Deaktivierung/Reaktivierung, neue und bestehende Jobs mit inaktiven Gewerken sowie die Administratorberechtigung. Bestehende Jobnamen und Datenbankzuordnungen werden auf Erhalt geprüft.
