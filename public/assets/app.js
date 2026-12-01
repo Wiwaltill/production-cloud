@@ -1,4 +1,4 @@
-import {inferCategory, setDroppedFiles, submitDroppedDocuments} from './upload-tools.mjs';
+import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, applyUploadedDocuments} from './upload-tools.mjs';
 
 document.documentElement.classList.add('js');
 
@@ -11,6 +11,11 @@ document.addEventListener('click', event => {
 document.addEventListener('submit', event => {
   const form = event.target;
   if (form.method.toLowerCase() !== 'post') return;
+  if (form.matches('[data-document-upload]') && window.XMLHttpRequest && window.FormData) {
+    event.preventDefault();
+    void uploadDocumentForm(form);
+    return;
+  }
   const submitter = event.submitter;
   if (!submitter) return;
   // Do not disable form controls: hidden actions and form values must be sent.
@@ -47,9 +52,12 @@ function showFileSelection(input) {
   hint.textContent = `Vorschlag: ${suggested.join(' · ')}. Bei mehreren Dateien wird jede einzeln zugeordnet.`;
 }
 
-for (const zone of document.querySelectorAll('[data-auto-upload-zone], [data-drop-zone]')) {
+function bindDropZones(root = document) {
+for (const zone of root.querySelectorAll('[data-auto-upload-zone], [data-drop-zone]')) {
+  if (zone.dataset.dropBound) continue;
   // The enclosing document area handles drops even when its form is collapsed.
   if (zone.matches('[data-drop-zone]') && zone.closest('[data-auto-upload-zone]')) continue;
+  zone.dataset.dropBound = 'true';
   const input = zone.querySelector('input[type="file"]');
   let depth = 0;
   zone.addEventListener('dragenter', event => {
@@ -76,6 +84,8 @@ for (const zone of document.querySelectorAll('[data-auto-upload-zone], [data-dro
     } catch (error) { zone.querySelector('[data-drop-status]').textContent = error.message; }
   });
 }
+}
+bindDropZones();
 // Keep a misplaced file drop from navigating away from an unsaved form.
 for (const type of ['dragover', 'drop']) document.addEventListener(type, event => {
   if (Array.from(event.dataTransfer?.types || []).includes('Files')) event.preventDefault();
@@ -116,3 +126,52 @@ document.addEventListener('click', event => {
   const remove = event.target.closest('[data-remove-discipline]');
   if (remove) remove.closest('.discipline-row').remove();
 });
+
+
+async function uploadDocumentForm(form) {
+  const section = form.closest('[data-documents]');
+  if (section.dataset.uploading === 'true') return;
+  section.dataset.uploading = 'true';
+  const zone = section.querySelector('[data-auto-upload-zone]');
+  const feedback = section.querySelector('[data-upload-feedback]');
+  const message = feedback.querySelector('[data-upload-message]');
+  const progress = feedback.querySelector('[data-upload-progress]');
+  feedback.hidden = false; feedback.classList.remove('error');
+  message.textContent = 'Wird hochgeladen …'; progress.hidden = false; progress.value = 0;
+  zone.dataset.uploading = 'true'; zone.setAttribute('aria-busy', 'true');
+  const controls = new Map();
+  const lockControls = () => {
+    for (const control of section.querySelectorAll('[data-document-upload] input[type="file"], [data-document-upload] button')) controls.set(control, control.disabled);
+    for (const control of form.querySelectorAll('input, select, textarea, button')) controls.set(control, control.disabled);
+    controls.forEach((disabled, control) => { control.disabled = true; });
+  };
+  let confirmed = false;
+  try {
+    // FormData is captured synchronously before disabling inputs.
+    const upload = uploadInBackground(form, percent => {
+      progress.value = percent;
+      message.textContent = percent < 100 ? `Wird hochgeladen … ${percent} %` : 'Übertragen. Dateien werden gespeichert …';
+    });
+    lockControls();
+    const result = await upload;
+    confirmed = true;
+    applyUploadedDocuments(section, result);
+    bindDropZones(section);
+    form.reset();
+    const input = form.querySelector('input[type="file"]');
+    if (input) showFileSelection(input);
+    form.querySelectorAll('[data-drop-status]').forEach(status => { status.textContent = ''; });
+    if (zone.contains(form)) zone.open = false;
+    message.textContent = result.message;
+  } catch (error) {
+    feedback.classList.add('error');
+    message.textContent = confirmed ? 'Dateien gespeichert. Die Anzeige konnte nicht aktualisiert werden. Bitte die Seite neu laden, nicht erneut hochladen.' : error.message;
+    if (confirmed) form.reset();
+    if (zone.contains(form)) zone.open = true;
+  } finally {
+    progress.hidden = true;
+    controls.forEach((disabled, control) => { control.disabled = disabled; });
+    delete section.dataset.uploading; delete zone.dataset.uploading;
+    zone.removeAttribute('aria-busy'); zone.querySelector('[data-drop-status]').textContent = '';
+  }
+}
