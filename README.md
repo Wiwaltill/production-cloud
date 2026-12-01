@@ -5,6 +5,7 @@ Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produk
 ## Erste Version
 
 - Produktionen mit Kunde, Ort, Kontakt, Zeitraum, Notizen und Status; Suche, Filter und Archiv.
+- Frei benennbare Gewerke in den Einstellungen hinzufügen, umbenennen, deaktivieren und reaktivieren; vorhandene Zuordnungen bleiben erhalten.
 - Unterjobs per Schnellauswahl aus konfigurierbaren Gewerk-Vorlagen. Ein eigener Name ist optional; ohne Namen gilt der Vorlagen-/Gewerkname.
 - Bearbeitbare Materiallisten mit Menge, Einheit und Bemerkung; zusätzliche Listen als Upload.
 - Technical Rider als Originaldokumente von Künstlern/Bands, insbesondere PDF, mit Vorschau und Versionshistorie. Ältere Rider-Texte bleiben als zusätzliche technische Notizen erhalten.
