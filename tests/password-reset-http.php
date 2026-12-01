@@ -1,13 +1,31 @@
 <?php
 declare(strict_types=1);
 
-function run_password_reset_checks(callable $request, callable $token, array &$cookies, string $outbox): void {
+function run_password_reset_checks(callable $request, callable $token, array &$cookies, string $outbox, string $base): void {
     $savedHash = one('SELECT password_hash FROM users WHERE id = 4')['password_hash'];
     $adminCookies = $cookies;
-    $r = $request('/index.php'); $csrf = $token($r['body']);
-    $settings = ['action' => 'mail_settings', 'csrf' => $csrf, 'mail_from' => 'cloud@example.invalid', 'public_url' => 'https://cloud.example.invalid'];
-    $r = $request('/index.php?page=settings', array_replace($settings, ['public_url' => 'http://attacker.invalid']));
-    verify($r['status'] === 422, 'Reset email settings require a trusted HTTPS instance URL');
+    // Existing installs without a URL migrate on an authenticated admin visit.
+    query('DELETE FROM settings WHERE setting_key = ?', ['public_url']);
+    $cookies = [];
+    $request('/index.php', null, null, false, ['Host: attacker.invalid', 'X-Forwarded-Host: forwarded.invalid']);
+    verify(!one('SELECT setting_key FROM settings WHERE setting_key = ?', ['public_url']), 'Anonymous requests cannot pin an instance URL');
+    $cookies = $adminCookies;
+    $r = $request('/index.php', null, null, false, ['X-Forwarded-Host: forwarded.invalid', 'Forwarded: host=forwarded.invalid']);
+    $csrf = $token($r['body']);
+    $expectedUrl = 'https://' . substr($base, strlen('http://'));
+    verify(settings()['public_url'] === $expectedUrl, 'Existing installation automatically pins its URL on an admin visit and ignores forwarded headers');
+    $r = $request('/index.php?page=settings');
+    verify(!str_contains($r['body'], 'name="public_url"') && str_contains($r['body'], 'name="mail_from"'), 'Settings offer only the sender address without a public URL field');
+    $settings = ['action' => 'mail_settings', 'csrf' => $csrf, 'mail_from' => 'cloud@example.invalid'];
+    $r = $request('/index.php?page=settings', $settings + ['public_url' => 'https://attacker.invalid']);
+    verify($r['status'] === 303 && settings()['public_url'] === $expectedUrl, 'Legacy URL form inputs cannot replace the pinned instance address');
+    $request('/index.php', null, null, false, ['Host: attacker.invalid']);
+    verify(settings()['public_url'] === $expectedUrl, 'Subsequent Host headers cannot overwrite the pinned address');
+    // Preserve a previously configured, valid URL when updating existing installs.
+    query('UPDATE settings SET setting_value = ? WHERE setting_key = ?', ['https://cloud.example.invalid', 'public_url']);
+    $request('/index.php');
+    verify(settings()['public_url'] === 'https://cloud.example.invalid', 'Existing configured instance URL survives automatic detection');
+    query('UPDATE settings SET setting_value = ? WHERE setting_key = ?', [$expectedUrl, 'public_url']);
     $r = $request('/index.php?page=settings', array_replace($settings, ['mail_from' => "cloud@example.invalid\r\nBcc: other@example.invalid"]));
     verify($r['status'] === 422, 'Mail sender rejects header injection');
     $r = $request('/index.php?page=settings', $settings);
@@ -38,10 +56,10 @@ function run_password_reset_checks(callable $request, callable $token, array &$c
     verify(str_contains($unknown, PASSWORD_RESET_NOTICE) && str_contains($inactive, PASSWORD_RESET_NOTICE) && count($mails()) === 0, 'Unknown and inactive accounts get the same confirmation without mail');
     $known = $forgot('user3@example.invalid');
     verify(str_contains($known, PASSWORD_RESET_NOTICE) && count($mails()) === 1, 'Active accounts receive one captured email and the same confirmation');
-    $linkFromMail = function () use ($mails): string {
+    $linkFromMail = function () use ($mails, $expectedUrl): string {
         $messages = $mails();
-        if (!preg_match('~https://cloud\.example\.invalid/index\.php\?[^\s]+~', end($messages), $match)) throw new RuntimeException('No trusted reset link found in captured email');
-        return substr($match[0], strlen('https://cloud.example.invalid'));
+        if (!preg_match('~' . preg_quote($expectedUrl, '~') . '/index\.php\?[^\s]+~', end($messages), $match)) throw new RuntimeException('No trusted reset link found in captured email');
+        return substr($match[0], strlen($expectedUrl));
     };
     $link = $linkFromMail(); parse_str(parse_url($link, PHP_URL_QUERY), $params);
     $record = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['password_reset_4']);
