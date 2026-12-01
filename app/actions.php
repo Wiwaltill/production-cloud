@@ -97,6 +97,19 @@ function handle_action(?array $user): void {
         session_regenerate_id(true); $_SESSION['csrf'] = bin2hex(random_bytes(32)); flash('Passwort geändert.'); redirect();
     }
     if ($user['must_change_password']) fail(403, 'Bitte zuerst dein temporäres Passwort ändern.');
+    if ($action === 'avatar_upload') {
+        $file = image_upload_received('avatar');
+        $key = store_upload($file);
+        try {
+            // Always bind to the authenticated account, never a submitted user_id.
+            setting_write('user_avatar_' . $user['id'], $key);
+        } catch (Throwable $e) { unlink(storage_path($key)); throw $e; }
+        flash('Profilbild gespeichert.'); redirect(['page' => 'account']);
+    }
+    if ($action === 'avatar_remove') {
+        setting_write('user_avatar_' . $user['id'], '');
+        flash('Profilbild entfernt.'); redirect(['page' => 'account']);
+    }
     require_editor($user);
     if ($action === 'production_create') {
         $values = production_values(); $values[] = $user['id'];
@@ -112,9 +125,7 @@ function handle_action(?array $user): void {
         if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $accent)) throw new InvalidArgumentException('Ungültige Akzentfarbe.');
         $logo = null;
         if (isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE) {
-            $f = upload_received('logo');
-            $image = @getimagesize($f['tmp_name']);
-            if (!in_array($f['mime'], ['image/png', 'image/jpeg', 'image/webp'], true) || !$image || $image[0] < 1 || $image[1] < 1) throw new InvalidArgumentException('Bitte ein gültiges PNG-, JPG- oder WebP-Bild als Logo hochladen.');
+            $f = image_upload_received('logo');
             $logo = store_upload($f);
         }
         db()->beginTransaction();

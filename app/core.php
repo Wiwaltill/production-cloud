@@ -74,11 +74,22 @@ function production_values(): array {
 }
 function settings(): array {
     $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#4769ed', 'logo' => ''];
-    foreach (all('SELECT * FROM settings') as $row) $s[$row['setting_key']] = $row['setting_value'];
+    foreach (all("SELECT * FROM settings WHERE setting_key NOT LIKE ? ESCAPE '!'", ['user!_avatar!_%']) as $row) $s[$row['setting_key']] = $row['setting_value'];
     if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#4769ed';
     return $s;
 }
 function setting_write(string $key, string $value): void { query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$key, $value]); }
+function user_avatar_key(int $userId): string {
+    $row = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['user_avatar_' . $userId]);
+    $key = $row['setting_value'] ?? '';
+    return preg_match('/^[a-f0-9]{64}$/D', $key) ? $key : '';
+}
+function image_upload_received(string $field): array {
+    $file = upload_received($field);
+    $image = @getimagesize($file['tmp_name']);
+    if (!in_array($file['mime'], ['image/png', 'image/jpeg', 'image/webp'], true) || !$image || $image[0] < 1 || $image[1] < 1) throw new InvalidArgumentException('Bitte ein gültiges PNG-, JPG- oder WebP-Bild hochladen.');
+    return $file;
+}
 function bytes_label(int $n): string { return $n >= 1048576 ? number_format($n / 1048576, 1, ',', '.') . ' MB' : number_format($n / 1024, 0, ',', '.') . ' KB'; }
 function date_label(?string $date): string { return $date ? (new DateTimeImmutable($date))->format('d.m.Y') : 'Noch offen'; }
 function safe_filename(string $name): string { $name = basename(str_replace('\\', '/', $name)); $name = preg_replace('/[\x00-\x1f\x7f]/', '', $name); return substr($name ?: 'Datei', 0, 250); }
