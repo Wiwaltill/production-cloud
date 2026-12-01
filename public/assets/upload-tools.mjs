@@ -51,10 +51,10 @@ export function submitDroppedDocuments(zone, files, Transfer = globalThis.DataTr
   return true;
 }
 
-export function uploadInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData} = {}) {
+export function uploadInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData, body: preparedBody} = {}) {
   return new Promise((resolve, reject) => {
     const request = new Request();
-    const body = new Body(form);
+    const body = preparedBody ?? new Body(form);
     request.open('POST', form.action);
     request.responseType = 'json';
     request.timeout = 600000;
@@ -68,7 +68,14 @@ export function uploadInBackground(form, onProgress = () => {}, {Request = globa
       if (request.status >= 200 && request.status < 300 && result?.ok === true && Array.isArray(result.documents) && Number.isInteger(result.count)) {
         resolve(result);
       } else {
-        const fallback = request.status === 413 ? 'Die Dateien überschreiten das Uploadlimit des Servers.' : 'Status der Aktion unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.';
+        const status = request.status;
+        const reason = status === 413 ? 'Die Datei überschreitet das Uploadlimit des Webservers.'
+          : status === 401 ? 'Die Anmeldung ist abgelaufen. Bitte erneut anmelden.'
+          : status === 403 ? 'Der Server hat die Anfrage abgewiesen. Möglicherweise blockiert eine Hosting-Sicherheitsregel den Upload.'
+          : [408, 502, 503, 504].includes(status) ? 'Der Server hat die Anfrage wegen Zeitüberschreitung oder vorübergehender Nichtverfügbarkeit nicht bestätigt.'
+          : status >= 500 ? 'Beim Verarbeiten ist ein Serverfehler aufgetreten. Bitte das PHP-/Serverprotokoll prüfen.'
+          : 'Der Server hat keine gültige Upload-Bestätigung geliefert.';
+        const fallback = `${reason} (HTTP ${status}) Status der Aktion unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.`;
         reject(new Error(typeof result?.message === 'string' ? result.message : fallback));
       }
     };
@@ -76,6 +83,42 @@ export function uploadInBackground(form, onProgress = () => {}, {Request = globa
     request.onerror = unknown; request.ontimeout = unknown; request.onabort = unknown;
     request.send(body);
   });
+}
+
+// Snapshot before controls are disabled. Each file gets its own request so a
+// selection is not constrained by the aggregate multipart request size.
+export function uploadSelectionInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData, onSaved = () => {}} = {}) {
+  const snapshot = new Body(form);
+  const files = snapshot.get?.('action') === 'upload' ? (snapshot.getAll?.('file[]') ?? []) : [];
+  const split = files.length > 1 && !snapshot.get?.('document_id');
+  const total = split ? files.length : 1;
+  return (async () => {
+    let completed = 0, last;
+    for (let index = 0; index < total; index++) {
+      let body = snapshot;
+      if (split) {
+        body = new Body();
+        for (const [key, value] of snapshot.entries()) if (key !== 'file[]' && key !== 'title') body.append(key, value);
+        body.append('file[]', files[index]);
+      }
+      const detail = {index: index + 1, total, name: files[index]?.name ?? ''};
+      let acknowledged = false;
+      try {
+        last = await uploadInBackground(form, percent => onProgress((index * 100 + percent) / total, detail), {Request, Body, body});
+        acknowledged = true;
+        completed++;
+        try { onSaved(last); }
+        catch { throw new Error('Datei gespeichert, aber die Anzeige konnte nicht aktualisiert werden. Bitte die Seite neu laden.'); }
+      } catch (error) {
+        const prefix = split ? `${completed} von ${total} Dateien bestätigt. Bei „${detail.name}“: ` : '';
+        const failure = new Error(prefix + error.message);
+        if (split) { failure.remainingFiles = files.slice(index + (acknowledged ? 1 : 0)); failure.wasBatch = true; }
+        else if (acknowledged) failure.remainingFiles = [];
+        throw failure; // Never retry an unacknowledged mutation automatically.
+      }
+    }
+    return split ? {...last, message: `${completed} Dateien gespeichert.`} : last;
+  })();
 }
 
 export function applyUploadedDocuments(section, result, createCard = html => {

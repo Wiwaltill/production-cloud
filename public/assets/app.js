@@ -1,7 +1,7 @@
 import {bindInlineEditing} from './inline-edit.mjs';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
-import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, applyUploadedDocuments} from './upload-tools.mjs';
+import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs';
 
 document.documentElement.classList.add('js');
 bindJobCreation(document);
@@ -147,23 +147,23 @@ async function uploadDocumentForm(form) {
   zone.dataset.uploading = 'true'; zone.setAttribute('aria-busy', 'true');
   const controls = new Map();
   const lockControls = () => {
-    for (const control of section.querySelectorAll('[data-document-upload] input[type="file"], [data-document-upload] button, [data-document-delete] button')) controls.set(control, control.disabled);
-    for (const control of form.querySelectorAll('input, select, textarea, button')) controls.set(control, control.disabled);
+    for (const control of section.querySelectorAll('[data-document-upload] input[type="file"], [data-document-upload] button, [data-document-delete] button')) { if (!controls.has(control)) controls.set(control, control.disabled); }
+    for (const control of form.querySelectorAll('input, select, textarea, button')) { if (!controls.has(control)) controls.set(control, control.disabled); }
     controls.forEach((disabled, control) => { control.disabled = true; });
   };
-  let confirmed = false;
   try {
     // FormData is captured synchronously before disabling inputs.
-    const upload = uploadInBackground(form, percent => {
+    const upload = uploadSelectionInBackground(form, (percent, detail) => {
       if (deleting) return;
       progress.value = percent;
-      message.textContent = percent < 100 ? `Wird hochgeladen … ${percent} %` : 'Übertragen. Dateien werden gespeichert …';
-    });
+      message.textContent = detail.total > 1 ? `Datei ${detail.index} von ${detail.total}: ${detail.name} · ${Math.round(percent)} %` : (percent < 100 ? `Wird hochgeladen … ${Math.round(percent)} %` : 'Übertragen. Datei wird gespeichert …');
+    }, {onSaved: result => {
+      applyUploadedDocuments(section, result);
+      bindDropZones(section);
+      lockControls();
+    }});
     lockControls();
     const result = await upload;
-    confirmed = true;
-    applyUploadedDocuments(section, result);
-    bindDropZones(section);
     form.reset();
     const input = form.querySelector('input[type="file"]');
     if (input) showFileSelection(input);
@@ -172,8 +172,16 @@ async function uploadDocumentForm(form) {
     message.textContent = result.message;
   } catch (error) {
     feedback.classList.add('error');
-    message.textContent = confirmed ? 'Aktion abgeschlossen. Die Anzeige konnte nicht aktualisiert werden. Bitte die Seite neu laden.' : error.message;
-    if (confirmed) form.reset();
+    message.textContent = error.message;
+    if (Array.isArray(error.remainingFiles)) {
+      const input = form.querySelector('input[type="file"]');
+      if (error.remainingFiles.length && input) {
+        try { setDroppedFiles(input, error.remainingFiles); }
+        catch { input.value = ''; message.textContent += ' Bitte nur die noch fehlenden Dateien erneut auswählen.'; }
+        if (error.wasBatch) { const title = form.querySelector('[name="title"]'); if (title) title.value = ''; }
+        showFileSelection(input);
+      } else form.reset();
+    }
     if (zone.contains(form)) zone.open = true;
   } finally {
     progress.hidden = true;

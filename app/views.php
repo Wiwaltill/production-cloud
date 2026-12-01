@@ -114,7 +114,7 @@ function render_documents(array $p, ?array $j, array $user): void {
 <?php form_start('upload', $p, $j, true); ?><div class="form-grid"><?php field('title', 'Dokumentname (optional, für eine Datei)'); ?><label>Kategorie<select name="category"><?php options(['auto' => 'Automatisch erkennen'] + CATEGORIES, 'auto'); ?></select></label></div>
 <?php render_file_input('file[]', 'Dateien auswählen', true, true); ?>
 <p class="category-hint fine" data-category-hint aria-live="polite">Die Kategorie wird aus Dateityp und Dateinamen vorgeschlagen. Du kannst sie jederzeit ändern.</p>
-<?php field('version_note', 'Versionsnotiz', max: 500); ?><p class="fine">Bis zu 20 Dateien. Ohne eigenen Dokumentnamen wird der Dateiname verwendet. Große Dateien bitte einzeln hochladen.</p><button class="button primary">Dateien speichern</button></form></details><?php endif ?>
+<?php field('version_note', 'Versionsnotiz', max: 500); ?><p class="fine">Bis zu 20 Dateien. Ohne eigenen Dokumentnamen wird der Dateiname verwendet. Die Auswahl wird im Hintergrund Datei für Datei übertragen und einzeln bestätigt.</p><button class="button primary">Dateien speichern</button></form></details><?php endif ?>
 <div data-document-list>
 <?php if (!$documents): ?><div class="file-empty"><?= icon('file') ?><p>Noch keine Dateien in diesem Bereich.</p><small>Pläne, Künstler-Rider, Fotos und Showfiles bekommen hier ihren festen Platz.</small></div><?php endif ?>
 <?php foreach ($documents as $d) render_document_card($d, $user); ?></div></section>
