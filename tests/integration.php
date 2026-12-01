@@ -92,6 +92,6 @@ try {
     if ($mysql && getenv('TEST_HTTP') === '1') { require __DIR__ . '/http.php'; run_http_checks($testDirectory . '/config.php'); }
     echo "\n$count integration checks passed (" . ($mysql ? 'MariaDB' : 'SQLite portable fixture; MariaDB-specific locking/upserts require separate MariaDB run') . ").\n";
 } finally {
-    foreach (glob($testDirectory . '/*') as $f) unlink($f);
+    foreach (scandir($testDirectory) as $name) if ($name !== '.' && $name !== '..') unlink($testDirectory . '/' . $name);
     rmdir($testDirectory);
 }

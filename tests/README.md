@@ -29,3 +29,6 @@ Direktuploadtests prüfen den zunächst zugeklappten gemeinsamen Bereich, automa
 
 
 Hintergrund-Uploadtests prüfen JSON statt Weiterleitung, neue Dateien und Versionen, bereichsspezifische Zähler, abgelaufene/fehlende Anmeldung, CSRF, Validierung und Rechte. JavaScript-Tests prüfen XHR/FormData, Fortschritt, Verbindungsfehler und die gezielte Aktualisierung betroffener Dateikarten bei erhaltenen fremden Formularentwürfen.
+
+
+Löschtests prüfen vollständige Dokumente, einzelne/letzte Versionen, Bestätigungsfelder, CSRF, POST-Pflicht, Job-/Dokumentgrenzen und die Freelancer-Schreibsperre. Sie duplizieren eine Produktion, löschen das Original und überprüfen Download und Prüfsummen der Kopie sowie die physische Bereinigung erst nach der letzten Referenz. Weitere Tests prüfen fortlaufende Versionsnummern und gezielte Listenaktualisierung inklusive Leerzustand ohne Verlust fremder Entwürfe.
