@@ -232,7 +232,9 @@ function handle_action(?array $user): void {
             redirect($action === 'job_delete' ? ['page' => 'production', 'id' => $p['id']] : []);
         case 'production_update':
             $values = production_values($p); $values[] = $p['id'];
-            query('UPDATE productions SET title = ?, customer = ?, location = ?, contact = ?, start_date = ?, end_date = ?, status = ?, notes = ?, rider = ? WHERE id = ?', $values); break;
+            query('UPDATE productions SET title = ?, customer = ?, location = ?, contact = ?, start_date = ?, end_date = ?, status = ?, notes = ?, rider = ? WHERE id = ?', $values);
+            if (async_upload_request()) inline_edit_response($action, $p, $j, $user);
+            break;
         case 'archive': query("UPDATE productions SET status = ? WHERE id = ?", [$p['status'] === 'archived' ? 'planning' : 'archived', $p['id']]); break;
         case 'duplicate': $id = duplicate_production($p, $user); flash('Produktion als neue Vorlage übernommen. Freigaben wurden nicht kopiert.'); redirect(['page' => 'production', 'id' => $id]);
         case 'job_create':
@@ -243,19 +245,27 @@ function handle_action(?array $user): void {
         case 'job_update':
             if (!$j) fail(404, 'Unterjob fehlt.');
             $discipline = choice('discipline', job_discipline_options($j['discipline']));
-            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title') ?: discipline_label($discipline), $discipline, text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : $j['rider'], $j['id']]); break;
+            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title') ?: discipline_label($discipline), $discipline, text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : $j['rider'], $j['id']]);
+            if (async_upload_request()) inline_edit_response($action, $p, $j, $user);
+            break;
         case 'material_save':
             if (!$j) fail(404, 'Unterjob fehlt.');
             $quantity = str_replace(',', '.', text_input('quantity', 16, true));
             if (!preg_match('/^\d{1,9}(\.\d{1,3})?$/D', $quantity) || (float)$quantity <= 0) throw new InvalidArgumentException('Bitte eine positive Menge mit höchstens drei Nachkommastellen eingeben.');
             $values = [text_input('name', 200, true), $quantity, text_input('unit', 30, true), text_input('note', 500)];
             $materialId = (int)($_POST['material_id'] ?? 0);
+            if ($materialId && !one('SELECT id FROM materials WHERE id = ? AND job_id = ?', [$materialId, $j['id']])) fail(404, 'Materialposition gehört nicht zu diesem Unterjob.');
             if ($materialId) { $values[] = $materialId; $values[] = $j['id']; query('UPDATE materials SET name = ?, quantity = ?, unit = ?, note = ? WHERE id = ? AND job_id = ?', $values); }
-            else { array_unshift($values, $j['id']); query('INSERT INTO materials (job_id, name, quantity, unit, note) VALUES (?, ?, ?, ?, ?)', $values); }
+            else { array_unshift($values, $j['id']); query('INSERT INTO materials (job_id, name, quantity, unit, note) VALUES (?, ?, ?, ?, ?)', $values); $materialId = (int)db()->lastInsertId(); }
+            if (async_upload_request()) inline_edit_response($action, $p, $j, $user, $materialId);
             break;
         case 'material_delete':
             if (!$j) fail(404, 'Unterjob fehlt.');
-            query('DELETE FROM materials WHERE id = ? AND job_id = ?', [(int)($_POST['material_id'] ?? 0), $j['id']]); break;
+            $materialId = (int)($_POST['material_id'] ?? 0);
+            if (!one('SELECT id FROM materials WHERE id = ? AND job_id = ?', [$materialId, $j['id']])) fail(404, 'Materialposition gehört nicht zu diesem Unterjob.');
+            query('DELETE FROM materials WHERE id = ? AND job_id = ?', [$materialId, $j['id']]);
+            if (async_upload_request()) inline_edit_response($action, $p, $j, $user, $materialId);
+            break;
         case 'document_update':
             $id = (int)($_POST['document_id'] ?? 0);
             $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ?', [$id, $p['id']]);
@@ -297,4 +307,38 @@ function job_creation_response(array $p, string $message): never {
     ob_start(); render_job_tabs($p, $jobs); $tabs = ob_get_clean();
     json_response(['ok' => true, 'message' => $message, 'count' => count($jobs), 'rows' => $rows, 'tabs' => $tabs,
         'used_templates' => array_map('strval', array_keys(used_job_templates($jobs, active_job_templates())))]);
+}
+
+function edit_fragment(string $target, callable $render): array {
+    ob_start();
+    try { $render(); return ['target' => $target, 'html' => ob_get_clean()]; }
+    catch (Throwable $e) { ob_end_clean(); throw $e; }
+}
+function inline_edit_response(string $action, array $p, ?array $j, array $user, ?int $materialId = null): never {
+    $p = production((int)$p['id'], $user);
+    $j = $j ? job((int)$j['id'], (int)$p['id']) : null;
+    $patches = []; $fields = []; $material = null;
+    if ($action === 'production_update') {
+        $patches[] = edit_fragment('production-heading', fn() => render_production_heading($p));
+        $patches[] = edit_fragment('production-summary', fn() => render_production_summary($p));
+        $patches[] = edit_fragment('production-archive', fn() => render_production_archive($p));
+        $patches[] = edit_fragment('scope-delete', fn() => render_scope_delete($p, null));
+    } elseif ($action === 'job_update') {
+        $jobs = all('SELECT * FROM jobs WHERE production_id = ? ORDER BY id', [$p['id']]);
+        $patches[] = edit_fragment('job-heading', fn() => render_job_heading($j));
+        $patches[] = edit_fragment('job-summary', fn() => render_job_summary($j));
+        $patches[] = edit_fragment('job-tabs', fn() => render_job_tabs($p, $jobs, $j));
+        $patches[] = edit_fragment('scope-delete', fn() => render_scope_delete($p, $j));
+        $fields['title'] = $j['title'];
+    } else {
+        $row = null;
+        if ($action === 'material_save') {
+            $m = one('SELECT * FROM materials WHERE id = ? AND job_id = ?', [$materialId, $j['id']]);
+            if (!$m) fail(404, 'Materialposition nicht mehr vorhanden.');
+            $row = edit_fragment('material', fn() => render_material_row($p, $j, $m, true))['html'];
+        }
+        $material = ['id' => $materialId, 'row' => $row, 'count' => (int)one('SELECT COUNT(*) n FROM materials WHERE job_id = ?', [$j['id']])['n']];
+    }
+    json_response(['ok' => true, 'message' => $action === 'material_delete' ? 'Materialposition entfernt.' : 'Änderungen gespeichert.',
+        'patches' => $patches, 'fields' => $fields, 'material' => $material]);
 }
