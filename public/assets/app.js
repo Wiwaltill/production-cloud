@@ -1,4 +1,6 @@
-'use strict';
+import {inferCategory, setDroppedFiles} from './upload-tools.mjs';
+
+document.documentElement.classList.add('js');
 
 // Core actions remain usable without JavaScript.
 document.addEventListener('click', event => {
@@ -18,4 +20,81 @@ document.addEventListener('submit', event => {
 // Back/forward cache may restore disabled submit buttons.
 window.addEventListener('pageshow', event => {
   if (event.persisted) window.location.reload();
+});
+
+
+function showFileSelection(input) {
+  const zone = input.closest('[data-drop-zone]');
+  const files = Array.from(input.files || []);
+  const tooMany = input.multiple && files.length > 20;
+  input.setCustomValidity(tooMany ? 'Bitte höchstens 20 Dateien gleichzeitig auswählen.' : '');
+  if (zone) zone.querySelector('[data-drop-status]').textContent = tooMany ? 'Bitte höchstens 20 Dateien gleichzeitig auswählen.' : files.map(file => file.name).join(' · ');
+  const form = input.closest('[data-document-upload]');
+  const hint = form?.querySelector('[data-category-hint]');
+  const category = form?.querySelector('select[name="category"]');
+  if (!hint || !category) return;
+  if (category.value !== 'auto') {
+    hint.textContent = `Kategorie: ${category.selectedOptions[0].textContent}. Du kannst sie nach dem Upload ändern.`;
+    return;
+  }
+  if (!files.length) {
+    hint.textContent = 'Die Kategorie wird aus Dateityp und Dateinamen vorgeschlagen. Du kannst sie jederzeit ändern.';
+    return;
+  }
+  const rules = JSON.parse(form.dataset.categoryRules);
+  const labels = JSON.parse(form.dataset.categoryLabels);
+  const suggested = [...new Set(files.map(file => labels[inferCategory(file.name, file.type, rules)]))];
+  hint.textContent = `Vorschlag: ${suggested.join(' · ')}. Bei mehreren Dateien wird jede einzeln zugeordnet.`;
+}
+
+for (const zone of document.querySelectorAll('[data-drop-zone]')) {
+  const input = zone.querySelector('input[type="file"]');
+  let depth = 0;
+  zone.addEventListener('dragenter', event => {
+    if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
+    event.preventDefault(); depth++; zone.classList.add('drag-over');
+  });
+  zone.addEventListener('dragover', event => {
+    if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
+    event.preventDefault(); event.dataTransfer.dropEffect = 'copy';
+  });
+  zone.addEventListener('dragleave', () => {
+    depth = Math.max(0, depth - 1); if (!depth) zone.classList.remove('drag-over');
+  });
+  zone.addEventListener('drop', event => {
+    event.preventDefault(); depth = 0; zone.classList.remove('drag-over');
+    try {
+      setDroppedFiles(input, event.dataTransfer.files);
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+    } catch (error) { zone.querySelector('[data-drop-status]').textContent = error.message; }
+  });
+}
+// Keep a misplaced file drop from navigating away from an unsaved form.
+for (const type of ['dragover', 'drop']) document.addEventListener(type, event => {
+  if (Array.from(event.dataTransfer?.types || []).includes('Files')) event.preventDefault();
+});
+document.addEventListener('dragend', () => document.querySelectorAll('.drop-zone.drag-over').forEach(zone => zone.classList.remove('drag-over')));
+document.addEventListener('change', event => {
+  if (event.target.matches('input[type="file"]')) showFileSelection(event.target);
+  if (event.target.matches('select[name="category"]')) {
+    const input = event.target.form.querySelector('input[type="file"]'); if (input) showFileSelection(input);
+  }
+  if (event.target.matches('[data-job-template]')) {
+    const discipline = event.target.form.querySelector('[name="discipline"]');
+    const option = event.target.selectedOptions[0];
+    discipline.disabled = Boolean(event.target.value);
+    if (option.dataset.discipline) discipline.value = option.dataset.discipline;
+  }
+});
+document.addEventListener('click', event => {
+  const add = event.target.closest('[data-add-template]');
+  if (add) {
+    const form = add.closest('form');
+    const count = form.querySelectorAll('.template-row').length;
+    if (count >= 100) return;
+    const row = document.querySelector('#job-template-row').content.cloneNode(true);
+    form.querySelector('[data-template-rows]').append(row);
+  }
+  const remove = event.target.closest('[data-remove-template]');
+  if (remove) remove.closest('.template-row').remove();
 });
