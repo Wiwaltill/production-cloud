@@ -1,0 +1,75 @@
+<?php
+declare(strict_types=1);
+// Default: isolated temporary SQLite database, never an instance configuration.
+// Optional MariaDB: TEST_MYSQL_DSN must name a disposable *_test database.
+$testDirectory = sys_get_temp_dir() . '/production-cloud-test-' . bin2hex(random_bytes(6));
+mkdir($testDirectory, 0700, true);
+$dsn = getenv('TEST_MYSQL_DSN') ?: 'sqlite:' . $testDirectory . '/test.sqlite';
+$mysql = str_starts_with($dsn, 'mysql:');
+if ($mysql && !preg_match('/dbname=[a-zA-Z0-9_]*_test(?:;|$)/', $dsn)) throw new RuntimeException('MariaDB test database name must end in _test.');
+$testConfig = ['database' => ['dsn' => $dsn, 'user' => getenv('TEST_MYSQL_USER') ?: '', 'password' => getenv('TEST_MYSQL_PASSWORD') ?: ''], 'storage' => $testDirectory, 'base_path' => '', 'secure_cookies' => false, 'max_upload_bytes' => 104857600];
+file_put_contents($testDirectory . '/config.php', '<?php return ' . var_export($testConfig, true) . ';');
+define('PRODUCTION_CLOUD_CONFIG', $testDirectory . '/config.php');
+require dirname(__DIR__) . '/app/core.php';
+require dirname(__DIR__) . '/app/actions.php';
+require dirname(__DIR__) . '/app/views.php';
+$count = 0;
+function verify(bool $ok, string $label): void { global $count; if (!$ok) throw new RuntimeException('FAIL: ' . $label); $count++; echo 'PASS: ' . $label . "\n"; }
+function denied(callable $fn, int $code, string $label): void { try { $fn(); } catch (DomainException $e) { verify($e->getCode() === $code, $label); return; } verify(false, $label); }
+try {
+    if ($mysql && all('SHOW TABLES')) throw new RuntimeException('Test database must be empty. Nothing has been changed.');
+    $schema = dirname(__DIR__) . ($mysql ? '/database/schema.sql' : '/tests/schema.sqlite.sql');
+    foreach (explode(';', file_get_contents($schema)) as $sql) if (trim($sql)) db()->exec($sql);
+    foreach ([['Alex Admin', 'admin'], ['Mila Team', 'member'], ['Finn Freelance', 'freelancer'], ['No Access', 'freelancer']] as $i => $u) query('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)', [$u[0], 'user' . $i . '@example.invalid', password_hash('test-password-only', PASSWORD_DEFAULT), $u[1]]);
+    $admin = one('SELECT * FROM users WHERE id = 1'); $member = one('SELECT * FROM users WHERE id = 2'); $freelancer = one('SELECT * FROM users WHERE id = 3'); $outsider = one('SELECT * FROM users WHERE id = 4');
+    query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ['Weihnachtsmarkt 2026', 'Stadt', 'Marktplatz', 'Kontakt', '2026-12-01', '2026-12-24', 'archived', 'Aufbauplan', 'CEE 32 A', 1]);
+    $p = production(1, $admin);
+    verify(production(1, $member)['title'] === 'Weihnachtsmarkt 2026', 'Member can access production');
+    denied(fn() => production(1, $freelancer), 403, 'Freelancer denied before grant');
+    query('INSERT INTO production_access (production_id, user_id) VALUES (1, 3)');
+    verify(production(1, $freelancer)['id'] == 1, 'Granted freelancer can read archive');
+    denied(fn() => production(1, $outsider), 403, 'Other freelancer denied direct access');
+    denied(fn() => require_editor($freelancer), 403, 'Freelancer cannot write');
+    denied(fn() => require_admin($member), 403, 'Member cannot administer');
+    foreach (['Dach', 'Beschallung', 'Licht'] as $name) query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (1, ?, ?, ?, ?)', [$name, 'general', 'Jobnotiz', 'Ridertext']);
+    query('INSERT INTO materials (job_id, name, quantity, unit, note) VALUES (1, ?, ?, ?, ?)', ['Traverse 2 m', 12.5, 'm', 'schwarz']);
+    query('INSERT INTO productions (title, notes, rider, created_by) VALUES (?, ?, ?, 1)', ['Fremde Produktion', '', '']);
+    denied(fn() => job(1, 2), 404, 'Cross-production job rejected');
+    $key = str_repeat('a', 64); file_put_contents(storage_path($key), 'original');
+    query('INSERT INTO documents (production_id, job_id, title, category) VALUES (1, 1, ?, ?)', ['Dachplan', 'drawing']);
+    foreach ([1, 2] as $v) query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (1, ?, ?, ?, ?, ?, ?, ?, 1)', [$v, 'dach.vwx', $key, 'application/octet-stream', 8, hash('sha256', 'original'), 'Version ' . $v]);
+    query('INSERT INTO documents (production_id, job_id, title, category) VALUES (1, NULL, ?, ?)', ['Frequenzliste', 'frequency']);
+    query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (2, 1, ?, ?, ?, 8, ?, ?, 1)', ['koordination.zip', $key, 'application/zip', hash('sha256', 'original'), 'Koordination']);
+    $_POST = ['title' => 'Weihnachtsmarkt 2027', 'start_date' => '2027-12-01', 'end_date' => '2027-12-24', 'include_files' => 'on'];
+    $new = duplicate_production($p, $admin); $copy = production($new, $admin);
+    verify($copy['status'] === 'planning' && $copy['start_date'] === '2027-12-01', 'Duplicate starts planning with new dates');
+    verify($copy['rider'] === 'CEE 32 A', 'Production rider copied');
+    verify((int)one('SELECT COUNT(*) n FROM jobs WHERE production_id = ?', [$new])['n'] === 3, 'All three jobs copied');
+    $copiedJob = one('SELECT * FROM jobs WHERE production_id = ? ORDER BY id LIMIT 1', [$new]);
+    verify($copiedJob['rider'] === 'Ridertext', 'Job rider copied');
+    verify((float)one('SELECT * FROM materials WHERE job_id = ?', [$copiedJob['id']])['quantity'] === 12.5, 'Material quantity copied');
+    verify((int)one('SELECT COUNT(*) n FROM documents WHERE production_id = ?', [$new])['n'] === 2, 'Job and production documents copied');
+    $copiedDocument = one('SELECT * FROM documents WHERE production_id = ? AND job_id IS NOT NULL', [$new]);
+    $copiedVersion = one('SELECT * FROM file_versions WHERE document_id = ?', [$copiedDocument['id']]);
+    verify($copiedVersion['version'] == 1 && $copiedVersion['note'] === 'Aus Vorlage übernommen', 'Only latest file becomes first version of copy');
+    verify($copiedVersion['storage_key'] === $key && is_file(storage_path($key)), 'Immutable file blob preserved');
+    verify((int)one('SELECT COUNT(*) n FROM file_versions WHERE document_id = 1')['n'] === 2, 'Original retains complete version history');
+    denied(fn() => production($new, $freelancer), 403, 'Freelancer grants are not copied');
+    unset($_POST['include_files']); $_POST['title'] = 'Vorlage ohne Dateien'; $without = duplicate_production($p, $admin);
+    verify((int)one('SELECT COUNT(*) n FROM documents WHERE production_id = ?', [$without])['n'] === 0, 'Duplication without files works');
+    query('DELETE FROM production_access WHERE production_id = 1 AND user_id = 3');
+    denied(fn() => production(1, $freelancer), 403, 'Revocation takes effect immediately');
+    $_SESSION = ['csrf' => 'test-token']; $_GET = [];
+    ob_start(); render_dashboard($freelancer); $html = ob_get_clean();
+    verify(!str_contains($html, 'Weihnachtsmarkt 2026') && !str_contains($html, 'Fremde Produktion'), 'Freelancer overview does not leak titles');
+    $_GET = ['q' => '%']; ob_start(); render_dashboard($admin); $html = ob_get_clean();
+    verify(str_contains($html, 'Keine passenden Produktionen'), 'Search treats percent as literal');
+    $_GET = ['id' => 1, 'job' => 1]; ob_start(); render_production($admin); $html = ob_get_clean();
+    verify(str_contains($html, 'Traverse 2 m') && str_contains($html, 'dach.vwx'), 'Job renders material list and versioned files');
+    $_GET = []; ob_start(); render_settings(); $html = ob_get_clean(); verify(str_contains($html, 'Production Cloud'), 'Neutral instance defaults render');
+    if ($mysql && getenv('TEST_HTTP') === '1') { require __DIR__ . '/http.php'; run_http_checks($testDirectory . '/config.php'); }
+    echo "\n$count integration checks passed (" . ($mysql ? 'MariaDB' : 'SQLite portable fixture; MariaDB-specific locking/upserts require separate MariaDB run') . ").\n";
+} finally {
+    foreach (glob($testDirectory . '/*') as $f) unlink($f);
+    rmdir($testDirectory);
+}
