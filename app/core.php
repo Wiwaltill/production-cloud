@@ -1,0 +1,119 @@
+<?php
+declare(strict_types=1);
+
+const STATUSES = ['planning' => 'In Planung', 'confirmed' => 'Bestätigt', 'running' => 'In Durchführung', 'completed' => 'Abgeschlossen', 'archived' => 'Archiviert'];
+const DISCIPLINES = ['general' => 'Allgemein', 'roof' => 'Dach & Rigging', 'audio' => 'Beschallung', 'lighting' => 'Licht', 'video' => 'Video', 'wireless' => 'Funk & Frequenzen'];
+const CATEGORIES = ['photo' => 'Fotos', 'material' => 'Materiallisten', 'drawing' => 'Zeichnungen / Vectorworks', 'rider' => 'Technical Rider', 'console' => 'Pultfiles · grandMA / WING', 'wireless' => 'Shure Wireless Workbench', 'frequency' => 'Frequenzkoordination', 'other' => 'Weitere Dokumente'];
+const ROLES = ['admin' => 'Administrator', 'member' => 'Mitarbeiter', 'freelancer' => 'Freelancer'];
+
+function config(): array {
+    static $config;
+    if ($config === null) {
+        $file = defined('PRODUCTION_CLOUD_CONFIG') ? PRODUCTION_CLOUD_CONFIG : dirname(__DIR__) . '/config.local.php';
+        if (!is_file($file)) throw new RuntimeException('Konfiguration fehlt. Bitte zuerst die Installation ausführen; siehe README.');
+        $config = require $file;
+        $base = $config['base_path'] ?? '';
+        if ($base !== '' && (!preg_match('~^/[a-zA-Z0-9/_-]+$~D', $base) || str_ends_with($base, '/'))) throw new RuntimeException('Ungültiger base_path.');
+        $storage = $config['storage'] ?? '';
+        if ($storage === '' || !is_dir($storage) || !is_writable($storage)) throw new RuntimeException('Privater Speicher fehlt oder ist nicht beschreibbar.');
+        $public = realpath(dirname(__DIR__) . '/public');
+        if (str_starts_with(realpath($storage) . '/', $public . '/')) throw new RuntimeException('Speicher muss außerhalb von public liegen.');
+    }
+    return $config;
+}
+function db(): PDO {
+    static $pdo;
+    if (!$pdo) {
+        $c = config()['database'];
+        $pdo = new PDO($c['dsn'], $c['user'], $c['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
+    }
+    return $pdo;
+}
+function query(string $sql, array $params = []): PDOStatement { $s = db()->prepare($sql); $s->execute($params); return $s; }
+function one(string $sql, array $params = []): ?array { return query($sql, $params)->fetch() ?: null; }
+function all(string $sql, array $params = []): array { return query($sql, $params)->fetchAll(); }
+function e(mixed $value): string { return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function url(array $params = []): string { return (config()['base_path'] ?? '') . '/index.php' . ($params ? '?' . http_build_query($params) : ''); }
+function asset(string $name): string { return (config()['base_path'] ?? '') . '/assets/' . $name; }
+function redirect(array $params = []): never { header('Location: ' . url($params), true, 303); exit; }
+function fail(int $code, string $message): never { http_response_code($code); throw new DomainException($message, $code); }
+function flash(string $message): void { $_SESSION['flash'] = $message; }
+function csrf(): string { return '<input type="hidden" name="csrf" value="' . e($_SESSION['csrf']) . '">'; }
+function csrf_check(): void { if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) fail(403, 'Sitzung abgelaufen. Bitte Seite neu laden.'); }
+function current_user(): ?array { return isset($_SESSION['user_id']) ? one('SELECT * FROM users WHERE id = ? AND active = 1', [$_SESSION['user_id']]) : null; }
+function editor(array $user): bool { return in_array($user['role'], ['admin', 'member'], true); }
+function require_editor(array $user): void { if (!editor($user)) fail(403, 'Dieser Zugang hat nur Leserechte.'); }
+function require_admin(array $user): void { if ($user['role'] !== 'admin') fail(403, 'Nur für Administratoren.'); }
+function production(int $id, array $user): array {
+    $p = one('SELECT * FROM productions WHERE id = ?', [$id]);
+    if (!$p) fail(404, 'Produktion nicht gefunden.');
+    if (!editor($user) && !one('SELECT user_id FROM production_access WHERE production_id = ? AND user_id = ?', [$id, $user['id']])) fail(403, 'Diese Produktion wurde für dich nicht freigegeben.');
+    return $p;
+}
+function job(int $id, int $productionId): array {
+    $j = one('SELECT * FROM jobs WHERE id = ? AND production_id = ?', [$id, $productionId]);
+    if (!$j) fail(404, 'Unterjob nicht gefunden.');
+    return $j;
+}
+function text_input(string $key, int $max = 200, bool $required = false): string {
+    $value = trim((string)($_POST[$key] ?? ''));
+    if (($required && $value === '') || strlen($value) > $max) throw new InvalidArgumentException('Bitte das Feld „' . $key . '“ ausfüllen und die maximale Länge beachten.');
+    return $value;
+}
+function choice(string $key, array $options): string { $v = (string)($_POST[$key] ?? ''); if (!array_key_exists($v, $options)) throw new InvalidArgumentException('Ungültige Auswahl: ' . $key); return $v; }
+function valid_date(string $value): ?string {
+    if ($value === '') return null;
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    if (!$d || $d->format('Y-m-d') !== $value) throw new InvalidArgumentException('Ungültiges Datum.');
+    return $value;
+}
+function production_values(): array {
+    $start = valid_date((string)($_POST['start_date'] ?? '')); $end = valid_date((string)($_POST['end_date'] ?? ''));
+    if ($start && $end && $end < $start) throw new InvalidArgumentException('Das Enddatum muss nach dem Startdatum liegen.');
+    return [text_input('title', 200, true), text_input('customer'), text_input('location'), text_input('contact', 255), $start, $end, choice('status', STATUSES), text_input('notes', 200000), text_input('rider', 200000)];
+}
+function settings(): array {
+    $s = ['company_name' => 'Production Cloud', 'accent' => '#4769ed', 'logo' => ''];
+    foreach (all('SELECT * FROM settings') as $row) $s[$row['setting_key']] = $row['setting_value'];
+    if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#4769ed';
+    return $s;
+}
+function setting_write(string $key, string $value): void { query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$key, $value]); }
+function bytes_label(int $n): string { return $n >= 1048576 ? number_format($n / 1048576, 1, ',', '.') . ' MB' : number_format($n / 1024, 0, ',', '.') . ' KB'; }
+function date_label(?string $date): string { return $date ? (new DateTimeImmutable($date))->format('d.m.Y') : 'Noch offen'; }
+function safe_filename(string $name): string { $name = basename(str_replace('\\', '/', $name)); $name = preg_replace('/[\x00-\x1f\x7f]/', '', $name); return substr($name ?: 'Datei', 0, 250); }
+function password_validate(string $password): void { if (strlen($password) < 12 || strlen($password) > 72) throw new InvalidArgumentException('Passwörter müssen 12 bis 72 Bytes (bei Umlauten entsprechend weniger Zeichen) lang sein.'); }
+function upload_received(string $field = 'file'): array {
+    $f = $_FILES[$field] ?? null;
+    if (!$f || !is_array($f) || $f['error'] !== UPLOAD_ERR_OK) {
+        $code = $f['error'] ?? UPLOAD_ERR_NO_FILE;
+        throw new InvalidArgumentException(in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'Datei zu groß. Bitte PHP-Uploadlimit und App-Limit prüfen.' : 'Upload fehlgeschlagen. Bitte eine Datei auswählen und erneut versuchen.');
+    }
+    $size = filesize($f['tmp_name']);
+    if ($size === false || $size < 1 || $size > config()['max_upload_bytes']) throw new InvalidArgumentException('Die Datei ist leer oder überschreitet das Uploadlimit.');
+    if (!is_uploaded_file($f['tmp_name'])) throw new InvalidArgumentException('Ungültiger Upload.');
+    $f['size'] = $size;
+    $f['name'] = safe_filename($f['name']);
+    $f['mime'] = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: 'application/octet-stream';
+    return $f;
+}
+function storage_path(string $key): string {
+    if (!preg_match('/^[a-f0-9]{64}$/D', $key)) throw new RuntimeException('Ungültiger Speicherschlüssel.');
+    return config()['storage'] . '/' . $key;
+}
+function store_upload(array $f): string {
+    $key = bin2hex(random_bytes(32));
+    if (!move_uploaded_file($f['tmp_name'], storage_path($key))) throw new RuntimeException('Datei konnte nicht gespeichert werden.');
+    chmod(storage_path($key), 0600);
+    return $key;
+}
+function stream_file(string $path, string $name, string $mime, bool $inline): never {
+    if (!is_file($path)) fail(404, 'Datei fehlt im Speicher. Bitte Backup prüfen.');
+    $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+    if (!$inline || !in_array($mime, $allowed, true)) { $inline = false; $mime = 'application/octet-stream'; }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . filesize($path));
+    header("Content-Disposition: " . ($inline ? 'inline' : 'attachment') . "; filename=\"download\"; filename*=UTF-8''" . rawurlencode(safe_filename($name)));
+    header("Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'");
+    session_write_close(); readfile($path); exit;
+}

@@ -1,0 +1,6 @@
+/config.local.php
+/storage/
+*.log
+.DS_Store
+/.idea/
+/.vscode/
