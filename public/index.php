@@ -1,0 +1,67 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__) . '/app/core.php';
+require dirname(__DIR__) . '/app/actions.php';
+require dirname(__DIR__) . '/app/views.php';
+
+ini_set('display_errors', '0');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: same-origin');
+header('Cache-Control: no-store');
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+try {
+    $c = config();
+    session_name('production_cloud');
+    session_start(['use_strict_mode' => 1, 'cookie_httponly' => 1, 'cookie_secure' => $c['secure_cookies'], 'cookie_samesite' => 'Lax', 'cookie_path' => ($c['base_path'] ?: '') . '/']);
+    if (!isset($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    // Expire idle sessions and invalidate sessions after a password reset/change.
+    $user = current_user();
+    if ($user && ((isset($_SESSION['last_seen']) && $_SESSION['last_seen'] < time() - 7200) || (isset($_SESSION['auth_hash']) && !hash_equals($_SESSION['auth_hash'], hash('sha256', $user['password_hash']))))) {
+        unset($_SESSION['user_id'], $_SESSION['auth_hash']); $user = null; session_regenerate_id(true);
+    }
+    if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
+    $page = (string)($_GET['page'] ?? 'dashboard');
+    $error = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new InvalidArgumentException('Die Anfrage überschreitet das PHP-Uploadlimit. Bitte kleinere Datei wählen oder post_max_size erhöhen.');
+        try { handle_action($user); }
+        catch (InvalidArgumentException $ex) { $error = $ex->getMessage(); http_response_code(422); }
+    }
+    if (!$user) { render_login($error); exit; }
+    if ($user['must_change_password']) $page = 'account';
+    if ($page === 'download') {
+        $v = one('SELECT v.*, d.production_id FROM file_versions v JOIN documents d ON d.id = v.document_id WHERE v.id = ?', [(int)($_GET['version'] ?? 0)]);
+        if (!$v) fail(404, 'Dateiversion nicht gefunden.');
+        production((int)$v['production_id'], $user);
+        stream_file(storage_path($v['storage_key']), $v['original_name'], $v['mime'], isset($_GET['preview']));
+    }
+    if ($page === 'logo') {
+        $key = settings()['logo']; if (!$key) fail(404, 'Kein Logo hinterlegt.');
+        $path = storage_path($key); $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+        stream_file($path, 'Logo', $mime ?: 'application/octet-stream', true);
+    }
+    if ($page === 'theme') {
+        header('Content-Type: text/css; charset=utf-8'); echo ':root{--accent:' . settings()['accent'] . '}'; exit;
+    }
+    render_header($user, $page);
+    if ($error) echo '<div class="notice error" role="alert">' . e($error) . '</div>';
+    if (isset($_SESSION['flash'])) { echo '<div class="notice" role="status">' . e($_SESSION['flash']) . '</div>'; unset($_SESSION['flash']); }
+    switch ($page) {
+        case 'dashboard': render_dashboard($user); break;
+        case 'production': render_production($user); break;
+        case 'new': require_editor($user); render_new(); break;
+        case 'settings': require_admin($user); render_settings(); break;
+        case 'users': require_admin($user); render_users($user); break;
+        case 'account': render_account($user); break;
+        default: fail(404, 'Seite nicht gefunden.');
+    }
+    render_footer();
+} catch (Throwable $ex) {
+    $known = $ex instanceof DomainException || $ex instanceof InvalidArgumentException;
+    $status = $ex instanceof DomainException ? $ex->getCode() : ($known ? 422 : 500);
+    http_response_code($status >= 400 && $status <= 599 ? $status : 500);
+    if (!$known) error_log('Production Cloud: ' . $ex->getMessage());
+    $message = $known ? $ex->getMessage() : 'Die Anwendung ist derzeit nicht verfügbar. Bitte Installation, Datenbank und Serverprotokoll prüfen.';
+    echo '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Production Cloud</title><body><main><h1>Anfrage nicht abgeschlossen</h1><p>' . e($message) . '</p><p><a href="index.php">Zur Startseite</a></p></main></body></html>';
+}
