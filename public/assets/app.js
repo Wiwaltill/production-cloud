@@ -1,3 +1,4 @@
+import './photo-gallery.mjs';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, applyUploadedDocuments} from './upload-tools.mjs';
 
 document.documentElement.classList.add('js');
