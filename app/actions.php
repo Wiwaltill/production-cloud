@@ -30,6 +30,10 @@ function login_action(): void {
     }
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id']; $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    $_SESSION['last_seen'] = time();
+    $_SESSION['remember_requested'] = isset($_POST['remember']);
+    if (!empty($_POST['remember']) && !$user['must_change_password']) remember_issue($user);
+    else remember_forget();
     redirect($user['must_change_password'] ? ['page' => 'account'] : []);
 }
 function duplicate_production(array $p, array $user): int {
@@ -98,7 +102,7 @@ function handle_action(?array $user): void {
     $action = (string)($_POST['action'] ?? '');
     if ($action === 'login') { login_action(); return; }
     if (!$user) fail(401, 'Bitte zuerst anmelden.');
-    if ($action === 'logout') { $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login']); }
+    if ($action === 'logout') { remember_forget(); $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login']); }
     if ($action === 'password') {
         if (!password_verify((string)($_POST['current_password'] ?? ''), $user['password_hash'])) throw new InvalidArgumentException('Das aktuelle Passwort ist falsch.');
         $new = (string)($_POST['password'] ?? ''); password_validate($new);
@@ -106,6 +110,10 @@ function handle_action(?array $user): void {
         if (password_verify($new, $user['password_hash'])) throw new InvalidArgumentException('Bitte ein neues Passwort verwenden.');
         $newHash = password_hash($new, PASSWORD_DEFAULT);
         query('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [$newHash, $user['id']]);
+        remember_revoke_user((int)$user['id']);
+        remember_forget();
+        if ($user['must_change_password'] && !empty($_SESSION['remember_requested'])) remember_issue(array_replace($user, ['password_hash' => $newHash]));
+        unset($_SESSION['remember_requested']);
         $_SESSION['auth_hash'] = hash('sha256', $newHash);
         session_regenerate_id(true); $_SESSION['csrf'] = bin2hex(random_bytes(32)); flash('Passwort geändert.'); redirect();
     }
@@ -182,6 +190,7 @@ function handle_action(?array $user): void {
             if ($action === 'user_reset') {
                 $temp = bin2hex(random_bytes(12));
                 query('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', [password_hash($temp, PASSWORD_DEFAULT), $target['id']]);
+                remember_revoke_user((int)$target['id']);
                 $_SESSION['temporary_password'] = ['email' => $target['email'], 'password' => $temp];
             } else {
                 $role = choice('role', ROLES); $active = isset($_POST['active']) ? 1 : 0;
@@ -190,6 +199,7 @@ function handle_action(?array $user): void {
                     $admins = all("SELECT id FROM users WHERE role = 'admin' AND active = 1 FOR UPDATE");
                     if ($target['role'] === 'admin' && $target['active'] && ($role !== 'admin' || !$active) && count($admins) < 2) throw new InvalidArgumentException('Mindestens ein aktiver Administrator muss erhalten bleiben.');
                     query('UPDATE users SET role = ?, active = ? WHERE id = ?', [$role, $active, $target['id']]);
+                    if (!$active) remember_revoke_user((int)$target['id']);
                     db()->commit();
                 } catch (Throwable $e) { db()->rollBack(); throw $e; }
             }
