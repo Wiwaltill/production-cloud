@@ -123,9 +123,15 @@ function handle_action(?array $user): void {
         query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', $values);
         flash('Produktion angelegt.'); redirect(['page' => 'production', 'id' => db()->lastInsertId()]);
     }
+    if ($action === 'disciplines') {
+        require_admin($user);
+        $records = validate_disciplines($_POST, discipline_records());
+        setting_write('disciplines', json_encode($records, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        flash('Gewerke gespeichert. Bestehende Unterjobs und Vorlagen behalten ihre Zuordnung.'); redirect(['page' => 'settings']);
+    }
     if ($action === 'job_templates') {
         require_admin($user);
-        $templates = validate_job_templates($_POST, job_templates());
+        $templates = validate_job_templates($_POST, job_templates(), disciplines(true));
         setting_write('job_templates', json_encode($templates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
         flash('Gewerk-Vorlagen gespeichert. Bereits angelegte Unterjobs bleiben unverändert.'); redirect(['page' => 'settings']);
     }
@@ -194,12 +200,13 @@ function handle_action(?array $user): void {
         case 'archive': query("UPDATE productions SET status = ? WHERE id = ?", [$p['status'] === 'archived' ? 'planning' : 'archived', $p['id']]); break;
         case 'duplicate': $id = duplicate_production($p, $user); flash('Produktion als neue Vorlage übernommen. Freigaben wurden nicht kopiert.'); redirect(['page' => 'production', 'id' => $id]);
         case 'job_create':
-            [$title, $discipline] = new_job_values(job_templates());
+            [$title, $discipline] = new_job_values(active_job_templates(), disciplines());
             query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$p['id'], $title, $discipline, text_input('notes', 200000), text_input('rider', 200000)]);
             $destination['job'] = db()->lastInsertId(); break;
         case 'job_update':
             if (!$j) fail(404, 'Unterjob fehlt.');
-            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title') ?: DISCIPLINES[choice('discipline', DISCIPLINES)], choice('discipline', DISCIPLINES), text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : $j['rider'], $j['id']]); break;
+            $discipline = choice('discipline', job_discipline_options($j['discipline']));
+            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title') ?: discipline_label($discipline), $discipline, text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : $j['rider'], $j['id']]); break;
         case 'material_save':
             if (!$j) fail(404, 'Unterjob fehlt.');
             $quantity = str_replace(',', '.', text_input('quantity', 16, true));
