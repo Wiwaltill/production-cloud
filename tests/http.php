@@ -45,6 +45,8 @@ function run_http_checks(string $configPath): void {
             $responseHeaders = $http_response_header;
             foreach ($responseHeaders as $header) if (preg_match('/^Set-Cookie:\s*([^=]+)=([^;]*)/i', $header, $match)) $cookies[$match[1]] = $match[2];
             preg_match('/HTTP\/\S+ (\d+)/', $responseHeaders[0], $status);
+            // The server is a separate process; do not reuse cached local file stats.
+            clearstatcache();
             return ['status' => (int)$status[1], 'body' => $result, 'headers' => $responseHeaders, 'json' => $async ? json_decode($result, true) : null];
         };
         $token = function (string $html): string { if (!preg_match('/name="csrf" value="([a-f0-9]+)"/', $html, $m)) throw new RuntimeException('Missing CSRF token.'); return $m[1]; };
@@ -217,7 +219,8 @@ function run_http_checks(string $configPath): void {
         verify(one('SELECT id FROM documents WHERE id = ?', [$deleteId]) === null && (int)one('SELECT COUNT(*) n FROM file_versions WHERE document_id = ?', [$deleteId])['n'] === 0, 'Document deletion removes all its version records');
         verify(!is_file(storage_path($deleteVersions[0]['storage_key'])) && !is_file(storage_path($deleteVersions[1]['storage_key'])) && !is_file(storage_path($fourthVersion['storage_key'])) && is_file(storage_path($copyVersion['storage_key'])), 'Only unreferenced blobs are physically removed');
         $r = $request('/index.php?page=production&id=' . $copy['id'], ['action' => 'version_delete', 'csrf' => $csrf, 'production_id' => $copy['id'], 'job_id' => $copyDocument['job_id'], 'document_id' => $copyDocument['id'], 'version_id' => $copyVersion['id']], null, true);
-        verify($r['status'] === 200 && $r['json']['removed'] === [(int)$copyDocument['id']] && !is_file(storage_path($copyVersion['storage_key'])), 'Deleting final version removes empty document and final shared blob');
+        verify($r['status'] === 200 && $r['json']['removed'] === [(int)$copyDocument['id']], 'Deleting final version removes the empty copied document');
+        verify(!is_file(storage_path($copyVersion['storage_key'])), 'Final shared blob is removed after its last reference');
         $r = $request('/index.php?page=download&version=' . $v1['id']); verify($r['status'] === 200 && $r['body'] === $bytes, 'Deleting uploads preserves unrelated existing showfiles');
         // Create freelancer grant, then verify web sessions enforce it on downloads too.
         query('INSERT INTO production_access (production_id, user_id) VALUES (1, 3)');
