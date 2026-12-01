@@ -101,6 +101,8 @@ function handle_action(?array $user): void {
     csrf_check();
     $action = (string)($_POST['action'] ?? '');
     if ($action === 'login') { login_action(); return; }
+    if ($action === 'password_forgot') { request_password_reset(); return; }
+    if ($action === 'password_reset') { complete_password_reset(); return; }
     if (!$user) fail(401, 'Bitte zuerst anmelden.');
     if ($action === 'logout') { remember_forget(); $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login']); }
     if ($action === 'password') {
@@ -110,6 +112,7 @@ function handle_action(?array $user): void {
         if (password_verify($new, $user['password_hash'])) throw new InvalidArgumentException('Bitte ein neues Passwort verwenden.');
         $newHash = password_hash($new, PASSWORD_DEFAULT);
         query('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [$newHash, $user['id']]);
+        reset_revoke_user((int)$user['id']);
         remember_revoke_user((int)$user['id']);
         remember_forget();
         if ($user['must_change_password'] && !empty($_SESSION['remember_requested'])) remember_issue(array_replace($user, ['password_hash' => $newHash]));
@@ -148,6 +151,14 @@ function handle_action(?array $user): void {
         $templates = validate_job_templates($_POST, job_templates(), disciplines(true));
         setting_write('job_templates', json_encode($templates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
         flash('Gewerk-Vorlagen gespeichert. Bereits angelegte Unterjobs bleiben unverändert.'); redirect(['page' => 'settings']);
+    }
+    if ($action === 'mail_settings') {
+        require_admin($user);
+        [$from, $publicUrl] = reset_mail_values(text_input('mail_from', 190, true), text_input('public_url', 500, true));
+        db()->beginTransaction();
+        try { setting_write('mail_from', $from); setting_write('public_url', $publicUrl); db()->commit(); }
+        catch (Throwable $e) { db()->rollBack(); throw $e; }
+        flash('E-Mail-Einstellungen gespeichert.'); redirect(['page' => 'settings']);
     }
     if ($action === 'settings') {
         require_admin($user);
@@ -190,6 +201,7 @@ function handle_action(?array $user): void {
             if ($action === 'user_reset') {
                 $temp = bin2hex(random_bytes(12));
                 query('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', [password_hash($temp, PASSWORD_DEFAULT), $target['id']]);
+                reset_revoke_user((int)$target['id']);
                 remember_revoke_user((int)$target['id']);
                 $_SESSION['temporary_password'] = ['email' => $target['email'], 'password' => $temp];
             } else {
@@ -199,7 +211,7 @@ function handle_action(?array $user): void {
                     $admins = all("SELECT id FROM users WHERE role = 'admin' AND active = 1 FOR UPDATE");
                     if ($target['role'] === 'admin' && $target['active'] && ($role !== 'admin' || !$active) && count($admins) < 2) throw new InvalidArgumentException('Mindestens ein aktiver Administrator muss erhalten bleiben.');
                     query('UPDATE users SET role = ?, active = ? WHERE id = ?', [$role, $active, $target['id']]);
-                    if (!$active) remember_revoke_user((int)$target['id']);
+                    if (!$active) { remember_revoke_user((int)$target['id']); reset_revoke_user((int)$target['id']); }
                     db()->commit();
                 } catch (Throwable $e) { db()->rollBack(); throw $e; }
             }

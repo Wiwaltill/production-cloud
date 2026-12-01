@@ -28,6 +28,14 @@ try {
     if (!$user) $user = remember_restore();
     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
     $page = (string)($_GET['page'] ?? 'dashboard');
+    if ($page === 'reset' && (isset($_GET['user']) || isset($_GET['token']))) {
+        unset($_SESSION['password_reset_claim']);
+        if (is_string($_GET['user'] ?? null) && is_string($_GET['token'] ?? null) && preg_match('/^[1-9][0-9]{0,19}$/D', $_GET['user']) && preg_match('/^[a-f0-9]{64}$/D', $_GET['token'])) {
+            $_SESSION['password_reset_claim'] = ['user' => $_GET['user'], 'hash' => hash('sha256', $_GET['token'])];
+        }
+        // Strip the secret from subsequent URLs, forms and referrers. GET never consumes it.
+        redirect(['page' => 'reset']);
+    }
     $error = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new InvalidArgumentException('Die Anfrage überschreitet das PHP-Uploadlimit. Bitte kleinere Datei wählen oder post_max_size erhöhen.');
@@ -35,6 +43,7 @@ try {
         try { handle_action($user); }
         catch (InvalidArgumentException $ex) { if ($jsonUpload) throw $ex; $error = $ex->getMessage(); http_response_code(422); }
     }
+    if (in_array($page, ['forgot', 'reset'], true)) { render_password_recovery($page, $error); exit; }
     if (!$user) {
         if ($page === 'avatar') fail(401, 'Bitte zuerst anmelden.');
         render_login($error); exit;
