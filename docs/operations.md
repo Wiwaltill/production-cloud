@@ -14,7 +14,7 @@ Für einen konsistenten Stand Schreibzugriffe/Uploads während der Sicherung unt
 
 Vor einem Update Backup anlegen. Geprüfte Codeversion deployen; private Konfiguration, Abschlussmarkierung und Speicher erhalten. `php bin/install.php` kann fehlende Tabellen hinzufügen, verändert aber keine bestehenden Tabellen. Künftige Schemaänderungen benötigen explizite Migrationen. Dateiversionen werden unveränderlich gespeichert und unter keinen Umständen manuell umnummeriert.
 
-Benutzerkonten werden deaktiviert statt gelöscht, damit die Uploadhistorie erhalten bleibt. Die erste Version bietet keine endgültige Produktions-/Dateilöschung. Ersetzte Logos und verwaiste Dateiblöcke werden vorsorglich behalten. Deshalb regelmäßig Speicherbedarf kontrollieren. Diese Dateien sind nicht öffentlich erreichbar; eine spätere, referenzgeprüfte Aufbewahrungsfunktion kann sie bereinigen.
+Benutzerkonten werden deaktiviert statt gelöscht, damit die Uploadhistorie erhalten bleibt. Dokumente und einzelne Versionen können endgültig gelöscht werden; eine vollständige Produktionslöschung ist nicht vorgesehen. Ersetzte Logos und verwaiste Dateiblöcke werden vorsorglich behalten. Deshalb regelmäßig Speicherbedarf kontrollieren. Diese Dateien sind nicht öffentlich erreichbar; eine spätere, referenzgeprüfte Aufbewahrungsfunktion kann sie bereinigen.
 
 ## Berechtigungen und Zugriff
 
@@ -86,3 +86,14 @@ Die Definitionen werden in der vorhandenen privaten Einstellungsablage gespeiche
 Datei-Uploads und neue Dateiversionen werden bei aktiviertem JavaScript im Hintergrund übertragen. Die Fortschrittsanzeige unterscheidet zwischen Übertragung und anschließendem Speichern auf dem Server. Nach Erfolg werden nur die betroffenen Dateikarten und der Dokumentzähler aktualisiert; andere Formulare und ungespeicherte Eingaben bleiben auf der Seite erhalten. Das gilt sowohl für direkt abgelegte Dateien als auch für den Upload über die Dateiauswahl.
 
 CSRF-, Rollen-, Projekt-/Unterjobprüfungen, Größenlimits und automatische Kategorisierung gelten unverändert. Fehler werden direkt im Dateibereich angezeigt, die Auswahl bleibt für einen manuellen Wiederholungsversuch erhalten. Bei einem Verbindungsabbruch wird nicht automatisch erneut hochgeladen, da der Server die Datei bereits gespeichert haben könnte; in diesem Fall erst die Dateiliste prüfen. Ohne unterstütztes JavaScript bleibt der bisherige Formular-Upload mit Seitenwechsel als Fallback nutzbar. Es ist keine Schemaänderung oder Neuinstallation erforderlich.
+
+
+## Uploads löschen
+
+Administratoren und Mitarbeiter können an einer Datei **Dokument löschen** wählen, um das gesamte Dokument mit allen Versionen zu entfernen. Im Versionsverlauf gibt es zusätzlich **Version löschen**. Wird die letzte Version gelöscht, wird auch das leere Dokument entfernt. Beide Aktionen verlangen eine Sicherheitsabfrage und aktualisieren die Liste bei aktiviertem JavaScript ohne Seitenneuladen. Freelancer haben weiterhin ausschließlich Leserechte an Produktionsdateien.
+
+Die Aktion ist endgültig; die Anwendung besitzt dafür keinen Papierkorb. Gelöschte Download-Links funktionieren nicht mehr. Frühere Backups werden nicht nachträglich verändert. Unterjobs, Produktionen, andere Dokumente, Firmenlogos und Profilbilder werden durch diese Aktionen nicht gelöscht.
+
+Duplizierte Produktionen teilen unveränderliche Dateiblöcke. Nach dem Löschen der Datenbankeinträge prüft die Anwendung deshalb sämtliche verbliebenen Versions- und Einstellungsreferenzen. Nur unreferenzierte Dateiblöcke werden aus dem privaten Speicher entfernt. Duplizieren und diese Referenzbereinigung verwenden eine gemeinsame Dateisperre, damit parallele Kopien keine fehlenden Dateien erhalten. Eine fehlgeschlagene Speicherbereinigung kann einen privaten verwaisten Block hinterlassen und wird protokolliert; referenzierte Dateien werden nicht entfernt.
+
+Die Nummern verbleibender Versionen werden nicht verändert. Nach dem Löschen der höchsten Version erhält der nächste Upload eine höhere Nummer statt eine gelöschte wiederzuverwenden. Der Versionszähler verwendet die bestehende private Einstellungsablage; für dieses Update ist kein Schemaimport oder Neuinstallation erforderlich.
