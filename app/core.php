@@ -67,10 +67,10 @@ function valid_date(string $value): ?string {
     if (!$d || $d->format('Y-m-d') !== $value) throw new InvalidArgumentException('Ungültiges Datum.');
     return $value;
 }
-function production_values(): array {
+function production_values(array $existing = []): array {
     $start = valid_date((string)($_POST['start_date'] ?? '')); $end = valid_date((string)($_POST['end_date'] ?? ''));
     if ($start && $end && $end < $start) throw new InvalidArgumentException('Das Enddatum muss nach dem Startdatum liegen.');
-    return [text_input('title', 200, true), text_input('customer'), text_input('location'), text_input('contact', 255), $start, $end, choice('status', STATUSES), text_input('notes', 200000), text_input('rider', 200000)];
+    return [text_input('title', 200, true), text_input('customer'), text_input('location'), text_input('contact', 255), $start, $end, choice('status', STATUSES), text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : ($existing['rider'] ?? '')];
 }
 function settings(): array {
     $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#4769ed', 'logo' => ''];
@@ -92,14 +92,17 @@ function image_upload_received(string $field): array {
 }
 function bytes_label(int $n): string { return $n >= 1048576 ? number_format($n / 1048576, 1, ',', '.') . ' MB' : number_format($n / 1024, 0, ',', '.') . ' KB'; }
 function date_label(?string $date): string { return $date ? (new DateTimeImmutable($date))->format('d.m.Y') : 'Noch offen'; }
-function safe_filename(string $name): string { $name = basename(str_replace('\\', '/', $name)); $name = preg_replace('/[\x00-\x1f\x7f]/', '', $name); return substr($name ?: 'Datei', 0, 250); }
+function safe_filename(string $name): string { $name = basename(str_replace('\\', '/', $name)); $name = preg_replace('/[\x00-\x1f\x7f]/', '', $name); return preg_match('/^.{1,250}/us', $name, $match) ? $match[0] : 'Datei'; }
 function password_validate(string $password): void { if (strlen($password) < 12 || strlen($password) > 72) throw new InvalidArgumentException('Passwörter müssen 12 bis 72 Bytes (bei Umlauten entsprechend weniger Zeichen) lang sein.'); }
 function upload_received(string $field = 'file'): array {
-    $f = $_FILES[$field] ?? null;
-    if (!$f || !is_array($f) || $f['error'] !== UPLOAD_ERR_OK) {
+    return validate_received_upload($_FILES[$field] ?? []);
+}
+function validate_received_upload(array $f): array {
+    if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         $code = $f['error'] ?? UPLOAD_ERR_NO_FILE;
         throw new InvalidArgumentException(in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'Datei zu groß. Bitte PHP-Uploadlimit und App-Limit prüfen.' : 'Upload fehlgeschlagen. Bitte eine Datei auswählen und erneut versuchen.');
     }
+    if (!is_string($f['tmp_name'] ?? null) || !is_string($f['name'] ?? null)) throw new InvalidArgumentException('Ungültiger Upload.');
     $size = filesize($f['tmp_name']);
     if ($size === false || $size < 1 || $size > config()['max_upload_bytes']) throw new InvalidArgumentException('Die Datei ist leer oder überschreitet das Uploadlimit.');
     if (!is_uploaded_file($f['tmp_name'])) throw new InvalidArgumentException('Ungültiger Upload.');
@@ -128,3 +131,5 @@ function stream_file(string $path, string $name, string $mime, bool $inline): ne
     header("Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'");
     session_write_close(); readfile($path); exit;
 }
+
+require_once __DIR__ . '/workflows.php';

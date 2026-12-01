@@ -1,0 +1,19 @@
+{
+  "extensions": {
+    "drawing": [".vwx", ".dwg", ".dxf", ".mvr"],
+    "wireless": [".shw"],
+    "console": [".show.gz", ".show", ".snap", ".scn"]
+  },
+  "keywords": {
+    "rider": ["rider", "stageplot", "stage plot"],
+    "frequency": ["frequenz", "frequency", "coordination", "koordination"],
+    "material": ["material", "packliste", "packing", "equipment list"],
+    "drawing": ["zeichnung", "drawing", "grundriss", "riggingplan", "lichtplan"],
+    "wireless": ["workbench", "shure", "wwb"],
+    "console": ["grandma", "wing", "pultfile"]
+  },
+  "fallback_extensions": {
+    "photo": [".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff"],
+    "material": [".csv", ".xlsx", ".xls", ".ods"]
+  }
+}
