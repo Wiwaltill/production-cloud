@@ -33,6 +33,9 @@ function login_action(): void {
     redirect($user['must_change_password'] ? ['page' => 'account'] : []);
 }
 function duplicate_production(array $p, array $user): int {
+    return with_file_reference_lock(fn() => duplicate_production_unlocked($p, $user));
+}
+function duplicate_production_unlocked(array $p, array $user): int {
     $title = text_input('title', 200, true);
     $start = valid_date((string)($_POST['start_date'] ?? ''));
     $end = valid_date((string)($_POST['end_date'] ?? ''));
@@ -71,7 +74,7 @@ function upload_document(array $p, ?array $j, array $user): array {
         if ($documentId) {
             $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ? FOR UPDATE', [$documentId, $p['id']]);
             if (!$d || (int)($d['job_id'] ?? 0) !== (int)($j['id'] ?? 0)) throw new InvalidArgumentException('Dokument gehört nicht zu diesem Bereich.');
-            $version = (int)(one('SELECT MAX(version) AS n FROM file_versions WHERE document_id = ?', [$documentId])['n'] ?? 0) + 1;
+            $version = document_version_counter($documentId) + 1;
         }
         foreach ($files as $file) {
             $id = $documentId;
@@ -81,6 +84,7 @@ function upload_document(array $p, ?array $j, array $user): array {
                 query('INSERT INTO documents (production_id, job_id, title, category) VALUES (?, ?, ?, ?)', [$p['id'], $j['id'] ?? null, $documentName, $detected]);
                 $id = (int)db()->lastInsertId();
             }
+            setting_write('document_version_' . $id, (string)($documentId ? $version : 1));
             $ids[] = $id;
             $key = store_upload($file); $keys[] = $key;
             query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$id, $documentId ? $version : 1, $file['name'], $key, $file['mime'], $file['size'], hash_file('sha256', storage_path($key)), $note, $user['id']]);
@@ -228,17 +232,16 @@ function handle_action(?array $user): void {
             query('UPDATE documents SET title = ?, category = ? WHERE id = ?', [text_input('title', 200, true), choice('category', CATEGORIES), $id]); break;
         case 'upload':
             $ids = upload_document($p, $j, $user);
-            if (async_upload_request()) {
-                $cards = [];
-                foreach ($ids as $id) {
-                    $document = one('SELECT * FROM documents WHERE id = ?', [$id]);
-                    $cards[] = ['id' => $id, 'html' => document_card_html($document, $user)];
-                }
-                $params = $j ? [$p['id'], $j['id']] : [$p['id']];
-                $count = (int)one('SELECT COUNT(*) n FROM documents WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL'), $params)['n'];
-                json_response(['ok' => true, 'message' => count($ids) === 1 ? 'Datei gespeichert.' : count($ids) . ' Dateien gespeichert.', 'documents' => $cards, 'count' => $count]);
-            }
+            if (async_upload_request()) document_change_response($p, $j, $user, $ids, [], count($ids) === 1 ? 'Datei gespeichert.' : count($ids) . ' Dateien gespeichert.');
             break;
+        case 'document_delete':
+        case 'version_delete':
+            $id = (int)($_POST['document_id'] ?? 0);
+            $deleted = delete_document_upload($p, $j, $id, $action === 'version_delete' ? (int)($_POST['version_id'] ?? 0) : null);
+            $message = $deleted['removed'] ? 'Dokument mit seinen Dateiversionen gelöscht.' : 'Dateiversion gelöscht.';
+            if (!$deleted['cleaned']) $message .= ' Einzelne gespeicherte Dateien konnten noch nicht bereinigt werden.';
+            if (async_upload_request()) document_change_response($p, $j, $user, $deleted['removed'] ? [] : [$id], $deleted['removed'] ? [$id] : [], $message);
+            flash($message); redirect($destination);
         case 'access_add':
             require_admin($user); $uid = (int)($_POST['user_id'] ?? 0);
             if (!one("SELECT id FROM users WHERE id = ? AND role = 'freelancer' AND active = 1", [$uid])) throw new InvalidArgumentException('Bitte einen aktiven Freelancer auswählen.');
@@ -247,4 +250,12 @@ function handle_action(?array $user): void {
         default: throw new InvalidArgumentException('Unbekannte Aktion.');
     }
     flash('Änderungen gespeichert.'); redirect($destination);
+}
+
+function document_change_response(array $p, ?array $j, array $user, array $ids, array $removed, string $message): never {
+    $cards = [];
+    foreach ($ids as $id) $cards[] = ['id' => $id, 'html' => document_card_html(one('SELECT * FROM documents WHERE id = ?', [$id]), $user)];
+    $params = $j ? [$p['id'], $j['id']] : [$p['id']];
+    $count = (int)one('SELECT COUNT(*) n FROM documents WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL'), $params)['n'];
+    json_response(['ok' => true, 'message' => $message, 'documents' => $cards, 'removed' => $removed, 'count' => $count]);
 }

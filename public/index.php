@@ -30,7 +30,7 @@ try {
     $error = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new InvalidArgumentException('Die Anfrage überschreitet das PHP-Uploadlimit. Bitte kleinere Datei wählen oder post_max_size erhöhen.');
-        if ($jsonUpload && ($_POST['action'] ?? '') !== 'upload') throw new InvalidArgumentException('Ungültige Upload-Anfrage.');
+        if ($jsonUpload && !in_array($_POST['action'] ?? '', ['upload', 'document_delete', 'version_delete'], true)) throw new InvalidArgumentException('Ungültige Datei-Anfrage.');
         try { handle_action($user); }
         catch (InvalidArgumentException $ex) { if ($jsonUpload) throw $ex; $error = $ex->getMessage(); http_response_code(422); }
     }
