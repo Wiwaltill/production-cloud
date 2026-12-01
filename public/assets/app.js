@@ -11,7 +11,7 @@ document.addEventListener('click', event => {
 document.addEventListener('submit', event => {
   const form = event.target;
   if (form.method.toLowerCase() !== 'post') return;
-  if (form.matches('[data-document-upload]') && window.XMLHttpRequest && window.FormData) {
+  if (form.matches('[data-document-upload], [data-document-delete]') && window.XMLHttpRequest && window.FormData) {
     event.preventDefault();
     void uploadDocumentForm(form);
     return;
@@ -129,6 +129,7 @@ document.addEventListener('click', event => {
 
 
 async function uploadDocumentForm(form) {
+  const deleting = form.matches('[data-document-delete]');
   const section = form.closest('[data-documents]');
   if (section.dataset.uploading === 'true') return;
   section.dataset.uploading = 'true';
@@ -137,11 +138,11 @@ async function uploadDocumentForm(form) {
   const message = feedback.querySelector('[data-upload-message]');
   const progress = feedback.querySelector('[data-upload-progress]');
   feedback.hidden = false; feedback.classList.remove('error');
-  message.textContent = 'Wird hochgeladen …'; progress.hidden = false; progress.value = 0;
+  message.textContent = deleting ? 'Wird gelöscht …' : 'Wird hochgeladen …'; progress.hidden = deleting; progress.value = 0;
   zone.dataset.uploading = 'true'; zone.setAttribute('aria-busy', 'true');
   const controls = new Map();
   const lockControls = () => {
-    for (const control of section.querySelectorAll('[data-document-upload] input[type="file"], [data-document-upload] button')) controls.set(control, control.disabled);
+    for (const control of section.querySelectorAll('[data-document-upload] input[type="file"], [data-document-upload] button, [data-document-delete] button')) controls.set(control, control.disabled);
     for (const control of form.querySelectorAll('input, select, textarea, button')) controls.set(control, control.disabled);
     controls.forEach((disabled, control) => { control.disabled = true; });
   };
@@ -149,6 +150,7 @@ async function uploadDocumentForm(form) {
   try {
     // FormData is captured synchronously before disabling inputs.
     const upload = uploadInBackground(form, percent => {
+      if (deleting) return;
       progress.value = percent;
       message.textContent = percent < 100 ? `Wird hochgeladen … ${percent} %` : 'Übertragen. Dateien werden gespeichert …';
     });
@@ -165,7 +167,7 @@ async function uploadDocumentForm(form) {
     message.textContent = result.message;
   } catch (error) {
     feedback.classList.add('error');
-    message.textContent = confirmed ? 'Dateien gespeichert. Die Anzeige konnte nicht aktualisiert werden. Bitte die Seite neu laden, nicht erneut hochladen.' : error.message;
+    message.textContent = confirmed ? 'Aktion abgeschlossen. Die Anzeige konnte nicht aktualisiert werden. Bitte die Seite neu laden.' : error.message;
     if (confirmed) form.reset();
     if (zone.contains(form)) zone.open = true;
   } finally {
