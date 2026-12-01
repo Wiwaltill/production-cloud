@@ -26,3 +26,6 @@ Gewerktests prüfen Umbenennen mit stabiler Zuordnung, eigene Gewerke und Vorlag
 
 
 Direktuploadtests prüfen den zunächst zugeklappten gemeinsamen Bereich, automatischen Uploadstart mit Kategorie `auto`, doppelte Drops während des Starts, ungültige Gruppen und den manuellen Fallback. Rider bleiben eine normale Dokumentkategorie; auch ältere Rider-Links erzeugen keinen separaten oder PDF-beschränkten Upload.
+
+
+Hintergrund-Uploadtests prüfen JSON statt Weiterleitung, neue Dateien und Versionen, bereichsspezifische Zähler, abgelaufene/fehlende Anmeldung, CSRF, Validierung und Rechte. JavaScript-Tests prüfen XHR/FormData, Fortschritt, Verbindungsfehler und die gezielte Aktualisierung betroffener Dateikarten bei erhaltenen fremden Formularentwürfen.

@@ -22,8 +22,9 @@ function run_http_checks(string $configPath): void {
         }
         if (!$ready) throw new RuntimeException('HTTP test server is not ready.');
         $cookies = [];
-        $request = function (string $path, ?array $post = null, ?array $file = null) use ($base, &$cookies): array {
+        $request = function (string $path, ?array $post = null, ?array $file = null, bool $async = false) use ($base, &$cookies): array {
             $headers = ['Cookie: ' . implode('; ', array_map(fn($k, $v) => $k . '=' . $v, array_keys($cookies), $cookies))];
+            if ($async) { $headers[] = 'Accept: application/json'; $headers[] = 'X-Requested-With: XMLHttpRequest'; }
             $body = '';
             if ($post !== null) {
                 if ($file !== null) {
@@ -44,10 +45,12 @@ function run_http_checks(string $configPath): void {
             $responseHeaders = $http_response_header;
             foreach ($responseHeaders as $header) if (preg_match('/^Set-Cookie:\s*([^=]+)=([^;]*)/i', $header, $match)) $cookies[$match[1]] = $match[2];
             preg_match('/HTTP\/\S+ (\d+)/', $responseHeaders[0], $status);
-            return ['status' => (int)$status[1], 'body' => $result, 'headers' => $responseHeaders];
+            return ['status' => (int)$status[1], 'body' => $result, 'headers' => $responseHeaders, 'json' => $async ? json_decode($result, true) : null];
         };
         $token = function (string $html): string { if (!preg_match('/name="csrf" value="([a-f0-9]+)"/', $html, $m)) throw new RuntimeException('Missing CSRF token.'); return $m[1]; };
         $r = $request('/index.php'); verify($r['status'] === 200 && str_contains($r['body'], 'Willkommen zurück'), 'HTTP login renders'); $csrf = $token($r['body']);
+        $anonymousUpload = $request('/index.php', ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1], null, true);
+        verify($anonymousUpload['status'] === 401 && $anonymousUpload['json']['ok'] === false, 'Background upload without login returns JSON authentication error');
         $anonymousAvatar = $request('/index.php?page=avatar'); verify($anonymousAvatar['status'] === 401, 'Profile images require authentication');
         $r = $request('/index.php', ['action' => 'login', 'csrf' => 'invalid', 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 403, 'HTTP login rejects missing CSRF');
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'wrong']); verify($r['status'] === 422, 'HTTP invalid login rejected');
@@ -152,6 +155,21 @@ function run_http_checks(string $configPath): void {
         verify($r['status'] === 422 && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $beforeBatch, 'Invalid batch file leaves no partial document records');
         $r = $request('/index.php?page=production&id=1&job=1', $batch + ['document_id' => $rider['id']], $parts); verify($r['status'] === 422, 'Version upload refuses multiple files');
         $r = $request('/index.php?page=production&id=1&job=1', $batch, array_fill(0, 21, ['name' => 'many.pdf', 'content' => $pdf])); verify($r['status'] === 422 && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $beforeBatch, 'Server rejects oversized file batches without partial uploads');
+        $r = $request('/index.php?page=production&id=1&job=1', $batch, ['name' => 'Background_Rider.pdf', 'content' => $pdf], true);
+        verify($r['status'] === 200 && $r['json']['ok'] === true && count($r['json']['documents']) === 1 && str_contains(implode(' ', $r['headers']), 'application/json'), 'Background upload succeeds with JSON instead of redirect or full page');
+        $asyncDocument = $r['json']['documents'][0];
+        verify(str_contains($asyncDocument['html'], 'data-document-id="' . $asyncDocument['id'] . '"') && !str_contains($asyncDocument['html'], '<html') && str_contains($asyncDocument['html'], 'Background_Rider.pdf'), 'Background response contains only affected document card');
+        verify($r['json']['count'] === (int)one('SELECT COUNT(*) n FROM documents WHERE production_id = 1 AND job_id = 1')['n'], 'Background response includes correct scoped document count');
+        verify(one('SELECT category FROM documents WHERE id = ?', [$asyncDocument['id']])['category'] === 'rider', 'Background upload uses normal automatic categorization');
+        $r = $request('/index.php?page=production&id=1&job=1', $batch + ['document_id' => $rider['id']], ['name' => 'Async_Rider_Version.pdf', 'content' => $pdf . 'async-version'], true);
+        verify($r['status'] === 200 && $r['json']['documents'][0]['id'] === (int)$rider['id'] && str_contains($r['json']['documents'][0]['html'], 'Version 3'), 'Background version upload refreshes existing card and history');
+        $countBeforeAsyncError = (int)one('SELECT COUNT(*) n FROM documents')['n'];
+        $r = $request('/index.php?page=production&id=1&job=1', array_replace($batch, ['csrf' => 'invalid']), ['name' => 'Rejected.pdf', 'content' => $pdf], true);
+        verify($r['status'] === 403 && $r['json']['ok'] === false && str_contains($r['json']['message'], 'Sitzung'), 'Background CSRF errors are returned as readable JSON');
+        $r = $request('/index.php?page=production&id=1&job=1', $batch, ['name' => 'Empty.pdf', 'content' => ''], true);
+        verify($r['status'] === 422 && $r['json']['ok'] === false && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $countBeforeAsyncError, 'Background validation errors do not create partial records');
+        $r = $request('/index.php?page=production&id=2', array_replace($batch, ['production_id' => 2]), ['name' => 'Wrong.pdf', 'content' => $pdf], true);
+        verify($r['status'] === 404 && $r['json']['ok'] === false, 'Background uploads retain production and job boundary checks');
         $payload = ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'title' => 'Shure Workbench', 'category' => 'wireless', 'version_note' => 'Initial'];
         $bytes = str_repeat("WWB\0", 50 * 1024 * 1024 / 4);
         $r = $request('/index.php?page=production&id=1&job=1', $payload, ['name' => 'wireless.shw', 'content' => $bytes]); verify($r['status'] === 303, 'HTTP actual 50 MiB binary upload accepted');
@@ -173,6 +191,8 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php'); $csrf = $token($r['body']);
         $disciplineForm['csrf'] = $csrf;
         $r = $request('/index.php?page=settings', $disciplineForm); verify($r['status'] === 403, 'Freelancer cannot change discipline definitions');
+        $r = $request('/index.php?page=production&id=1&job=1', array_replace($batch, ['csrf' => $csrf]), ['name' => 'Forbidden.pdf', 'content' => $pdf], true);
+        verify($r['status'] === 403 && $r['json']['ok'] === false, 'Freelancer background uploads are denied with JSON');
         $templates['csrf'] = $csrf;
         $r = $request('/index.php?page=settings', $templates); verify($r['status'] === 403, 'Freelancer cannot change job templates');
         $r = $request('/index.php?page=production&id=1&job=1', ['action' => 'document_update', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'document_id' => $rider['id'], 'title' => 'Forbidden', 'category' => 'rider']); verify($r['status'] === 403, 'Freelancer cannot change document category');
