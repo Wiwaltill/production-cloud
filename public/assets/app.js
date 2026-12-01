@@ -1,9 +1,11 @@
+import {bindInlineEditing} from './inline-edit.mjs';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, applyUploadedDocuments} from './upload-tools.mjs';
 
 document.documentElement.classList.add('js');
 bindJobCreation(document);
+bindInlineEditing(document);
 
 // Core actions remain usable without JavaScript.
 document.addEventListener('click', event => {
