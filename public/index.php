@@ -40,7 +40,7 @@ try {
     $error = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new InvalidArgumentException('Die Anfrage überschreitet das PHP-Uploadlimit. Bitte kleinere Datei wählen oder post_max_size erhöhen.');
-        if ($jsonUpload && !in_array($_POST['action'] ?? '', ['upload', 'document_delete', 'version_delete', 'job_create'], true)) throw new InvalidArgumentException('Ungültige Hintergrundaktion.');
+        if ($jsonUpload && !in_array($_POST['action'] ?? '', ['upload', 'document_delete', 'version_delete', 'job_create', 'production_update', 'job_update', 'material_save', 'material_delete'], true)) throw new InvalidArgumentException('Ungültige Hintergrundaktion.');
         try { handle_action($user); }
         catch (InvalidArgumentException $ex) { if ($jsonUpload) throw $ex; $error = $ex->getMessage(); http_response_code(422); }
     }
