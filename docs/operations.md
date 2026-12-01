@@ -6,13 +6,13 @@ Konsistent sichern:
 
 1. MariaDB-Datenbank (z. B. konsistenter InnoDB-Dump).
 2. Gesamten privaten Speicher aus `config.local.php`.
-3. Private Konfiguration und die eingesetzte Codeversion. Temporäre setup.key-Dateien nach abgeschlossener Installation entfernen.
+3. Private Konfiguration, Abschlussmarkierung `.install.complete` und die eingesetzte Codeversion.
 
 Für einen konsistenten Stand Schreibzugriffe/Uploads während der Sicherung unterbinden oder einen abgestimmten Snapshot verwenden. Datenbank und Dateien gemeinsam wiederherstellen und die Wiederherstellung regelmäßig auf einer getrennten Instanz erproben. Datenbankdump nicht im öffentlichen Webroot speichern. Aufbewahrung und Zugriff auf Backups müssen zu den enthaltenen Kunden-/Personendaten passen.
 
 ## Updates
 
-Vor einem Update Backup anlegen. Geprüfte Codeversion deployen; private Konfiguration und Speicher erhalten. `php bin/install.php` kann fehlende Tabellen hinzufügen, verändert aber keine bestehenden Tabellen. Künftige Schemaänderungen benötigen explizite Migrationen. Dateiversionen werden unveränderlich gespeichert und unter keinen Umständen manuell umnummeriert.
+Vor einem Update Backup anlegen. Geprüfte Codeversion deployen; private Konfiguration, Abschlussmarkierung und Speicher erhalten. `php bin/install.php` kann fehlende Tabellen hinzufügen, verändert aber keine bestehenden Tabellen. Künftige Schemaänderungen benötigen explizite Migrationen. Dateiversionen werden unveränderlich gespeichert und unter keinen Umständen manuell umnummeriert.
 
 Benutzerkonten werden deaktiviert statt gelöscht, damit die Uploadhistorie erhalten bleibt. Die erste Version bietet keine endgültige Produktions-/Dateilöschung. Ersetzte Logos und verwaiste Dateiblöcke werden vorsorglich behalten. Deshalb regelmäßig Speicherbedarf kontrollieren. Diese Dateien sind nicht öffentlich erreichbar; eine spätere, referenzgeprüfte Aufbewahrungsfunktion kann sie bereinigen.
 

@@ -21,7 +21,7 @@ Personalplanung, Kalender, Inventarverwaltung, Aufgaben, Angebote, Rechnungen, e
 - PHP **8.2 oder neuer**, Erweiterungen `pdo_mysql`, `fileinfo`, `session` und die üblichen Standard-Erweiterungen.
 - MariaDB **10.6 oder neuer**, InnoDB und utf8mb4.
 - Apache 2.4 oder vergleichbarer Webserver; HTTPS für produktiven Betrieb.
-- SFTP oder Hosting-Dateimanager für die einmalige Freischaltung des Web-Assistenten. PHP-CLI/SSH ist optional.
+- SFTP oder Hosting-Dateimanager zum Hochladen der Anwendung. PHP-CLI/SSH ist optional.
 - Schreibbares privates Speicherverzeichnis **außerhalb** des Document Roots.
 
 Kein Node.js, Composer, Buildprozess oder Hintergrunddienst auf dem Server erforderlich.
@@ -34,13 +34,12 @@ Ausführliche Hinweise: [docs/installation.md](docs/installation.md).
 
 1. Repository auf den Server holen oder per SFTP hochladen. **Das Domain-Ziel muss `public/` sein**, nicht das Repository-Verzeichnis. HTTPS aktivieren.
 2. Eine **leere** MariaDB-Datenbank und einen eigenen Datenbankbenutzer im Hetzner-Panel anlegen.
-3. Per SFTP/Dateimanager eine private Datei `setup.key` neben `config.example.php` erstellen. Inhalt: ein eigenes zufälliges Passwort aus dem Passwortmanager mit **24 bis 256 Zeichen** – ohne PHP-Code. Diese Datei darf nicht in `public/` liegen.
-4. Die App öffnen. Ohne `config.local.php` führt sie automatisch zu `install.php`. Der Assistent prüft PHP, Erweiterungen, Schreibrechte und HTTPS.
-5. Mit dem Einrichtungsschlüssel freischalten, Datenbankhost/-port/-name/-benutzer/-passwort sowie Name, E-Mail und Passwort für den ersten Administrator eingeben. Der private Speicherpfad ist vorausgefüllt.
-6. **Datenbank prüfen und Installation abschließen** wählen. Der Assistent legt Tabellen, privaten Dateispeicher und Administrator an und schreibt `config.local.php` mit Dateirechten `0600`. Passwörter werden bei Fehlern nicht ins Formular zurückgeschrieben.
-7. Zur Anmeldung wechseln. Unter **Einstellungen** Logo, Firmenname und Farbe setzen; unter **Team & Freelancer** weitere Konten anlegen.
+3. Die App öffnen. Ohne `config.local.php` führt sie automatisch zu `install.php`. Der Assistent zeigt direkt die Serverprüfung und das Eingabeformular an; eine zusätzliche Freischaltung ist nicht nötig.
+4. Datenbankhost/-port/-name/-benutzer/-passwort sowie Name, E-Mail und Passwort für den ersten Administrator eingeben. Der private Speicherpfad ist vorausgefüllt.
+5. **Datenbank prüfen und Installation abschließen** wählen. Nur eine leere Datenbank wird akzeptiert. Der Assistent legt Tabellen, privaten Dateispeicher und Administrator an und schreibt `config.local.php` mit Dateirechten `0600`. Passwörter werden bei Fehlern nicht ins Formular zurückgeschrieben.
+6. Zur Anmeldung wechseln. Unter **Einstellungen** Logo, Firmenname und Farbe setzen; unter **Team & Freelancer** weitere Konten anlegen.
 
-Nach Abschluss sperrt die vorhandene Konfiguration den Web-Assistenten. `setup.key` wird nach Möglichkeit gelöscht; falls nötig anschließend selbst entfernen. Freischaltungen laufen nach 30 Minuten ab. Ohne Kenntnis des privaten Schlüssels kann niemand die Erstinstallation übernehmen.
+Nach Abschluss sperren die vorhandene Konfiguration und die private Abschlussmarkierung `.install.complete` den Web-Assistenten. Auch wenn die Konfiguration später fehlt, bleibt eine abgeschlossene Installation gesperrt. Bereits vorhandene Tabellen in der ausgewählten Datenbank werden niemals verändert.
 
 **Bereits eine config.local.php vorhanden, aber die App zeigt einen Fehler?** Die [Installationshilfe](docs/installation.md) erklärt die Reparatur. Der Assistent überschreibt bestehende Konfigurationen und gefüllte Datenbanken nicht.
 
@@ -48,7 +47,7 @@ Nach Abschluss sperrt die vorhandene Konfiguration den Web-Assistenten. `setup.k
 
 1. `config.example.php` nach `config.local.php` kopieren. Datenbankzugang und privaten Speicherpfad eintragen, `secure_cookies` auf `true` belassen. Bei `/cloud` zusätzlich `base_path` auf `/cloud` setzen.
 2. Im Projektverzeichnis `php bin/install.php` ausführen. Das Skript fragt Name und E-Mail ab und zeigt ein temporäres Administratorpasswort einmalig an.
-3. Anmelden und temporäres Passwort ändern. Für diese Variante wird kein `setup.key` benötigt.
+3. Anmelden und temporäres Passwort ändern.
 
 Die Anwendung verwendet URL-Queryparameter und benötigt keine Rewrite-Regeln. Die `.htaccess` im Projektwurzelverzeichnis sperrt direkten Webzugriff auf interne Dateien. Diejenige unter `public/` erlaubt den eigentlichen Einstieg. Der korrekte Document Root ist trotzdem zwingend erforderlich; bei Nginx greifen `.htaccess`-Dateien nicht.
 

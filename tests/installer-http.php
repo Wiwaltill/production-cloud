@@ -29,19 +29,11 @@ $token = function (string $body): string { if (!preg_match('/name="csrf" value="
 try {
     for ($i = 0; $i < 50; $i++) { $probe = @stream_socket_client('tcp://' . $address, $errno, $errstr, .1); if ($probe) { fclose($probe); break; } usleep(100000); }
     $r = $request('/index.php'); installer_http_check($r['status'] === 303, 'Unconfigured index redirects to installer');
-    $r = $request('/install.php'); installer_http_check(str_contains($r['body'], 'Serverprüfung') && str_contains($r['body'], 'setup.key fehlt'), 'Installer explains prerequisites and missing setup key'); $csrf = $token($r['body']);
-    $r = $request('/install.php', ['action' => 'install', 'csrf' => $csrf]); installer_http_check($r['status'] === 403 && !file_exists($root . '/config.local.php'), 'Setup cannot run without owner key');
-    $key = bin2hex(random_bytes(24)); file_put_contents($root . '/setup.key', $key);
-    $r = $request('/install.php', ['action' => 'unlock', 'csrf' => 'wrong', 'setup_key' => $key]); installer_http_check($r['status'] === 403, 'Installer rejects invalid CSRF');
-    $r = $request('/install.php', ['action' => 'unlock', 'csrf' => $csrf, 'setup_key' => 'wrong-key']); installer_http_check($r['status'] === 403, 'Installer rejects wrong owner key');
-    $r = $request('/install.php', ['action' => 'unlock', 'csrf' => $csrf, 'setup_key' => $key]); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'Datenbankpasswort'), 'Owner key unlocks database form'); $csrf = $token($r['body']);
-    installer_http_check(!str_contains($r['body'], $key), 'Setup key never echoed into form');
+    $r = $request('/install.php'); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'Serverprüfung') && str_contains($r['body'], 'Datenbankpasswort'), 'Installer directly shows database form without activation'); $csrf = $token($r['body']);
+    installer_http_check(!str_contains($r['body'], 'setup.key') && !str_contains($r['body'], 'Einrichtungsschlüssel'), 'Installer does not require or mention a setup key');
+    $r = $request('/install.php', ['action' => 'install', 'csrf' => 'wrong']); installer_http_check($r['status'] === 403 && !file_exists($root . '/config.local.php'), 'Installer rejects invalid CSRF');
     preg_match('/host=([^;]+)/', $dsn, $host); preg_match('/port=([^;]+)/', $dsn, $port); preg_match('/dbname=([^;]+)/', $dsn, $database);
     $form = ['action' => 'install', 'csrf' => $csrf, 'db_host' => $host[1], 'db_port' => $port[1] ?? '3306', 'db_name' => $database[1], 'db_user' => getenv('TEST_MYSQL_USER'), 'db_password' => getenv('TEST_MYSQL_PASSWORD'), 'admin_name' => 'Setup Admin', 'admin_email' => 'setup@example.invalid', 'admin_password' => 'installer-test-passphrase', 'admin_password_confirmation' => 'installer-test-passphrase', 'storage' => $root . '/storage'];
-    // Rotating the local owner key invalidates the unlocked browser session.
-    file_put_contents($root . '/setup.key', bin2hex(random_bytes(24)));
-    $r = $request('/install.php', $form); installer_http_check($r['status'] === 403, 'Rotated setup key invalidates setup session');
-    file_put_contents($root . '/setup.key', $key);
     $r = $request('/install.php', array_replace($form, ['db_password' => 'incorrect-database-secret'])); installer_http_check($r['status'] === 422 && str_contains($r['body'], 'Datenbankverbindung fehlgeschlagen'), 'Wrong database credentials receive actionable error');
     installer_http_check(!str_contains($r['body'], 'incorrect-database-secret') && !str_contains($r['body'], 'installer-test-passphrase'), 'Database and admin passwords not echoed on error');
     $pdo->exec('CREATE TABLE installer_existing_data (id INT)');
@@ -50,13 +42,18 @@ try {
     $pdo->exec('DROP TABLE installer_existing_data');
     $r = $request('/install.php', array_replace($form, ['storage' => $root . '/public/uploads'])); installer_http_check($r['status'] === 422 && !file_exists($root . '/config.local.php'), 'Public upload storage is refused before configuration is written');
     $r = $request('/install.php', $form); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'Installation abgeschlossen'), 'Web installer completes real MariaDB installation');
-    installer_http_check(file_exists($root . '/config.local.php') && !file_exists($root . '/setup.key'), 'Private config written and setup key removed');
+    installer_http_check(file_exists($root . '/config.local.php') && file_exists($root . '/.install.complete'), 'Private config and completion marker written');
     $config = require $root . '/config.local.php'; installer_http_check($config['storage'] === realpath($root . '/storage') && $config['base_path'] === '', 'Storage and base path configured correctly');
     installer_http_check((fileperms($root . '/config.local.php') & 0777) === 0600, 'Private config is owner-readable only');
     $admin = $pdo->query('SELECT * FROM users')->fetch(PDO::FETCH_ASSOC);
     installer_http_check($admin['role'] === 'admin' && password_verify('installer-test-passphrase', $admin['password_hash']) && (int)$admin['must_change_password'] === 0, 'First administrator receives chosen hashed password');
     $checksum = hash_file('sha256', $root . '/config.local.php');
     foreach ([null, $form] as $post) { $r = $request('/install.php', $post); installer_http_check(str_contains($r['body'], 'Assistent gesperrt') && hash_file('sha256', $root . '/config.local.php') === $checksum, 'Completed installer cannot overwrite existing configuration'); }
+    rename($root . '/config.local.php', $root . '/config.saved.php');
+    foreach ([null, $form] as $post) { $r = $request('/install.php', $post); installer_http_check(str_contains($r['body'], 'Assistent gesperrt') && !file_exists($root . '/config.local.php'), 'Completion marker prevents reinstall even without configuration'); }
+    rename($root . '/config.saved.php', $root . '/config.local.php');
+    unlink($root . '/.install.complete');
+    $r = $request('/install.php', $form); installer_http_check(str_contains($r['body'], 'Assistent gesperrt') && hash_file('sha256', $root . '/config.local.php') === $checksum, 'Existing configurations from earlier versions also block installer');
     $r = $request('/index.php'); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'Willkommen zurück'), 'Installed application reaches login');
     $r = $request('/index.php', ['action' => 'login', 'csrf' => $token($r['body']), 'email' => 'setup@example.invalid', 'password' => 'installer-test-passphrase']); installer_http_check($r['status'] === 303, 'New administrator can sign in');
     $r = $request('/index.php'); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'Produktionen im Blick.'), 'Freshly installed administrator reaches workspace');
