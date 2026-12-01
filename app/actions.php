@@ -59,13 +59,13 @@ function duplicate_production(array $p, array $user): int {
         db()->commit(); return $newId;
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
 }
-function upload_document(array $p, ?array $j, array $user): void {
+function upload_document(array $p, ?array $j, array $user): array {
     $files = document_uploads_received();
     $documentId = (int)($_POST['document_id'] ?? 0);
     if ($documentId && count($files) !== 1) throw new InvalidArgumentException('Für eine neue Version bitte genau eine Datei auswählen.');
     $note = text_input('version_note', 500); $title = text_input('title');
     $category = $documentId ? '' : (isset($_POST['category']) ? choice('category', ['auto' => 'Automatisch erkennen'] + CATEGORIES) : 'auto');
-    $keys = [];
+    $keys = []; $ids = [];
     db()->beginTransaction();
     try {
         if ($documentId) {
@@ -81,10 +81,12 @@ function upload_document(array $p, ?array $j, array $user): void {
                 query('INSERT INTO documents (production_id, job_id, title, category) VALUES (?, ?, ?, ?)', [$p['id'], $j['id'] ?? null, $documentName, $detected]);
                 $id = (int)db()->lastInsertId();
             }
+            $ids[] = $id;
             $key = store_upload($file); $keys[] = $key;
             query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$id, $documentId ? $version : 1, $file['name'], $key, $file['mime'], $file['size'], hash_file('sha256', storage_path($key)), $note, $user['id']]);
         }
         db()->commit();
+        return $ids;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); foreach ($keys as $key) unlink(storage_path($key)); throw $e; }
 }
 function handle_action(?array $user): void {
@@ -224,7 +226,19 @@ function handle_action(?array $user): void {
             $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ?', [$id, $p['id']]);
             if (!$d || (int)($d['job_id'] ?? 0) !== (int)($j['id'] ?? 0)) fail(404, 'Dokument gehört nicht zu diesem Bereich.');
             query('UPDATE documents SET title = ?, category = ? WHERE id = ?', [text_input('title', 200, true), choice('category', CATEGORIES), $id]); break;
-        case 'upload': upload_document($p, $j, $user); break;
+        case 'upload':
+            $ids = upload_document($p, $j, $user);
+            if (async_upload_request()) {
+                $cards = [];
+                foreach ($ids as $id) {
+                    $document = one('SELECT * FROM documents WHERE id = ?', [$id]);
+                    $cards[] = ['id' => $id, 'html' => document_card_html($document, $user)];
+                }
+                $params = $j ? [$p['id'], $j['id']] : [$p['id']];
+                $count = (int)one('SELECT COUNT(*) n FROM documents WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL'), $params)['n'];
+                json_response(['ok' => true, 'message' => count($ids) === 1 ? 'Datei gespeichert.' : count($ids) . ' Dateien gespeichert.', 'documents' => $cards, 'count' => $count]);
+            }
+            break;
         case 'access_add':
             require_admin($user); $uid = (int)($_POST['user_id'] ?? 0);
             if (!one("SELECT id FROM users WHERE id = ? AND role = 'freelancer' AND active = 1", [$uid])) throw new InvalidArgumentException('Bitte einen aktiven Freelancer auswählen.');

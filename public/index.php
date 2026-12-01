@@ -11,8 +11,10 @@ header('Referrer-Policy: same-origin');
 header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 $renderBuffer = false;
+$jsonUpload = async_upload_request();
 try {
     $configurationFile = defined('PRODUCTION_CLOUD_CONFIG') ? PRODUCTION_CLOUD_CONFIG : dirname(__DIR__) . '/config.local.php';
+    if (!is_file($configurationFile) && $jsonUpload) fail(503, 'Die Anwendung ist noch nicht eingerichtet.');
     if (!is_file($configurationFile)) { header('Location: install.php', true, 303); exit; }
     $c = config();
     session_name('production_cloud');
@@ -28,8 +30,9 @@ try {
     $error = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new InvalidArgumentException('Die Anfrage überschreitet das PHP-Uploadlimit. Bitte kleinere Datei wählen oder post_max_size erhöhen.');
+        if ($jsonUpload && ($_POST['action'] ?? '') !== 'upload') throw new InvalidArgumentException('Ungültige Upload-Anfrage.');
         try { handle_action($user); }
-        catch (InvalidArgumentException $ex) { $error = $ex->getMessage(); http_response_code(422); }
+        catch (InvalidArgumentException $ex) { if ($jsonUpload) throw $ex; $error = $ex->getMessage(); http_response_code(422); }
     }
     if (!$user) {
         if ($page === 'avatar') fail(401, 'Bitte zuerst anmelden.');
@@ -82,5 +85,6 @@ try {
     http_response_code($status >= 400 && $status <= 599 ? $status : 500);
     if (!$known) error_log('Production Cloud: ' . $ex->getMessage());
     $message = $known ? $ex->getMessage() : 'Die Anwendung ist derzeit nicht verfügbar. Bitte Installation, Datenbank und Serverprotokoll prüfen.';
+    if ($jsonUpload) json_response(['ok' => false, 'message' => $message], http_response_code());
     echo '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Production Cloud</title><body><main><h1>Anfrage nicht abgeschlossen</h1><p>' . e($message) . '</p><p><a href="index.php">Zur Startseite</a> · <a href="install.php">Installationshilfe</a></p></main></body></html>';
 }
