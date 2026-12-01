@@ -200,6 +200,12 @@ function handle_action(?array $user): void {
     $j = (int)($_POST['job_id'] ?? 0) ? job((int)$_POST['job_id'], (int)$p['id']) : null;
     $destination = ['page' => 'production', 'id' => $p['id']]; if ($j) $destination['job'] = $j['id'];
     switch ($action) {
+        case 'production_delete':
+        case 'job_delete':
+            if ($action === 'job_delete' && !$j) fail(404, 'Unterjob fehlt.');
+            $cleaned = delete_production_scope($p, $action === 'job_delete' ? $j : null);
+            flash(($action === 'job_delete' ? 'Unterjob' : 'Produktion') . ' endgültig gelöscht.' . ($cleaned ? '' : ' Einzelne Dateien konnten nicht bereinigt werden; bitte Serverprotokoll prüfen.'));
+            redirect($action === 'job_delete' ? ['page' => 'production', 'id' => $p['id']] : []);
         case 'production_update':
             $values = production_values($p); $values[] = $p['id'];
             query('UPDATE productions SET title = ?, customer = ?, location = ?, contact = ?, start_date = ?, end_date = ?, status = ?, notes = ?, rider = ? WHERE id = ?', $values); break;

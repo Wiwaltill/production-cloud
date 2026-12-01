@@ -58,3 +58,35 @@ function delete_document_upload(array $p, ?array $j, int $documentId, ?int $vers
         return ['removed' => $removed, 'cleaned' => $cleaned];
     });
 }
+
+// Delete a complete scope atomically; copied productions keep their blob references.
+function delete_production_scope(array $p, ?array $j): bool {
+    return with_file_reference_lock(function () use ($p, $j): bool {
+        db()->beginTransaction();
+        try {
+            if (!one('SELECT id FROM productions WHERE id = ? FOR UPDATE', [$p['id']])) fail(404, 'Produktion nicht gefunden.');
+            if ($j && !one('SELECT id FROM jobs WHERE id = ? AND production_id = ? FOR UPDATE', [$j['id'], $p['id']])) fail(404, 'Unterjob nicht gefunden.');
+            $params = [$p['id']];
+            $where = 'production_id = ?';
+            if ($j) { $where .= ' AND job_id = ?'; $params[] = $j['id']; }
+            $documents = all('SELECT id FROM documents WHERE ' . $where . ' FOR UPDATE', $params);
+            $keys = [];
+            foreach ($documents as $document) {
+                foreach (all('SELECT storage_key FROM file_versions WHERE document_id = ?', [$document['id']]) as $version) $keys[] = $version['storage_key'];
+                query('DELETE FROM file_versions WHERE document_id = ?', [$document['id']]);
+                query('DELETE FROM settings WHERE setting_key = ?', ['document_version_' . $document['id']]);
+            }
+            query('DELETE FROM documents WHERE ' . $where, $params);
+            $jobs = $j ? [$j] : all('SELECT id FROM jobs WHERE production_id = ?', [$p['id']]);
+            foreach ($jobs as $job) query('DELETE FROM materials WHERE job_id = ?', [$job['id']]);
+            if ($j) query('DELETE FROM jobs WHERE id = ? AND production_id = ?', [$j['id'], $p['id']]);
+            else {
+                query('DELETE FROM jobs WHERE production_id = ?', [$p['id']]);
+                query('DELETE FROM production_access WHERE production_id = ?', [$p['id']]);
+                query('DELETE FROM productions WHERE id = ?', [$p['id']]);
+            }
+            db()->commit();
+        } catch (Throwable $error) { if (db()->inTransaction()) db()->rollBack(); throw $error; }
+        return remove_unreferenced_blobs($keys);
+    });
+}
