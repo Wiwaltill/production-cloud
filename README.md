@@ -11,6 +11,7 @@ Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produk
 - Dateiablage an Produktion oder Unterjob, unveränderliche Versionen, Historie und Downloads.
 - Kategorien für Fotos, Materiallisten, Vectorworks/Zeichnungen, Rider, grandMA-/WING-Pultfiles, Shure Wireless Workbench und Frequenzkoordinationen. Alle Dateiformate werden unverändert gespeichert; Bilder und PDFs können im Browser geöffnet werden. Proprietäre Show-/Planungsdateien werden nicht interpretiert oder konvertiert.
 - Produktionen duplizieren: neue Termine, alle Unterjobs, Notizen, Rider und Materiallisten; optional jeweils aktuelle Dateien. Das Original und seine Historie bleiben erhalten. Freigaben werden nicht kopiert.
+- Eigene Profilbilder unter „Mein Konto“ hochladen, ersetzen und entfernen; geschützte Auslieferung für das eigene Konto, keine zusätzliche Schemaänderung nötig.
 - Administratoren, Mitarbeiter und Freelancer. Freelancer erhalten ausschließlich Lese-/Downloadzugriff auf explizit freigegebene ganze Produktionen inklusive aller Unterjobs und Versionen.
 - Instanzbranding mit getrenntem WebApp-/Firmennamen, responsive Oberfläche, Druck-/PDF-Ausgabe über den Browser. Logos haben keine zusätzliche 2-MB- oder Pixelgrenze; es gilt das allgemeine Uploadlimit.
 

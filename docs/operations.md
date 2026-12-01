@@ -49,3 +49,11 @@ Dieses Update trennt WebApp- und Firmennamen und erweitert Logo-Uploads. Es ben�
 5. Anmelden, vorhandene Produktion mit einem älteren Dateidownload prüfen und unter Einstellungen die beiden Namen bei Bedarf unabhängig voneinander setzen.
 
 Die App liest neue Einstellungen mit neutralen Standardwerten, ohne alte Daten umzuschreiben. Ein bereits vor dem Update geöffnetes Einstellungsformular behält beim Speichern den neuen WebApp-Namen bei. Zukünftige Schemaänderungen müssen als ausdrückliche, datenerhaltende Migrationen mit dokumentiertem Updateweg umgesetzt und gegen vorhandene Daten getestet werden; eine Neuinstallation ist kein Updateverfahren.
+
+## Persönliche Profilbilder
+
+Alle Benutzerrollen können unter **Mein Konto** ein eigenes Profilbild hochladen, ersetzen und entfernen. PNG, JPG und WebP werden ohne zusätzliche Pixelgrenze innerhalb des allgemeinen Uploadlimits angenommen. Das Bild erscheint rund in der Navigation und im eigenen Konto; ohne Bild bleibt der Initialen-Avatar sichtbar.
+
+Die Originaldateien liegen im bestehenden privaten Dateispeicher, die Zuordnung zum Konto in der vorhandenen Einstellungsablage. Dafür ist keine Schemaänderung und keine Neuinstallation nötig. Profilbilder werden nur nach Anmeldung und ausschließlich für das eigene Konto ausgeliefert; eine frei erreichbare Profilbild-URL gibt es nicht. Freelancer können ihr persönliches Bild ändern, erhalten dadurch aber keine Bearbeitungsrechte an Produktionen.
+
+Ersetzen und Entfernen ändern die Zuordnung; bisherige Dateiblöcke werden wie bei Firmenlogos vorsorglich behalten. Datenbank und vollständiger Dateispeicher bleiben deshalb gemeinsam Teil des Backups.
