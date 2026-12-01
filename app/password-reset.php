@@ -1,0 +1,87 @@
+<?php
+declare(strict_types=1);
+
+const PASSWORD_RESET_NOTICE = 'Falls ein aktiver Zugang zu dieser E-Mail-Adresse existiert, erhältst du einen Link zum Zurücksetzen. Bitte auch den Spamordner prüfen.';
+
+function reset_mail_values(string $from, string $url): array {
+    $from = trim($from); $url = rtrim(trim($url), '/');
+    if (!filter_var($from, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $from)) throw new InvalidArgumentException('Bitte eine gültige Absenderadresse eingeben.');
+    $parts = parse_url($url);
+    if (!filter_var($url, FILTER_VALIDATE_URL) || !$parts || ($parts['scheme'] ?? '') !== 'https' || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) || preg_match('/[\s\\\\]/', $url) || ($parts['path'] ?? '') !== config()['base_path']) throw new InvalidArgumentException('Bitte die öffentliche HTTPS-URL der Instanz einschließlich Installationspfad angeben, ohne index.php oder URL-Parameter.');
+    return [$from, $url];
+}
+function reset_mail_ready(): bool {
+    $s = settings();
+    try { reset_mail_values($s['mail_from'] ?? '', $s['public_url'] ?? ''); }
+    catch (InvalidArgumentException $e) { return false; }
+    return function_exists('mail');
+}
+function reset_revoke_user(int $userId): void { query('DELETE FROM settings WHERE setting_key = ?', ['password_reset_' . $userId]); }
+function reset_request_allowed(string $email): bool {
+    $now = time();
+    $limits = [hash('sha256', 'reset-ip:' . ($_SERVER['REMOTE_ADDR'] ?? 'local')) => 10, hash('sha256', 'reset-email:' . $email) => 3];
+    ksort($limits); db()->beginTransaction();
+    try {
+        $allowed = true;
+        foreach ($limits as $key => $limit) {
+            query('INSERT INTO login_attempts (fingerprint, attempts, last_attempt) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE fingerprint = VALUES(fingerprint)', [$key, $now]);
+            $row = one('SELECT * FROM login_attempts WHERE fingerprint = ? FOR UPDATE', [$key]);
+            if ((int)$row['last_attempt'] < $now - 900) query('UPDATE login_attempts SET attempts = 1, last_attempt = ? WHERE fingerprint = ?', [$now, $key]);
+            elseif ((int)$row['attempts'] >= $limit) $allowed = false;
+            else query('UPDATE login_attempts SET attempts = attempts + 1 WHERE fingerprint = ?', [$key]);
+        }
+        db()->commit(); return $allowed;
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+}
+function request_password_reset(): void {
+    $email = strtolower(text_input('email', 190, true));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Bitte eine gültige E-Mail-Adresse eingeben.');
+    if (!reset_mail_ready()) throw new InvalidArgumentException('Der E-Mail-Versand ist noch nicht eingerichtet. Bitte wende dich an den Administrator.');
+    if (reset_request_allowed($email)) {
+        $user = one('SELECT * FROM users WHERE email = ? AND active = 1', [$email]);
+        if ($user) {
+            $secret = bin2hex(random_bytes(32));
+            $record = json_encode(['hash' => hash('sha256', $secret), 'expires' => time() + 1800, 'auth' => hash('sha256', $user['password_hash'])], JSON_THROW_ON_ERROR);
+            setting_write('password_reset_' . $user['id'], $record);
+            $s = settings();
+            $link = $s['public_url'] . '/index.php?' . http_build_query(['page' => 'reset', 'user' => $user['id'], 'token' => $secret]);
+            $body = "Für deinen Zugang wurde ein neues Passwort angefordert.\n\nÖffne diesen Link innerhalb von 30 Minuten:\n" . $link . "\n\nDer Link kann nur einmal verwendet werden. Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren. Dein Passwort bleibt unverändert.\n";
+            $sent = @mail($user['email'], 'Production Cloud: Passwort zuruecksetzen', $body, ['From' => $s['mail_from'], 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8']);
+            if (!$sent) {
+                // Do not delete a newer request issued concurrently.
+                query('DELETE FROM settings WHERE setting_key = ? AND setting_value = ?', ['password_reset_' . $user['id'], $record]);
+                error_log('Production Cloud: password reset email could not be handed to the mail server.');
+            }
+        }
+    }
+    $_SESSION['reset_notice'] = PASSWORD_RESET_NOTICE;
+    redirect(['page' => 'forgot']);
+}
+function reset_claim_user(bool $lock = false): ?array {
+    $claim = $_SESSION['password_reset_claim'] ?? null;
+    if (!is_array($claim) || !is_string($claim['hash'] ?? null) || !preg_match('/^[1-9][0-9]{0,19}$/D', (string)($claim['user'] ?? ''))) return null;
+    $suffix = $lock ? ' FOR UPDATE' : '';
+    $user = one('SELECT * FROM users WHERE id = ? AND active = 1' . $suffix, [$claim['user']]);
+    $row = one('SELECT setting_value FROM settings WHERE setting_key = ?' . $suffix, ['password_reset_' . $claim['user']]);
+    $record = json_decode($row['setting_value'] ?? '', true);
+    if (!$user || !is_array($record) || !is_string($record['hash'] ?? null) || !is_string($record['auth'] ?? null) || (int)($record['expires'] ?? 0) <= time() || !hash_equals($record['hash'], $claim['hash']) || !hash_equals($record['auth'], hash('sha256', $user['password_hash']))) return null;
+    return $user;
+}
+function complete_password_reset(): void {
+    $password = (string)($_POST['password'] ?? ''); password_validate($password);
+    if ($password !== (string)($_POST['password_confirmation'] ?? '')) throw new InvalidArgumentException('Die neuen Passwörter stimmen nicht überein.');
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+    db()->beginTransaction();
+    try {
+        $user = reset_claim_user(true);
+        if (!$user) throw new InvalidArgumentException('Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.');
+        query('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [$hash, $user['id']]);
+        reset_revoke_user((int)$user['id']);
+        remember_revoke_user((int)$user['id']);
+        db()->commit();
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+    remember_forget(); $_SESSION = [];
+    session_regenerate_id(true); $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    $_SESSION['password_reset_done'] = true;
+    redirect(['page' => 'login']);
+}

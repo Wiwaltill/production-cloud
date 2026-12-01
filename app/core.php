@@ -81,7 +81,7 @@ function production_values(array $existing = []): array {
 }
 function settings(): array {
     $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#4769ed', 'logo' => ''];
-    foreach (all("SELECT * FROM settings WHERE setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!'", ['user!_avatar!_%', 'document!_version!_%', 'remember!_%']) as $row) $s[$row['setting_key']] = $row['setting_value'];
+    foreach (all("SELECT * FROM settings WHERE setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!'", ['user!_avatar!_%', 'document!_version!_%', 'remember!_%', 'password!_reset!_%']) as $row) $s[$row['setting_key']] = $row['setting_value'];
     if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#4769ed';
     return $s;
 }
@@ -143,3 +143,5 @@ require_once __DIR__ . '/workflows.php';
 require_once __DIR__ . '/file-deletion.php';
 
 require_once __DIR__ . '/remember.php';
+
+require_once __DIR__ . '/password-reset.php';
