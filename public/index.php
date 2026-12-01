@@ -25,6 +25,7 @@ try {
     if ($user && ((isset($_SESSION['last_seen']) && $_SESSION['last_seen'] < time() - 7200) || (isset($_SESSION['auth_hash']) && !hash_equals($_SESSION['auth_hash'], hash('sha256', $user['password_hash']))))) {
         unset($_SESSION['user_id'], $_SESSION['auth_hash']); $user = null; session_regenerate_id(true);
     }
+    if (!$user) $user = remember_restore();
     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
     $page = (string)($_GET['page'] ?? 'dashboard');
     $error = null;
