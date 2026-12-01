@@ -66,6 +66,11 @@ try {
     verify(str_contains($html, 'Keine passenden Produktionen'), 'Search treats percent as literal');
     $_GET = ['id' => 1, 'job' => 1]; ob_start(); render_production($admin); $html = ob_get_clean();
     verify(str_contains($html, 'Traverse 2 m') && str_contains($html, 'dach.vwx'), 'Job renders material list and versioned files');
+    preg_match('/<details\b[^>]*class="upload-box"[^>]*>/', $html, $uploadTag);
+    verify(isset($uploadTag[0]) && !preg_match('/\sopen(?:[=\s>])/', $uploadTag[0]) && str_contains($uploadTag[0], 'data-auto-upload-zone'), 'Common upload area starts collapsed and accepts direct drops');
+    verify(!str_contains($html, 'Rider-PDF hinzufügen') && !str_contains($html, 'rider-upload-hint') && str_contains($html, '<option value="rider">'), 'Riders use ordinary document category without a separate upload slot');
+    $_GET['upload'] = 'rider'; ob_start(); render_production($admin); $legacyUploadHtml = ob_get_clean();
+    verify(!str_contains($legacyUploadHtml, 'accept="application/pdf,.pdf"') && str_contains($legacyUploadHtml, '<option value="auto" selected>'), 'Legacy rider URLs keep shared upload unrestricted and automatic');
     $_GET = []; ob_start(); render_settings(); $html = ob_get_clean(); verify(str_contains($html, 'Production Cloud'), 'Neutral instance defaults render');
     verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === '', 'WebApp name has an independent default and company starts empty');
     foreach (['company_name' => 'Bestehende Veranstaltungstechnik', 'accent' => '#8844ff', 'logo' => $key, 'custom_integration' => 'keep-this-value'] as $settingKey => $value) query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', [$settingKey, $value]);

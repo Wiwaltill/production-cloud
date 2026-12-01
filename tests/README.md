@@ -23,3 +23,6 @@ Profilbildtests prüfen Upload, Anzeige, Ersetzen und Entfernen für Administrat
 
 
 Gewerktests prüfen Umbenennen mit stabiler Zuordnung, eigene Gewerke und Vorlagen, Deaktivierung/Reaktivierung, neue und bestehende Jobs mit inaktiven Gewerken sowie die Administratorberechtigung. Bestehende Jobnamen und Datenbankzuordnungen werden auf Erhalt geprüft.
+
+
+Direktuploadtests prüfen den zunächst zugeklappten gemeinsamen Bereich, automatischen Uploadstart mit Kategorie `auto`, doppelte Drops während des Starts, ungültige Gruppen und den manuellen Fallback. Rider bleiben eine normale Dokumentkategorie; auch ältere Rider-Links erzeugen keinen separaten oder PDF-beschränkten Upload.
