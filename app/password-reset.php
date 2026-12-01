@@ -3,18 +3,40 @@ declare(strict_types=1);
 
 const PASSWORD_RESET_NOTICE = 'Falls ein aktiver Zugang zu dieser E-Mail-Adresse existiert, erhältst du einen Link zum Zurücksetzen. Bitte auch den Spamordner prüfen.';
 
-function reset_mail_values(string $from, string $url): array {
-    $from = trim($from); $url = rtrim(trim($url), '/');
-    if (!filter_var($from, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $from)) throw new InvalidArgumentException('Bitte eine gültige Absenderadresse eingeben.');
+function valid_instance_url(string $url, string $basePath): bool {
     $parts = parse_url($url);
-    if (!filter_var($url, FILTER_VALIDATE_URL) || !$parts || ($parts['scheme'] ?? '') !== 'https' || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) || preg_match('/[\s\\\\]/', $url) || ($parts['path'] ?? '') !== config()['base_path']) throw new InvalidArgumentException('Bitte die öffentliche HTTPS-URL der Instanz einschließlich Installationspfad angeben, ohne index.php oder URL-Parameter.');
-    return [$from, $url];
+    return filter_var($url, FILTER_VALIDATE_URL) !== false && $parts && ($parts['scheme'] ?? '') === 'https'
+        && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['query']) && !isset($parts['fragment'])
+        && !preg_match('/[\\s\\\\]/', $url) && ($parts['path'] ?? '') === $basePath;
+}
+function instance_url_from_request(array $server, string $basePath): ?string {
+    // Never use forwarded headers or paths supplied by the requester.
+    $host = $server['HTTP_HOST'] ?? $server['SERVER_NAME'] ?? '';
+    if (!is_string($host) || $host === '' || preg_match('~[/?#@\\s\\\\]~', $host)) return null;
+    $url = 'https://' . strtolower($host) . $basePath;
+    return valid_instance_url($url, $basePath) ? $url : null;
+}
+function capture_instance_url(?array $user): void {
+    // Pin only from an authenticated administrator's own request. Anonymous
+    // password-reset requests must never select or replace the email origin.
+    if (!$user || $user['role'] !== 'admin') return;
+    $row = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['public_url']);
+    if ($row && valid_instance_url($row['setting_value'], config()['base_path'])) return;
+    $url = instance_url_from_request($_SERVER, config()['base_path']);
+    if ($url === null) return;
+    if ($row) query('UPDATE settings SET setting_value = ? WHERE setting_key = ? AND setting_value = ?', [$url, 'public_url', $row['setting_value']]);
+    else query('INSERT IGNORE INTO settings (setting_key, setting_value) VALUES (?, ?)', ['public_url', $url]);
+}
+function reset_mail_from(string $from): string {
+    $from = trim($from);
+    if (!filter_var($from, FILTER_VALIDATE_EMAIL) || preg_match('/[\\r\\n]/', $from)) throw new InvalidArgumentException('Bitte eine gültige Absenderadresse eingeben.');
+    return $from;
 }
 function reset_mail_ready(): bool {
     $s = settings();
-    try { reset_mail_values($s['mail_from'] ?? '', $s['public_url'] ?? ''); }
+    try { reset_mail_from($s['mail_from'] ?? ''); }
     catch (InvalidArgumentException $e) { return false; }
-    return function_exists('mail');
+    return function_exists('mail') && valid_instance_url($s['public_url'] ?? '', config()['base_path']);
 }
 function reset_revoke_user(int $userId): void { query('DELETE FROM settings WHERE setting_key = ?', ['password_reset_' . $userId]); }
 function reset_request_allowed(string $email): bool {

@@ -154,9 +154,9 @@ function handle_action(?array $user): void {
     }
     if ($action === 'mail_settings') {
         require_admin($user);
-        [$from, $publicUrl] = reset_mail_values(text_input('mail_from', 190, true), text_input('public_url', 500, true));
+        $from = reset_mail_from(text_input('mail_from', 190, true));
         db()->beginTransaction();
-        try { setting_write('mail_from', $from); setting_write('public_url', $publicUrl); db()->commit(); }
+        try { setting_write('mail_from', $from); db()->commit(); }
         catch (Throwable $e) { db()->rollBack(); throw $e; }
         flash('E-Mail-Einstellungen gespeichert.'); redirect(['page' => 'settings']);
     }
