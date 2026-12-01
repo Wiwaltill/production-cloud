@@ -1,0 +1,188 @@
+<?php
+declare(strict_types=1);
+
+function login_action(): void {
+    $email = strtolower(text_input('email', 190, true));
+    $password = (string)($_POST['password'] ?? '');
+    $now = time();
+    query('DELETE FROM login_attempts WHERE last_attempt < ?', [$now - 86400]);
+    $keys = [hash('sha256', 'ip:' . ($_SERVER['REMOTE_ADDR'] ?? 'local')) => 50, hash('sha256', 'email:' . $email) => 10];
+    ksort($keys);
+    db()->beginTransaction();
+    try {
+        foreach ($keys as $key => $limit) {
+            query('INSERT INTO login_attempts (fingerprint, attempts, last_attempt) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE fingerprint = VALUES(fingerprint)', [$key, $now]);
+            $row = one('SELECT * FROM login_attempts WHERE fingerprint = ? FOR UPDATE', [$key]);
+            if ($row['last_attempt'] < $now - 900) query('UPDATE login_attempts SET attempts = 0, last_attempt = ? WHERE fingerprint = ?', [$now, $key]);
+            elseif ((int)$row['attempts'] >= $limit) throw new InvalidArgumentException('Zu viele Anmeldeversuche. Bitte in 15 Minuten erneut versuchen.');
+            query('UPDATE login_attempts SET attempts = attempts + 1, last_attempt = ? WHERE fingerprint = ?', [$now, $key]);
+        }
+        db()->commit();
+    } catch (Throwable $e) { db()->rollBack(); throw $e; }
+    $user = one('SELECT * FROM users WHERE email = ? AND active = 1', [$email]);
+    $fallback = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi';
+    $valid = password_verify($password, $user['password_hash'] ?? $fallback);
+    if (!$user || !$valid) throw new InvalidArgumentException('E-Mail oder Passwort ist falsch.');
+    query('DELETE FROM login_attempts WHERE fingerprint = ?', [hash('sha256', 'email:' . $email)]);
+    if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+        $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+        query('UPDATE users SET password_hash = ? WHERE id = ?', [$user['password_hash'], $user['id']]);
+    }
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (int)$user['id']; $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    redirect($user['must_change_password'] ? ['page' => 'account'] : []);
+}
+function duplicate_production(array $p, array $user): int {
+    $title = text_input('title', 200, true);
+    $start = valid_date((string)($_POST['start_date'] ?? ''));
+    $end = valid_date((string)($_POST['end_date'] ?? ''));
+    if ($start && $end && $end < $start) throw new InvalidArgumentException('Das Enddatum muss nach dem Startdatum liegen.');
+    db()->beginTransaction();
+    try {
+        query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$title, $p['customer'], $p['location'], $p['contact'], $start, $end, 'planning', $p['notes'], $p['rider'], $user['id']]);
+        $newId = (int)db()->lastInsertId(); $mapping = [];
+        foreach (all('SELECT * FROM jobs WHERE production_id = ?', [$p['id']]) as $j) {
+            query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$newId, $j['title'], $j['discipline'], $j['notes'], $j['rider']]);
+            $newJob = (int)db()->lastInsertId(); $mapping[$j['id']] = $newJob;
+            query('INSERT INTO materials (job_id, name, quantity, unit, note) SELECT ?, name, quantity, unit, note FROM materials WHERE job_id = ?', [$newJob, $j['id']]);
+        }
+        if (isset($_POST['include_files'])) {
+            foreach (all('SELECT * FROM documents WHERE production_id = ?', [$p['id']]) as $d) {
+                // Copy current versions only. Physical immutable blobs can safely be shared.
+                $v = one('SELECT * FROM file_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', [$d['id']]);
+                if (!$v) continue;
+                query('INSERT INTO documents (production_id, job_id, title, category) VALUES (?, ?, ?, ?)', [$newId, $d['job_id'] ? $mapping[$d['job_id']] : null, $d['title'], $d['category']]);
+                $docId = (int)db()->lastInsertId();
+                query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)', [$docId, $v['original_name'], $v['storage_key'], $v['mime'], $v['size'], $v['sha256'], 'Aus Vorlage übernommen', $user['id']]);
+            }
+        }
+        db()->commit(); return $newId;
+    } catch (Throwable $e) { db()->rollBack(); throw $e; }
+}
+function upload_document(array $p, ?array $j, array $user): void {
+    $f = upload_received();
+    $documentId = (int)($_POST['document_id'] ?? 0);
+    $note = text_input('version_note', 500);
+    $title = $documentId ? '' : text_input('title', 200, true);
+    $category = $documentId ? '' : choice('category', CATEGORIES);
+    $key = store_upload($f);
+    db()->beginTransaction();
+    try {
+        if ($documentId) {
+            $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ? FOR UPDATE', [$documentId, $p['id']]);
+            if (!$d || (int)($d['job_id'] ?? 0) !== (int)($j['id'] ?? 0)) throw new InvalidArgumentException('Dokument gehört nicht zu diesem Bereich.');
+            $version = (int)(one('SELECT MAX(version) AS n FROM file_versions WHERE document_id = ?', [$documentId])['n'] ?? 0) + 1;
+        } else {
+            query('INSERT INTO documents (production_id, job_id, title, category) VALUES (?, ?, ?, ?)', [$p['id'], $j['id'] ?? null, $title, $category]);
+            $documentId = (int)db()->lastInsertId(); $version = 1;
+        }
+        query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$documentId, $version, $f['name'], $key, $f['mime'], $f['size'], hash_file('sha256', storage_path($key)), $note, $user['id']]);
+        db()->commit();
+    } catch (Throwable $e) { db()->rollBack(); unlink(storage_path($key)); throw $e; }
+}
+function handle_action(?array $user): void {
+    csrf_check();
+    $action = (string)($_POST['action'] ?? '');
+    if ($action === 'login') { login_action(); return; }
+    if (!$user) fail(401, 'Bitte zuerst anmelden.');
+    if ($action === 'logout') { $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login']); }
+    if ($action === 'password') {
+        if (!password_verify((string)($_POST['current_password'] ?? ''), $user['password_hash'])) throw new InvalidArgumentException('Das aktuelle Passwort ist falsch.');
+        $new = (string)($_POST['password'] ?? ''); password_validate($new);
+        if ($new !== (string)($_POST['password_confirmation'] ?? '')) throw new InvalidArgumentException('Die neuen Passwörter stimmen nicht überein.');
+        if (password_verify($new, $user['password_hash'])) throw new InvalidArgumentException('Bitte ein neues Passwort verwenden.');
+        $newHash = password_hash($new, PASSWORD_DEFAULT);
+        query('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [$newHash, $user['id']]);
+        $_SESSION['auth_hash'] = hash('sha256', $newHash);
+        session_regenerate_id(true); $_SESSION['csrf'] = bin2hex(random_bytes(32)); flash('Passwort geändert.'); redirect();
+    }
+    if ($user['must_change_password']) fail(403, 'Bitte zuerst dein temporäres Passwort ändern.');
+    require_editor($user);
+    if ($action === 'production_create') {
+        $values = production_values(); $values[] = $user['id'];
+        query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', $values);
+        flash('Produktion angelegt.'); redirect(['page' => 'production', 'id' => db()->lastInsertId()]);
+    }
+    if ($action === 'settings') {
+        require_admin($user);
+        $name = text_input('company_name', 150, true); $accent = text_input('accent', 7, true);
+        if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $accent)) throw new InvalidArgumentException('Ungültige Akzentfarbe.');
+        $logo = null;
+        if (isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE) {
+            $f = upload_received('logo');
+            $image = @getimagesize($f['tmp_name']);
+            if ($f['size'] > 2 * 1024 * 1024 || !in_array($f['mime'], ['image/png', 'image/jpeg', 'image/webp'], true) || !$image || $image[0] > 4096 || $image[1] > 4096) throw new InvalidArgumentException('Logo: PNG, JPG oder WebP, höchstens 2 MB und 4096 × 4096 Pixel.');
+            $logo = store_upload($f);
+        }
+        setting_write('company_name', $name); setting_write('accent', $accent);
+        if ($logo !== null) setting_write('logo', $logo);
+        elseif (isset($_POST['remove_logo'])) setting_write('logo', '');
+        flash('Erscheinungsbild gespeichert.'); redirect(['page' => 'settings']);
+    }
+    if (in_array($action, ['user_create', 'user_update', 'user_reset'], true)) {
+        require_admin($user);
+        if ($action === 'user_create') {
+            $email = strtolower(text_input('email', 190, true));
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Bitte eine gültige E-Mail-Adresse eingeben.');
+            if (one('SELECT id FROM users WHERE email = ?', [$email])) throw new InvalidArgumentException('Diese E-Mail-Adresse ist bereits vergeben.');
+            $temp = bin2hex(random_bytes(12));
+            query('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)', [text_input('name', 150, true), $email, password_hash($temp, PASSWORD_DEFAULT), choice('role', ROLES)]);
+            $_SESSION['temporary_password'] = ['email' => $email, 'password' => $temp];
+        } else {
+            $target = one('SELECT * FROM users WHERE id = ?', [(int)($_POST['user_id'] ?? 0)]);
+            if (!$target) fail(404, 'Benutzer nicht gefunden.');
+            if ((int)$target['id'] === (int)$user['id']) throw new InvalidArgumentException('Den eigenen Zugang bitte über „Mein Konto“ verwalten.');
+            if ($action === 'user_reset') {
+                $temp = bin2hex(random_bytes(12));
+                query('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', [password_hash($temp, PASSWORD_DEFAULT), $target['id']]);
+                $_SESSION['temporary_password'] = ['email' => $target['email'], 'password' => $temp];
+            } else {
+                $role = choice('role', ROLES); $active = isset($_POST['active']) ? 1 : 0;
+                db()->beginTransaction();
+                try {
+                    $admins = all("SELECT id FROM users WHERE role = 'admin' AND active = 1 FOR UPDATE");
+                    if ($target['role'] === 'admin' && $target['active'] && ($role !== 'admin' || !$active) && count($admins) < 2) throw new InvalidArgumentException('Mindestens ein aktiver Administrator muss erhalten bleiben.');
+                    query('UPDATE users SET role = ?, active = ? WHERE id = ?', [$role, $active, $target['id']]);
+                    db()->commit();
+                } catch (Throwable $e) { db()->rollBack(); throw $e; }
+            }
+        }
+        flash('Benutzerkonto aktualisiert. Temporäre Passwörter bitte über einen sicheren Kanal weitergeben.'); redirect(['page' => 'users']);
+    }
+    $p = production((int)($_POST['production_id'] ?? 0), $user);
+    $j = (int)($_POST['job_id'] ?? 0) ? job((int)$_POST['job_id'], (int)$p['id']) : null;
+    $destination = ['page' => 'production', 'id' => $p['id']]; if ($j) $destination['job'] = $j['id'];
+    switch ($action) {
+        case 'production_update':
+            $values = production_values(); $values[] = $p['id'];
+            query('UPDATE productions SET title = ?, customer = ?, location = ?, contact = ?, start_date = ?, end_date = ?, status = ?, notes = ?, rider = ? WHERE id = ?', $values); break;
+        case 'archive': query("UPDATE productions SET status = ? WHERE id = ?", [$p['status'] === 'archived' ? 'planning' : 'archived', $p['id']]); break;
+        case 'duplicate': $id = duplicate_production($p, $user); flash('Produktion als neue Vorlage übernommen. Freigaben wurden nicht kopiert.'); redirect(['page' => 'production', 'id' => $id]);
+        case 'job_create':
+            query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$p['id'], text_input('title', 200, true), choice('discipline', DISCIPLINES), text_input('notes', 200000), text_input('rider', 200000)]);
+            $destination['job'] = db()->lastInsertId(); break;
+        case 'job_update':
+            if (!$j) fail(404, 'Unterjob fehlt.');
+            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title', 200, true), choice('discipline', DISCIPLINES), text_input('notes', 200000), text_input('rider', 200000), $j['id']]); break;
+        case 'material_save':
+            if (!$j) fail(404, 'Unterjob fehlt.');
+            $quantity = str_replace(',', '.', text_input('quantity', 16, true));
+            if (!preg_match('/^\d{1,9}(\.\d{1,3})?$/D', $quantity) || (float)$quantity <= 0) throw new InvalidArgumentException('Bitte eine positive Menge mit höchstens drei Nachkommastellen eingeben.');
+            $values = [text_input('name', 200, true), $quantity, text_input('unit', 30, true), text_input('note', 500)];
+            $materialId = (int)($_POST['material_id'] ?? 0);
+            if ($materialId) { $values[] = $materialId; $values[] = $j['id']; query('UPDATE materials SET name = ?, quantity = ?, unit = ?, note = ? WHERE id = ? AND job_id = ?', $values); }
+            else { array_unshift($values, $j['id']); query('INSERT INTO materials (job_id, name, quantity, unit, note) VALUES (?, ?, ?, ?, ?)', $values); }
+            break;
+        case 'material_delete':
+            if (!$j) fail(404, 'Unterjob fehlt.');
+            query('DELETE FROM materials WHERE id = ? AND job_id = ?', [(int)($_POST['material_id'] ?? 0), $j['id']]); break;
+        case 'upload': upload_document($p, $j, $user); break;
+        case 'access_add':
+            require_admin($user); $uid = (int)($_POST['user_id'] ?? 0);
+            if (!one("SELECT id FROM users WHERE id = ? AND role = 'freelancer' AND active = 1", [$uid])) throw new InvalidArgumentException('Bitte einen aktiven Freelancer auswählen.');
+            query('INSERT IGNORE INTO production_access (production_id, user_id) VALUES (?, ?)', [$p['id'], $uid]); break;
+        case 'access_remove': require_admin($user); query('DELETE FROM production_access WHERE production_id = ? AND user_id = ?', [$p['id'], (int)($_POST['user_id'] ?? 0)]); break;
+        default: throw new InvalidArgumentException('Unbekannte Aktion.');
+    }
+    flash('Änderungen gespeichert.'); redirect($destination);
+}
