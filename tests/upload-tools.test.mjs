@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {inferCategory, setDroppedFiles, submitDroppedDocuments} from '../public/assets/upload-tools.mjs';
+import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadInBackground, applyUploadedDocuments} from '../public/assets/upload-tools.mjs';
 const rules = JSON.parse(readFileSync(new URL('../public/assets/category-rules.json', import.meta.url)));
 const cases = JSON.parse(readFileSync(new URL('./category-cases.json', import.meta.url)));
 for (const [name, mime, category] of cases) test(`Category suggestion: ${name}`, () => assert.equal(inferCategory(name, mime, rules), category));
@@ -87,4 +87,77 @@ test('Failed request startup restores manual retry controls', () => {
   assert.equal(zone.dataset.uploading, undefined);
   assert.equal(attributes.has('aria-busy'), false);
   assert.equal(state.submissions, 0);
+});
+
+
+class FakeRequest {
+  static last;
+  upload = {};
+  headers = {};
+  constructor() { FakeRequest.last = this; }
+  open(method, url) { this.method = method; this.url = url; }
+  setRequestHeader(key, value) { this.headers[key] = value; }
+  send(body) { this.body = body; }
+  respond(status, response) { this.status = status; this.response = response; this.onload(); }
+}
+class FakeBody { constructor(form) { this.form = form; } }
+const transport = {Request: FakeRequest, Body: FakeBody};
+test('Background upload sends existing form via XHR with JSON negotiation and progress', async () => {
+  const form = {action: '/index.php?page=production&id=1&job=2'}; const progress = [];
+  const response = uploadInBackground(form, value => progress.push(value), transport);
+  const request = FakeRequest.last;
+  assert.equal(request.method, 'POST'); assert.equal(request.url, form.action);
+  assert.equal(request.body.form, form); assert.equal(request.responseType, 'json');
+  assert.equal(request.headers.Accept, 'application/json');
+  assert.equal(request.headers['X-Requested-With'], 'XMLHttpRequest');
+  request.upload.onprogress({lengthComputable: true, loaded: 25, total: 100});
+  request.upload.onprogress({lengthComputable: true, loaded: 100, total: 100});
+  const result = {ok: true, count: 1, documents: [{id: 5, html: '<article></article>'}]};
+  request.respond(200, result);
+  assert.equal(await response, result); assert.deepEqual(progress, [25, 100]);
+});
+test('Background upload exposes server validation errors without navigation', async () => {
+  const response = uploadInBackground({action: '/index.php'}, () => {}, transport);
+  FakeRequest.last.respond(422, {ok: false, message: 'Datei ist leer.'});
+  await assert.rejects(response, /Datei ist leer/);
+});
+test('Background upload handles proxy body limit and non-JSON responses', async () => {
+  const response = uploadInBackground({action: '/index.php'}, () => {}, transport);
+  FakeRequest.last.respond(413, null); await assert.rejects(response, /Uploadlimit/);
+});
+test('Interrupted connection does not automatically retry possibly saved files', async () => {
+  const response = uploadInBackground({action: '/index.php'}, () => {}, transport);
+  FakeRequest.last.onerror(); await assert.rejects(response, /Uploadstatus unklar/);
+});
+function fakeDocumentList() {
+  const cards = new Map(); let placeholderRemoved = false;
+  const createCard = html => {
+    const id = Number(html); const card = {dataset: {documentId: String(id)}, matches: () => true};
+    card.replaceWith = replacement => cards.set(id, replacement);
+    return card;
+  };
+  const existing = createCard('1'); existing.draft = 'Noch nicht gespeicherte Notiz'; cards.set(1, existing);
+  const list = {
+    querySelector: selector => selector === '.file-empty' ? {remove: () => { placeholderRemoved = true; }} : cards.get(Number(selector.match(/"(\d+)"/)[1])),
+    prepend: card => cards.set(Number(card.dataset.documentId), card)
+  };
+  const count = {textContent: '1'};
+  const section = {querySelector: selector => selector === '[data-document-list]' ? list : count};
+  return {section, cards, count, existing, createCard, placeholderRemoved: () => placeholderRemoved};
+}
+test('Updating uploaded cards preserves unrelated document drafts', () => {
+  const {section, cards, count, existing, createCard} = fakeDocumentList();
+  applyUploadedDocuments(section, {count: 2, documents: [{id: 2, html: '2'}]}, createCard);
+  assert.equal(cards.get(1), existing); assert.equal(existing.draft, 'Noch nicht gespeicherte Notiz');
+  assert.equal(cards.get(2).dataset.documentId, '2'); assert.equal(count.textContent, '2');
+});
+test('Version upload replaces only its affected card', () => {
+  const {section, cards, existing, createCard} = fakeDocumentList();
+  applyUploadedDocuments(section, {count: 1, documents: [{id: 1, html: '1'}]}, createCard);
+  assert.notEqual(cards.get(1), existing); assert.equal(cards.size, 1);
+});
+test('Malformed card response does not partially change existing list', () => {
+  const fixture = fakeDocumentList();
+  assert.throws(() => applyUploadedDocuments(fixture.section, {count: 3, documents: [{id: 2, html: '2'}, {id: 3, html: '4'}]}, fixture.createCard), /aktualisiert/);
+  assert.equal(fixture.cards.size, 1); assert.equal(fixture.count.textContent, '1'); assert.equal(fixture.placeholderRemoved(), false);
 });
