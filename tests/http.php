@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+// Included by integration.php while its isolated configuration is alive.
+function run_http_checks(string $configPath): void {
+    $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    if (!$socket) throw new RuntimeException('Cannot reserve HTTP test port: ' . $errstr);
+    $address = stream_socket_get_name($socket, false); fclose($socket);
+    $base = 'http://' . $address;
+    $root = dirname(__DIR__);
+    $environment = getenv(); $environment['PRODUCTION_CLOUD_TEST_HTTP_CONFIG'] = $configPath;
+    $log = dirname($configPath) . '/http.log';
+    $server = proc_open([PHP_BINARY, '-d', 'upload_max_filesize=110M', '-d', 'post_max_size=115M', '-S', $address, '-t', $root . '/public', $root . '/tests/http-router.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $root, $environment);
+    if (!is_resource($server)) throw new RuntimeException('HTTP test server did not start.');
+    fclose($pipes[0]);
+    try {
+        $ready = false;
+        for ($i = 0; $i < 50; $i++) {
+            $probe = @stream_socket_client('tcp://' . $address, $errno, $errstr, .1);
+            if ($probe) { fclose($probe); $ready = true; break; }
+            usleep(100000);
+        }
+        if (!$ready) throw new RuntimeException('HTTP test server is not ready.');
+        $cookies = [];
+        $request = function (string $path, ?array $post = null, ?array $file = null) use ($base, &$cookies): array {
+            $headers = ['Cookie: ' . implode('; ', array_map(fn($k, $v) => $k . '=' . $v, array_keys($cookies), $cookies))];
+            $body = '';
+            if ($post !== null) {
+                if ($file !== null) {
+                    $boundary = 'ProductionCloudTest' . bin2hex(random_bytes(6));
+                    $headers[] = 'Content-Type: multipart/form-data; boundary=' . $boundary;
+                    foreach ($post as $key => $value) $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"$key\"\r\n\r\n$value\r\n";
+                    $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" . $file['name'] . "\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $file['content'] . "\r\n--$boundary--\r\n";
+                } else { $headers[] = 'Content-Type: application/x-www-form-urlencoded'; $body = http_build_query($post); }
+            }
+            $context = stream_context_create(['http' => ['method' => $post === null ? 'GET' : 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 30]]);
+            $result = file_get_contents($base . $path, false, $context);
+            if ($result === false) throw new RuntimeException('HTTP request failed: ' . $path);
+            $responseHeaders = $http_response_header;
+            foreach ($responseHeaders as $header) if (preg_match('/^Set-Cookie:\s*([^=]+)=([^;]*)/i', $header, $match)) $cookies[$match[1]] = $match[2];
+            preg_match('/HTTP\/\S+ (\d+)/', $responseHeaders[0], $status);
+            return ['status' => (int)$status[1], 'body' => $result, 'headers' => $responseHeaders];
+        };
+        $token = function (string $html): string { if (!preg_match('/name="csrf" value="([a-f0-9]+)"/', $html, $m)) throw new RuntimeException('Missing CSRF token.'); return $m[1]; };
+        $r = $request('/index.php'); verify($r['status'] === 200 && str_contains($r['body'], 'Willkommen zurück'), 'HTTP login renders'); $csrf = $token($r['body']);
+        $r = $request('/index.php', ['action' => 'login', 'csrf' => 'invalid', 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 403, 'HTTP login rejects missing CSRF');
+        $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'wrong']); verify($r['status'] === 422, 'HTTP invalid login rejected');
+        $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 303, 'HTTP valid login redirects');
+        $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
+        $payload = ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1, 'job_id' => 1, 'title' => 'Shure Workbench', 'category' => 'wireless', 'version_note' => 'Initial'];
+        $bytes = str_repeat("WWB\0showfile", 1000);
+        $r = $request('/index.php?page=production&id=1&job=1', $payload, ['name' => 'wireless.shw', 'content' => $bytes]); verify($r['status'] === 303, 'HTTP actual binary upload accepted');
+        $d = one("SELECT * FROM documents WHERE title = 'Shure Workbench' ORDER BY id DESC LIMIT 1");
+        $v1 = one('SELECT * FROM file_versions WHERE document_id = ?', [$d['id']]);
+        verify($v1['sha256'] === hash('sha256', $bytes), 'Uploaded bytes retain original checksum');
+        unset($payload['title'], $payload['category']); $payload['document_id'] = $d['id']; $payload['version_note'] = 'Neue Koordination';
+        $r = $request('/index.php?page=production&id=1&job=1', $payload, ['name' => 'wireless-v2.shw', 'content' => $bytes . 'version2']); verify($r['status'] === 303, 'HTTP new file version accepted');
+        $v2 = one('SELECT * FROM file_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', [$d['id']]); verify((int)$v2['version'] === 2, 'HTTP versions increment');
+        $r = $request('/index.php?page=download&version=' . $v1['id']); verify($r['status'] === 200 && $r['body'] === $bytes, 'HTTP previous file version still downloadable');
+        $r = $request('/index.php?page=download&preview=1&version=' . $v2['id']); verify(str_contains(implode(' ', $r['headers']), 'attachment;'), 'Proprietary files are download-only');
+        $payload['production_id'] = 2;
+        $r = $request('/index.php?page=production&id=2', $payload, ['name' => 'wrong.shw', 'content' => $bytes]); verify($r['status'] === 404, 'HTTP upload rejects foreign job');
+        // Create freelancer grant, then verify web sessions enforce it on downloads too.
+        query('INSERT INTO production_access (production_id, user_id) VALUES (1, 3)');
+        $request('/index.php', ['action' => 'logout', 'csrf' => $csrf]);
+        $r = $request('/index.php'); $csrf = $token($r['body']);
+        $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user2@example.invalid', 'password' => 'test-password-only']);
+        $r = $request('/index.php'); $csrf = $token($r['body']);
+        $r = $request('/index.php?page=download&version=' . $v1['id']); verify($r['status'] === 200, 'HTTP freelancer can download granted file');
+        $r = $request('/index.php?page=production&id=2'); verify($r['status'] === 403, 'HTTP freelancer cannot open other production');
+        $r = $request('/index.php', ['action' => 'archive', 'csrf' => $csrf, 'production_id' => 1]); verify($r['status'] === 403, 'HTTP freelancer cannot mutate via forged POST');
+        query('DELETE FROM production_access WHERE production_id = 1 AND user_id = 3');
+        $r = $request('/index.php?page=download&version=' . $v1['id']); verify($r['status'] === 403, 'HTTP revoked file access denied');
+        query('UPDATE users SET must_change_password = 1 WHERE id = 3');
+        $r = $request('/index.php'); verify(str_contains($r['body'], 'temporäres Passwort'), 'HTTP forced password change shown'); $csrf = $token($r['body']);
+        $r = $request('/index.php', ['action' => 'password', 'csrf' => $csrf, 'current_password' => 'test-password-only', 'password' => 'new-test-password-only', 'password_confirmation' => 'new-test-password-only']); verify($r['status'] === 303, 'HTTP password change succeeds');
+        $r = $request('/index.php'); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP password change preserves current session');
+        query('UPDATE users SET password_hash = ? WHERE id = 3', [password_hash('reset-password-only', PASSWORD_DEFAULT)]);
+        $r = $request('/index.php'); verify(str_contains($r['body'], 'Willkommen zurück'), 'HTTP password reset invalidates existing session');
+    } finally { proc_terminate($server); proc_close($server); }
+}

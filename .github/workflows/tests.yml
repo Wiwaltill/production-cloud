@@ -1,0 +1,40 @@
+name: PHP and MariaDB checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: production_cloud_test
+          MARIADB_USER: production_cloud
+          MARIADB_PASSWORD: test-password-only
+          MARIADB_ROOT_PASSWORD: root-test-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax, validation, MariaDB and actual HTTP uploads
+        run: |
+          docker run --rm --network host \
+            -v "$GITHUB_WORKSPACE:/app" -w /app \
+            -e TEST_MYSQL_DSN='mysql:host=127.0.0.1;dbname=production_cloud_test;charset=utf8mb4' \
+            -e TEST_MYSQL_USER=production_cloud \
+            -e TEST_MYSQL_PASSWORD=test-password-only \
+            -e TEST_HTTP=1 \
+            php:8.2-cli sh -ec '
+              docker-php-ext-install pdo_mysql
+              find app public bin tests -name "*.php" -exec php -l {} \;
+              php tests/run.php
+              php tests/integration.php
+            '
