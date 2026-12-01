@@ -15,6 +15,7 @@ Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produk
 - Uploads nach Sicherheitsabfrage vollständig oder als einzelne Version löschen. Die Liste aktualisiert sich ohne Neuladen; geteilte Dateien anderer Produktionen bleiben erhalten.
 - Produktionen duplizieren: neue Termine, alle Unterjobs, Notizen, Rider und Materiallisten; optional jeweils aktuelle Dateien. Das Original und seine Historie bleiben erhalten. Freigaben werden nicht kopiert.
 - Eigene Profilbilder unter „Mein Konto“ hochladen, ersetzen und entfernen; geschützte Auslieferung für das eigene Konto, keine zusätzliche Schemaänderung nötig.
+- „Passwort vergessen“ mit 30 Minuten gültigem Einmal-Link per E-Mail, Versandlimits und Widerruf bestehender Anmeldungen. Absender und öffentliche Instanz-URL werden unter Einstellungen konfiguriert; Versand über PHP `mail()`. Keine Schemaänderung erforderlich.
 - Optional „Angemeldet bleiben“ für 30 Tage auf eigenen Geräten; Abmelden widerruft den Gerätetoken, Passwortänderung/-reset und Kontodeaktivierung widerrufen dauerhafte Anmeldungen. Tokens werden nur gehasht in der bestehenden Datenbank gespeichert; keine Schemaänderung erforderlich.
 - Administratoren, Mitarbeiter und Freelancer. Freelancer erhalten ausschließlich Lese-/Downloadzugriff auf explizit freigegebene ganze Produktionen inklusive aller Unterjobs und Versionen.
 - Instanzbranding mit getrenntem WebApp-/Firmennamen, responsive Oberfläche, Druck-/PDF-Ausgabe über den Browser. Logos haben keine zusätzliche 2-MB- oder Pixelgrenze; es gilt das allgemeine Uploadlimit.

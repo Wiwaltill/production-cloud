@@ -87,3 +87,18 @@ Eine verfügbare PHP-8.2+-CLI auswählen. Installationspasswort sicher aufbewahr
 ## Webserver und Uploads
 
 Die PHP-`.user.ini` liegt unter `public/`. Für Nginx zusätzlich `client_max_body_size 115m` am passenden Server setzen. Bei Apache kann das Hostingpanel weitere Request-Limits vorgeben. Für große Uploads auch PHP-/Proxy-Timeouts prüfen. Private Dateien werden über PHP gestreamt, ohne sie komplett in den Arbeitsspeicher zu laden.
+
+## Passwort vergessen per E-Mail
+
+Nach dem Aktualisieren der Programmdateien unter **Einstellungen → E-Mail für Passwort-Rücksetzung** eintragen:
+
+- **Absenderadresse:** eine für den Webserver beziehungsweise das Hosting freigegebene E-Mail-Adresse deiner Domain.
+- **Öffentliche URL:** die HTTPS-Adresse deiner Instanz, etwa `https://cloud.example.org` oder `https://example.org/cloud`. Kein `index.php`, keine Parameter. Dieser feste Wert verhindert, dass Rücksetzlinks aus einem manipulierten HTTP-Host entstehen.
+
+Die Anwendung verwendet PHP `mail()` und den lokalen Maildienst des Webservers. PHP muss diese Funktion erlauben und der Hosting-Mailversand muss eingerichtet sein. SMTP-Zugangsdaten werden von dieser Version nicht verwendet. Bei Zustellproblemen Absenderfreigabe, Hosting-Mailprotokolle sowie SPF/DKIM der Domain prüfen. Die erfolgreiche Übergabe an `mail()` bestätigt noch keine Zustellung ins Postfach.
+
+Danach steht im Anmeldedialog **Passwort vergessen?** zur Verfügung. Ohne Versandkonfiguration weist die Seite auf den Administrator hin. Teste den Ablauf einmal mit deinem eigenen Konto. Anfragen für unbekannte oder deaktivierte Konten und begrenzte Anfragen erhalten dieselbe Bestätigung. Maximal drei Anforderungen pro Adresse beziehungsweise zehn pro IP innerhalb von 15 Minuten werden bearbeitet.
+
+Rücksetzlinks gelten 30 Minuten. Eine neue Anforderung ersetzt den vorherigen Link, ohne das bestehende Passwort zu verändern. Erst das Speichern des neuen Passworts verbraucht den Link und widerruft bestehende Sitzungen sowie dauerhafte Anmeldungen. Ein Scanner-Aufruf des Links allein verbraucht ihn nicht. Auch Passwortänderungen, Administrator-Resets und Kontodeaktivierungen entwerten offene Rücksetzlinks.
+
+Versandkonfiguration und gehashte Rücksetz-Tokens liegen in der bestehenden Datenbank. Keine Neuinstallation oder Datenbankmigration ausführen; vorhandene Produktionen und Dateien bleiben erhalten. Die HTTP-Tests verwenden ausschließlich einen lokalen Mailfänger und versenden keine echten E-Mails.
