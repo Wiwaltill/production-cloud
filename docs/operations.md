@@ -70,3 +70,12 @@ Neue Dateien können per Drag-and-Drop oder Dateiauswahl einzeln oder in Gruppen
 Für ein Dateiversions-Update bleibt es bei genau einer Datei. Ungültige Mehrfachuploads werden vor dem Speichern geprüft; bei Fehlern beim Speichern wird die ganze Gruppe zurückgerollt. Große Dateien einzeln senden, da PHP/Webserver die Gesamtgröße einer Anfrage zusätzlich begrenzen. `.user.ini` lässt PHP bis zu 100 Dateiteile entgegennehmen; die Anwendung begrenzt auf 20, damit zu große Gruppen nicht unbemerkt nur teilweise übernommen werden.
 
 Diese Erweiterungen verwenden die vorhandenen Tabellen und die private Instanzeinstellung für Gewerk-Vorlagen. Keine Neuinstallation und kein Schemaimport erforderlich. Programmdateien aktualisieren und private Konfiguration, Abschlussmarkierung sowie Dateispeicher erhalten.
+
+
+## Eigene Gewerke
+
+Unter **Einstellungen → Gewerke** können Administratoren die Gewerkauswahl selbst umbenennen und ergänzen. Ein Gewerk behält dabei seine interne Zuordnung: Bestehende Unterjobs zeigen die aktualisierte Gewerkbezeichnung, ihre eigenen Namen werden nicht verändert. Neue Gewerke stehen nach dem Speichern in Unterjobs und Gewerk-Vorlagen zur Verfügung.
+
+Nicht mehr benötigte Gewerke werden über **Aktiv** deaktiviert. Sie verschwinden aus der Auswahl für neue Unterjobs; zugehörige Vorlagen werden aus der Schnellauswahl ausgeblendet. Bestehende Unterjobs bleiben lesbar und bearbeitbar, und ihre Zuordnung bleibt erhalten. Reaktivieren macht die Auswahl und die gespeicherten Vorlagen wieder verfügbar. Vorlagennamen und individuelle Unterjobnamen sind unabhängig vom Gewerknamen. Mindestens ein Gewerk muss aktiv bleiben.
+
+Die Definitionen werden in der vorhandenen privaten Einstellungsablage gespeichert. Es sind weder Schemaänderung noch Neuinstallation erforderlich. Vorhandene Installationen ohne eigene Definitionen verwenden weiterhin ihre bisherigen Standardgewerke.
