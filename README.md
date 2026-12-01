@@ -9,7 +9,7 @@ Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produk
 - Unterjobs per Schnellauswahl aus konfigurierbaren Gewerk-Vorlagen. Ein eigener Name ist optional; ohne Namen gilt der Vorlagen-/Gewerkname.
 - Bearbeitbare Materiallisten mit Menge, Einheit und Bemerkung; zusätzliche Listen als Upload.
 - Technical Rider als Originaldokumente von Künstlern/Bands, insbesondere PDF, mit Vorschau und Versionshistorie. Ältere Rider-Texte bleiben als zusätzliche technische Notizen erhalten.
-- Dateiablage an Produktion oder Unterjob: Drag-and-Drop oder Dateiauswahl, bis zu 20 neue Dateien gemeinsam, automatische Kategorie nach Dateityp/-name, nachträglich änderbare Namen und Kategorien, unveränderliche Versionen und Downloads.
+- Dateiablage an Produktion oder Unterjob: direkter Drag-and-Drop-Upload auf den zunächst zugeklappten Bereich oder manuelle Dateiauswahl, bis zu 20 neue Dateien gemeinsam, automatische Kategorie nach Dateityp/-name, nachträglich änderbare Namen und Kategorien, unveränderliche Versionen und Downloads.
 - Kategorien für Fotos, Materiallisten, Vectorworks/Zeichnungen, Rider, grandMA-/WING-Pultfiles, Shure Wireless Workbench und Frequenzkoordinationen. Alle Dateiformate werden unverändert gespeichert; Bilder und PDFs können im Browser geöffnet werden. Proprietäre Show-/Planungsdateien werden nicht interpretiert oder konvertiert.
 - Produktionen duplizieren: neue Termine, alle Unterjobs, Notizen, Rider und Materiallisten; optional jeweils aktuelle Dateien. Das Original und seine Historie bleiben erhalten. Freigaben werden nicht kopiert.
 - Eigene Profilbilder unter „Mein Konto“ hochladen, ersetzen und entfernen; geschützte Auslieferung für das eigene Konto, keine zusätzliche Schemaänderung nötig.
