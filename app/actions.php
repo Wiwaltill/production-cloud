@@ -51,6 +51,8 @@ function duplicate_production_unlocked(array $p, array $user): int {
         foreach (all('SELECT * FROM jobs WHERE production_id = ?', [$p['id']]) as $j) {
             query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$newId, $j['title'], $j['discipline'], $j['notes'], $j['rider']]);
             $newJob = (int)db()->lastInsertId(); $mapping[$j['id']] = $newJob;
+            $source = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['job_template_' . $j['id']]);
+            if ($source) setting_write('job_template_' . $newJob, $source['setting_value']);
             query('INSERT INTO materials (job_id, name, quantity, unit, note) SELECT ?, name, quantity, unit, note FROM materials WHERE job_id = ?', [$newJob, $j['id']]);
         }
         if (isset($_POST['include_files'])) {
@@ -234,9 +236,10 @@ function handle_action(?array $user): void {
         case 'archive': query("UPDATE productions SET status = ? WHERE id = ?", [$p['status'] === 'archived' ? 'planning' : 'archived', $p['id']]); break;
         case 'duplicate': $id = duplicate_production($p, $user); flash('Produktion als neue Vorlage übernommen. Freigaben wurden nicht kopiert.'); redirect(['page' => 'production', 'id' => $id]);
         case 'job_create':
-            [$title, $discipline] = new_job_values(active_job_templates(), disciplines());
-            query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$p['id'], $title, $discipline, text_input('notes', 200000), text_input('rider', 200000)]);
-            $destination['job'] = db()->lastInsertId(); break;
+            $created = create_production_job($p);
+            $message = $created ? 'Unterjob angelegt.' : 'Diese Vorlage ist bereits als Unterjob vorhanden.';
+            if (async_upload_request()) job_creation_response($p, $message);
+            flash($message); redirect(['page' => 'production', 'id' => $p['id']]);
         case 'job_update':
             if (!$j) fail(404, 'Unterjob fehlt.');
             $discipline = choice('discipline', job_discipline_options($j['discipline']));
@@ -286,4 +289,12 @@ function document_change_response(array $p, ?array $j, array $user, array $ids, 
     $params = $j ? [$p['id'], $j['id']] : [$p['id']];
     $count = (int)one('SELECT COUNT(*) n FROM documents WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL'), $params)['n'];
     json_response(['ok' => true, 'message' => $message, 'documents' => $cards, 'removed' => $removed, 'count' => $count]);
+}
+
+function job_creation_response(array $p, string $message): never {
+    $jobs = all('SELECT * FROM jobs WHERE production_id = ? ORDER BY id', [$p['id']]);
+    ob_start(); render_job_rows($p, $jobs); $rows = ob_get_clean();
+    ob_start(); render_job_tabs($p, $jobs); $tabs = ob_get_clean();
+    json_response(['ok' => true, 'message' => $message, 'count' => count($jobs), 'rows' => $rows, 'tabs' => $tabs,
+        'used_templates' => array_map('strval', array_keys(used_job_templates($jobs, active_job_templates())))]);
 }
