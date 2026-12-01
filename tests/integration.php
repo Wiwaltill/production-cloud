@@ -72,6 +72,10 @@ try {
     verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === 'Bestehende Veranstaltungstechnik', 'Existing company name survives update without app_name setting');
     ob_start(); render_header($admin, 'settings'); render_settings(); render_footer(); $html = ob_get_clean();
     verify(str_contains($html, 'name="app_name"') && str_contains($html, 'name="company_name"') && str_contains($html, 'Bestehende Veranstaltungstechnik'), 'Settings render separate WebApp and existing company fields');
+    verify(user_avatar_key(1) === '', 'Existing accounts need no profile-picture migration');
+    query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', ['user_avatar_4', '../../config.local.php']);
+    verify(user_avatar_key(4) === '' && !array_key_exists('user_avatar_4', settings()), 'Invalid avatar paths rejected and personal settings kept separate');
+    ob_start(); render_account($freelancer); $html = ob_get_clean(); verify(str_contains($html, 'name="avatar"'), 'Freelancer account includes personal image controls');
     if ($mysql) {
         $snapshot = [];
         foreach (all('SHOW TABLES') as $table) { $name = array_values($table)[0]; $snapshot[$name] = all('SELECT * FROM `' . $name . '` ORDER BY 1, 2'); }
