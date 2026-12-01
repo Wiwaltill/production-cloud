@@ -103,3 +103,9 @@ Danach steht im Anmeldedialog **Passwort vergessen?** zur Verfügung. Ohne Versa
 Rücksetzlinks gelten 30 Minuten. Eine neue Anforderung ersetzt den vorherigen Link, ohne das bestehende Passwort zu verändern. Erst das Speichern des neuen Passworts verbraucht den Link und widerruft bestehende Sitzungen sowie dauerhafte Anmeldungen. Ein Scanner-Aufruf des Links allein verbraucht ihn nicht. Auch Passwortänderungen, Administrator-Resets und Kontodeaktivierungen entwerten offene Rücksetzlinks.
 
 Versandkonfiguration und gehashte Rücksetz-Tokens liegen in der bestehenden Datenbank. Keine Neuinstallation oder Datenbankmigration ausführen; vorhandene Produktionen und Dateien bleiben erhalten. Die HTTP-Tests verwenden ausschließlich einen lokalen Mailfänger und versenden keine echten E-Mails.
+
+### Mehrere Dateien und Uploadfehler
+
+Bei mehreren ausgewählten Dateien sendet die WebApp jede Datei in einer eigenen Anfrage und zeigt bestätigte Dateien sofort an. Dadurch wird die Auswahl nicht gemeinsam an `post_max_size` oder dem Gesamtlimit einer Webserver-Anfrage gemessen. Die Grenzen für eine einzelne Datei gelten weiterhin. Ohne JavaScript wird das Formular als gemeinsame Anfrage übertragen.
+
+Bei einem Fehler stoppt die Warteschlange. Bereits bestätigte Dateien bleiben gespeichert; die Dateiauswahl enthält nur die nicht bestätigte Datei und die noch nicht gestarteten Dateien. Unbestätigte Anfragen werden nicht automatisch wiederholt, da bei einem Verbindungsabbruch eine Speicherung bereits stattgefunden haben kann. Vor einem erneuten Versuch die Dateiliste prüfen. Nicht auswertbare Serverantworten nennen ihren HTTP-Status; bei HTTP 500 das PHP-/Serverprotokoll, bei HTTP 403 die Hosting-Sicherheitsregeln und bei HTTP 413 das Webserver-Uploadlimit prüfen.
