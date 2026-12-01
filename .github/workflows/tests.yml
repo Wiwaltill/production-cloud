@@ -38,8 +38,8 @@ jobs:
           --health-retries=20
     steps:
       - uses: actions/checkout@v4
-      - name: File category suggestions and drop handling
-        run: node --test tests/upload-tools.test.mjs
+      - name: File uploads and photo swipe gestures
+        run: node --test tests/*.test.mjs
       - name: Syntax, validation, MariaDB and actual HTTP uploads
         run: |
           docker run --rm --network host \
