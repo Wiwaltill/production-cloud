@@ -21,7 +21,7 @@ Personalplanung, Kalender, Inventarverwaltung, Aufgaben, Angebote, Rechnungen, e
 - PHP **8.2 oder neuer**, Erweiterungen `pdo_mysql`, `fileinfo`, `session` und die üblichen Standard-Erweiterungen.
 - MariaDB **10.6 oder neuer**, InnoDB und utf8mb4.
 - Apache 2.4 oder vergleichbarer Webserver; HTTPS für produktiven Betrieb.
-- PHP-CLI und SSH/Hosting-Konsole für die einmalige Installation.
+- SFTP oder Hosting-Dateimanager für die einmalige Freischaltung des Web-Assistenten. PHP-CLI/SSH ist optional.
 - Schreibbares privates Speicherverzeichnis **außerhalb** des Document Roots.
 
 Kein Node.js, Composer, Buildprozess oder Hintergrunddienst auf dem Server erforderlich.
@@ -30,18 +30,25 @@ Kein Node.js, Composer, Buildprozess oder Hintergrunddienst auf dem Server erfor
 
 Ausführliche Hinweise: [docs/installation.md](docs/installation.md).
 
-1. Repository per Git auf den Server holen oder Dateien per SFTP hochladen. **Das Domain-Ziel muss `public/` sein**, nicht das Repository-Verzeichnis.
-2. MariaDB-Datenbank und einen eigenen Datenbankbenutzer anlegen.
-3. `config.example.php` nach `config.local.php` kopieren. Datenbankzugang und privaten Speicherpfad eintragen. `secure_cookies` auf `true` belassen. Bei Installation unter `/cloud` zusätzlich `base_path` auf `/cloud` setzen.
-4. Über SSH im Projektverzeichnis ausführen:
+### Empfohlen: Einrichtung im Browser
 
-   ```sh
-   php bin/install.php
-   ```
+1. Repository auf den Server holen oder per SFTP hochladen. **Das Domain-Ziel muss `public/` sein**, nicht das Repository-Verzeichnis. HTTPS aktivieren.
+2. Eine **leere** MariaDB-Datenbank und einen eigenen Datenbankbenutzer im Hetzner-Panel anlegen.
+3. Per SFTP/Dateimanager eine private Datei `setup.key` neben `config.example.php` erstellen. Inhalt: ein eigenes zufälliges Passwort aus dem Passwortmanager mit **24 bis 256 Zeichen** – ohne PHP-Code. Diese Datei darf nicht in `public/` liegen.
+4. Die App öffnen. Ohne `config.local.php` führt sie automatisch zu `install.php`. Der Assistent prüft PHP, Erweiterungen, Schreibrechte und HTTPS.
+5. Mit dem Einrichtungsschlüssel freischalten, Datenbankhost/-port/-name/-benutzer/-passwort sowie Name, E-Mail und Passwort für den ersten Administrator eingeben. Der private Speicherpfad ist vorausgefüllt.
+6. **Datenbank prüfen und Installation abschließen** wählen. Der Assistent legt Tabellen, privaten Dateispeicher und Administrator an und schreibt `config.local.php` mit Dateirechten `0600`. Passwörter werden bei Fehlern nicht ins Formular zurückgeschrieben.
+7. Zur Anmeldung wechseln. Unter **Einstellungen** Logo, Firmenname und Farbe setzen; unter **Team & Freelancer** weitere Konten anlegen.
 
-   Das Skript legt das Schema an, fragt Name und E-Mail für den ersten Administrator ab und zeigt ein zufälliges temporäres Passwort genau einmal an. Es ist wiederholbar; vorhandene Benutzer werden nicht überschrieben.
-5. HTTPS-Adresse öffnen, anmelden und temporäres Passwort ändern.
-6. Unter **Einstellungen** Logo, Firmenname und Farbe setzen; unter **Team & Freelancer** persönliche Zugänge anlegen.
+Nach Abschluss sperrt die vorhandene Konfiguration den Web-Assistenten. `setup.key` wird nach Möglichkeit gelöscht; falls nötig anschließend selbst entfernen. Freischaltungen laufen nach 30 Minuten ab. Ohne Kenntnis des privaten Schlüssels kann niemand die Erstinstallation übernehmen.
+
+**Bereits eine config.local.php vorhanden, aber die App zeigt einen Fehler?** Die [Installationshilfe](docs/installation.md) erklärt die Reparatur. Der Assistent überschreibt bestehende Konfigurationen und gefüllte Datenbanken nicht.
+
+### Alternative: Einrichtung per SSH
+
+1. `config.example.php` nach `config.local.php` kopieren. Datenbankzugang und privaten Speicherpfad eintragen, `secure_cookies` auf `true` belassen. Bei `/cloud` zusätzlich `base_path` auf `/cloud` setzen.
+2. Im Projektverzeichnis `php bin/install.php` ausführen. Das Skript fragt Name und E-Mail ab und zeigt ein temporäres Administratorpasswort einmalig an.
+3. Anmelden und temporäres Passwort ändern. Für diese Variante wird kein `setup.key` benötigt.
 
 Die Anwendung verwendet URL-Queryparameter und benötigt keine Rewrite-Regeln. Die `.htaccess` im Projektwurzelverzeichnis sperrt direkten Webzugriff auf interne Dateien. Diejenige unter `public/` erlaubt den eigentlichen Einstieg. Der korrekte Document Root ist trotzdem zwingend erforderlich; bei Nginx greifen `.htaccess`-Dateien nicht.
 
@@ -87,6 +94,7 @@ Dateiversionen werden nicht überschrieben. Beim Duplizieren werden unveränderl
 ```sh
 find app public bin tests -name '*.php' -exec php -l {} \;
 php tests/run.php
+php tests/installer.php
 php tests/integration.php
 ```
 

@@ -6,7 +6,7 @@ Konsistent sichern:
 
 1. MariaDB-Datenbank (z. B. konsistenter InnoDB-Dump).
 2. Gesamten privaten Speicher aus `config.local.php`.
-3. Private Konfiguration und die eingesetzte Codeversion.
+3. Private Konfiguration und die eingesetzte Codeversion. Temporäre setup.key-Dateien nach abgeschlossener Installation entfernen.
 
 Für einen konsistenten Stand Schreibzugriffe/Uploads während der Sicherung unterbinden oder einen abgestimmten Snapshot verwenden. Datenbank und Dateien gemeinsam wiederherstellen und die Wiederherstellung regelmäßig auf einer getrennten Instanz erproben. Datenbankdump nicht im öffentlichen Webroot speichern. Aufbewahrung und Zugriff auf Backups müssen zu den enthaltenen Kunden-/Personendaten passen.
 
