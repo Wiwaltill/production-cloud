@@ -22,16 +22,13 @@ function setup_checks(): array {
         'HTTPS-Verbindung (lokal auch HTTP erlaubt)' => setup_https() || setup_local(),
     ];
 }
-function setup_key_hash(): ?string {
-    $path = setup_root() . '/setup.key';
-    if (!is_file($path) || !is_readable($path) || filesize($path) > 1024) return null;
-    $key = trim((string)file_get_contents($path));
-    if (strlen($key) < 24 || strlen($key) > 256 || preg_match('/[\r\n\x00]/', $key)) return null;
-    return hash('sha256', $key);
+function setup_completed(): bool {
+    return file_exists(setup_root() . '/config.local.php') || file_exists(setup_root() . '/.install.complete');
 }
-function setup_authorized(): bool {
-    $hash = setup_key_hash();
-    return $hash !== null && isset($_SESSION['setup_key_hash'], $_SESSION['setup_expires']) && $_SESSION['setup_expires'] > time() && hash_equals($hash, $_SESSION['setup_key_hash']);
+function setup_mark_complete(): void {
+    $path = setup_root() . '/.install.complete';
+    if (file_put_contents($path, gmdate('c') . "\n", LOCK_EX) === false) throw new RuntimeException('Die Installation konnte nicht als abgeschlossen markiert werden. Bitte Schreibrechte des Projektverzeichnisses prüfen.');
+    chmod($path, 0600);
 }
 function setup_value(array $values, string $key, int $max, bool $required = true): string {
     if (isset($values[$key]) && !is_string($values[$key])) throw new InvalidArgumentException('Ungültiger Formularwert.');
@@ -97,7 +94,7 @@ function setup_install(array $values): void {
     $temporary = null; $databaseReady = false;
     try {
         if (!flock($guard, LOCK_EX | LOCK_NB)) throw new RuntimeException('Eine Installation läuft bereits. Bitte kurz warten.');
-        if (file_exists($root . '/config.local.php')) throw new RuntimeException('Eine Konfiguration ist bereits vorhanden. Sie wird nicht überschrieben.');
+        if (setup_completed()) throw new RuntimeException('Die Installation ist bereits eingerichtet. Eine erneute Installation ist gesperrt.');
         $pdo = setup_database($data['config']);
         if ($pdo->query('SHOW TABLES')->fetch()) throw new InvalidArgumentException('Die ausgewählte Datenbank ist nicht leer. Bitte eine eigene leere Datenbank verwenden. Bestehende Tabellen werden nicht verändert.');
         $data['config']['storage'] = setup_storage($data['config']['storage']);
@@ -122,9 +119,9 @@ function setup_install(array $values): void {
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw new RuntimeException('Das Datenbankschema konnte nicht vollständig angelegt werden. Bitte CREATE-, INDEX- und REFERENCES-Rechte prüfen. Falls Tabellen angelegt wurden, vor dem erneuten Versuch eine leere Datenbank bereitstellen.');
         }
+        setup_mark_complete();
         if (!@rename($temporary, $root . '/config.local.php')) throw new RuntimeException('Die Datenbank wurde eingerichtet, die Konfiguration konnte aber nicht aktiviert werden. Bitte Schreibrechte prüfen und die private .install-config-Datei per SFTP als config.local.php sichern. Nicht erneut in dieselbe Datenbank installieren.');
         $temporary = null;
-        @unlink($root . '/setup.key');
     } finally {
         // Keep a fully prepared configuration if activation failed after DB setup.
         if ($temporary && !$databaseReady && is_file($temporary)) unlink($temporary);
