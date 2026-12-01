@@ -10,7 +10,9 @@ function run_http_checks(string $configPath): void {
     $root = dirname(__DIR__);
     $environment = getenv(); $environment['PRODUCTION_CLOUD_TEST_HTTP_CONFIG'] = $configPath;
     $log = dirname($configPath) . '/http.log';
-    $server = proc_open([PHP_BINARY, '-d', 'upload_max_filesize=110M', '-d', 'post_max_size=115M', '-d', 'max_file_uploads=100', '-S', $address, '-t', $root . '/public', $root . '/tests/http-router.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $root, $environment);
+    $outbox = dirname($configPath) . '/outbox.jsonl';
+    $sendmail = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/tests/mail-capture.php') . ' ' . escapeshellarg($outbox);
+    $server = proc_open([PHP_BINARY, '-d', 'sendmail_path=' . $sendmail, '-d', 'upload_max_filesize=110M', '-d', 'post_max_size=115M', '-d', 'max_file_uploads=100', '-S', $address, '-t', $root . '/public', $root . '/tests/http-router.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $root, $environment);
     if (!is_resource($server)) throw new RuntimeException('HTTP test server did not start.');
     fclose($pipes[0]);
     try {
@@ -64,6 +66,8 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
         require_once __DIR__ . '/remember-http.php';
         run_remember_checks($request, $token, $cookies);
+        require_once __DIR__ . '/password-reset-http.php';
+        run_password_reset_checks($request, $token, $cookies, $outbox);
         $r = $request('/index.php'); $csrf = $token($r['body']);
         $productionTables = ['users', 'productions', 'jobs', 'materials', 'documents', 'file_versions', 'production_access']; $beforeBranding = [];
         foreach ($productionTables as $table) $beforeBranding[$table] = all('SELECT * FROM ' . $table . ' ORDER BY 1, 2');
