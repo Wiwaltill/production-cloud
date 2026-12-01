@@ -60,25 +60,32 @@ function duplicate_production(array $p, array $user): int {
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
 }
 function upload_document(array $p, ?array $j, array $user): void {
-    $f = upload_received();
+    $files = document_uploads_received();
     $documentId = (int)($_POST['document_id'] ?? 0);
-    $note = text_input('version_note', 500);
-    $title = $documentId ? '' : text_input('title', 200, true);
-    $category = $documentId ? '' : choice('category', CATEGORIES);
-    $key = store_upload($f);
+    if ($documentId && count($files) !== 1) throw new InvalidArgumentException('Für eine neue Version bitte genau eine Datei auswählen.');
+    $note = text_input('version_note', 500); $title = text_input('title');
+    $category = $documentId ? '' : (isset($_POST['category']) ? choice('category', ['auto' => 'Automatisch erkennen'] + CATEGORIES) : 'auto');
+    $keys = [];
     db()->beginTransaction();
     try {
         if ($documentId) {
             $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ? FOR UPDATE', [$documentId, $p['id']]);
             if (!$d || (int)($d['job_id'] ?? 0) !== (int)($j['id'] ?? 0)) throw new InvalidArgumentException('Dokument gehört nicht zu diesem Bereich.');
             $version = (int)(one('SELECT MAX(version) AS n FROM file_versions WHERE document_id = ?', [$documentId])['n'] ?? 0) + 1;
-        } else {
-            query('INSERT INTO documents (production_id, job_id, title, category) VALUES (?, ?, ?, ?)', [$p['id'], $j['id'] ?? null, $title, $category]);
-            $documentId = (int)db()->lastInsertId(); $version = 1;
         }
-        query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$documentId, $version, $f['name'], $key, $f['mime'], $f['size'], hash_file('sha256', storage_path($key)), $note, $user['id']]);
+        foreach ($files as $file) {
+            $id = $documentId;
+            if (!$id) {
+                $documentName = count($files) === 1 && $title !== '' ? $title : document_title($file['name']);
+                $detected = $category === 'auto' ? infer_document_category($file['name'], $file['mime']) : $category;
+                query('INSERT INTO documents (production_id, job_id, title, category) VALUES (?, ?, ?, ?)', [$p['id'], $j['id'] ?? null, $documentName, $detected]);
+                $id = (int)db()->lastInsertId();
+            }
+            $key = store_upload($file); $keys[] = $key;
+            query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$id, $documentId ? $version : 1, $file['name'], $key, $file['mime'], $file['size'], hash_file('sha256', storage_path($key)), $note, $user['id']]);
+        }
         db()->commit();
-    } catch (Throwable $e) { db()->rollBack(); unlink(storage_path($key)); throw $e; }
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); foreach ($keys as $key) unlink(storage_path($key)); throw $e; }
 }
 function handle_action(?array $user): void {
     csrf_check();
@@ -115,6 +122,12 @@ function handle_action(?array $user): void {
         $values = production_values(); $values[] = $user['id'];
         query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', $values);
         flash('Produktion angelegt.'); redirect(['page' => 'production', 'id' => db()->lastInsertId()]);
+    }
+    if ($action === 'job_templates') {
+        require_admin($user);
+        $templates = validate_job_templates($_POST, job_templates());
+        setting_write('job_templates', json_encode($templates, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        flash('Gewerk-Vorlagen gespeichert. Bereits angelegte Unterjobs bleiben unverändert.'); redirect(['page' => 'settings']);
     }
     if ($action === 'settings') {
         require_admin($user);
@@ -176,16 +189,17 @@ function handle_action(?array $user): void {
     $destination = ['page' => 'production', 'id' => $p['id']]; if ($j) $destination['job'] = $j['id'];
     switch ($action) {
         case 'production_update':
-            $values = production_values(); $values[] = $p['id'];
+            $values = production_values($p); $values[] = $p['id'];
             query('UPDATE productions SET title = ?, customer = ?, location = ?, contact = ?, start_date = ?, end_date = ?, status = ?, notes = ?, rider = ? WHERE id = ?', $values); break;
         case 'archive': query("UPDATE productions SET status = ? WHERE id = ?", [$p['status'] === 'archived' ? 'planning' : 'archived', $p['id']]); break;
         case 'duplicate': $id = duplicate_production($p, $user); flash('Produktion als neue Vorlage übernommen. Freigaben wurden nicht kopiert.'); redirect(['page' => 'production', 'id' => $id]);
         case 'job_create':
-            query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$p['id'], text_input('title', 200, true), choice('discipline', DISCIPLINES), text_input('notes', 200000), text_input('rider', 200000)]);
+            [$title, $discipline] = new_job_values(job_templates());
+            query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$p['id'], $title, $discipline, text_input('notes', 200000), text_input('rider', 200000)]);
             $destination['job'] = db()->lastInsertId(); break;
         case 'job_update':
             if (!$j) fail(404, 'Unterjob fehlt.');
-            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title', 200, true), choice('discipline', DISCIPLINES), text_input('notes', 200000), text_input('rider', 200000), $j['id']]); break;
+            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title') ?: DISCIPLINES[choice('discipline', DISCIPLINES)], choice('discipline', DISCIPLINES), text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : $j['rider'], $j['id']]); break;
         case 'material_save':
             if (!$j) fail(404, 'Unterjob fehlt.');
             $quantity = str_replace(',', '.', text_input('quantity', 16, true));
@@ -198,6 +212,11 @@ function handle_action(?array $user): void {
         case 'material_delete':
             if (!$j) fail(404, 'Unterjob fehlt.');
             query('DELETE FROM materials WHERE id = ? AND job_id = ?', [(int)($_POST['material_id'] ?? 0), $j['id']]); break;
+        case 'document_update':
+            $id = (int)($_POST['document_id'] ?? 0);
+            $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ?', [$id, $p['id']]);
+            if (!$d || (int)($d['job_id'] ?? 0) !== (int)($j['id'] ?? 0)) fail(404, 'Dokument gehört nicht zu diesem Bereich.');
+            query('UPDATE documents SET title = ?, category = ? WHERE id = ?', [text_input('title', 200, true), choice('category', CATEGORIES), $id]); break;
         case 'upload': upload_document($p, $j, $user); break;
         case 'access_add':
             require_admin($user); $uid = (int)($_POST['user_id'] ?? 0);
