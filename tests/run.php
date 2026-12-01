@@ -28,4 +28,15 @@ $_POST['end_date'] = '2026-12-24'; $_POST['status'] = 'injected'; rejects(fn() =
 $_SESSION = ['csrf' => 'test-token']; $_POST = ['csrf' => 'wrong'];
 try { csrf_check(); check(false, 'Wrong CSRF token rejected'); } catch (DomainException $e) { check($e->getCode() === 403, 'Wrong CSRF token rejected'); }
 $_POST = ['csrf' => 'test-token']; csrf_check(); check(true, 'Matching CSRF token accepted');
+foreach (json_decode(file_get_contents(__DIR__ . '/category-cases.json'), true) as [$name, $mime, $expected]) check(infer_document_category($name, $mime) === $expected, 'Automatic file category: ' . $name);
+$templates = default_job_templates();
+$_POST = ['template_id' => 'rigging']; check(new_job_values($templates) === ['Rigging', 'roof'], 'Quick job uses template name without custom title');
+$_POST = ['template_id' => 'audio', 'title' => 'FOH & Delay']; check(new_job_values($templates) === ['FOH & Delay', 'audio'], 'Optional custom title overrides template name');
+$_POST = ['discipline' => 'video']; check(new_job_values($templates) === ['Video', 'video'], 'Manual job name falls back to selected discipline');
+$_POST = ['template_id' => 'deleted']; rejects(fn() => new_job_values($templates), 'Stale template selection rejected');
+$input = ['template_id' => ['audio', ''], 'template_name' => ['PA', 'Streaming'], 'template_discipline' => ['audio', 'video']];
+$custom = validate_job_templates($input, $templates); check($custom[0]['name'] === 'PA' && $custom[1]['name'] === 'Streaming', 'Template names and custom additions supported');
+$input['template_name'][1] = 'pa'; rejects(fn() => validate_job_templates($input, $templates), 'Duplicate template labels rejected');
+$_POST = ['title' => 'Titel', 'status' => 'planning']; check(production_values(['rider' => 'Bestehende technische Notiz'])[8] === 'Bestehende technische Notiz', 'Missing legacy rider input does not erase stored notes');
+check(strlen(document_title(str_repeat('x', 240) . '.pdf')) === 200, 'Automatic document names fit database field');
 echo "\n$count checks passed.\n";

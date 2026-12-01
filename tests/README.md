@@ -17,3 +17,6 @@ Der MariaDB-Prüflauf vergleicht außerdem alle bestehenden Tabellen vor und nac
 
 
 Profilbildtests prüfen Upload, Anzeige, Ersetzen und Entfernen für Administratoren und Freelancer, Anmeldung/CSRF, fremde Konto-IDs, ungültige Bilddateien und den Erhalt bestehender Nutzer-/Produktionsdaten und Uploads. Vorhandene Konten funktionieren ohne neue Spalten oder Tabellen.
+
+
+`node --test tests/upload-tools.test.mjs` prüft die gemeinsamen Kategoriebeispiele sowie Dateiauswahl über Drag-and-Drop, Einzeldatei-/Gruppenlimits und den nativen Fallback. Der MariaDB-HTTP-Lauf prüft konfigurierbare Unterjob-Vorlagen, optionale Namen, den Erhalt älterer Rider-Notizen, Künstler-PDFs, automatische Kategorien pro Datei, nachträgliche Änderungen, Versions-/Unterjobgrenzen und vollständig abgelehnte ungültige Gruppen. Browser und PHP nutzen dieselbe Regeldatei `public/assets/category-rules.json` und dieselben Testbeispiele.
