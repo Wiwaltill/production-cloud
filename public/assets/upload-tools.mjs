@@ -50,3 +50,55 @@ export function submitDroppedDocuments(zone, files, Transfer = globalThis.DataTr
   }
   return true;
 }
+
+export function uploadInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData} = {}) {
+  return new Promise((resolve, reject) => {
+    const request = new Request();
+    const body = new Body(form);
+    request.open('POST', form.action);
+    request.responseType = 'json';
+    request.timeout = 600000;
+    request.setRequestHeader('Accept', 'application/json');
+    request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    request.upload.onprogress = event => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.min(100, Math.round(event.loaded / event.total * 100)));
+    };
+    request.onload = () => {
+      const result = request.response;
+      if (request.status >= 200 && request.status < 300 && result?.ok === true && Array.isArray(result.documents) && Number.isInteger(result.count)) {
+        resolve(result);
+      } else {
+        const fallback = request.status === 413 ? 'Die Dateien überschreiten das Uploadlimit des Servers.' : 'Uploadstatus unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.';
+        reject(new Error(typeof result?.message === 'string' ? result.message : fallback));
+      }
+    };
+    const unknown = () => reject(new Error('Verbindung unterbrochen. Uploadstatus unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.'));
+    request.onerror = unknown; request.ontimeout = unknown; request.onabort = unknown;
+    request.send(body);
+  });
+}
+
+export function applyUploadedDocuments(section, result, createCard = html => {
+  const template = section.ownerDocument.createElement('template');
+  template.innerHTML = html.trim();
+  if (template.content.children.length !== 1) throw new Error('Die Dateiliste konnte nicht aktualisiert werden.');
+  return template.content.firstElementChild;
+}) {
+  const list = section.querySelector('[data-document-list]');
+  const seen = new Set();
+  // Validate the entire response before touching any existing form or draft.
+  const cards = result.documents.map(document => {
+    if (!Number.isInteger(document.id) || document.id < 1 || typeof document.html !== 'string' || seen.has(document.id)) throw new Error('Die Dateiliste konnte nicht aktualisiert werden.');
+    seen.add(document.id);
+    const card = createCard(document.html);
+    if (!card.matches('article.document') || Number(card.dataset.documentId) !== document.id) throw new Error('Die Dateiliste konnte nicht aktualisiert werden.');
+    return {id: document.id, card};
+  });
+  list.querySelector('.file-empty')?.remove();
+  for (const {id, card} of cards) {
+    const existing = list.querySelector(`[data-document-id="${id}"]`);
+    if (existing) existing.replaceWith(card); else list.prepend(card);
+  }
+  section.querySelector('[data-document-count]').textContent = String(result.count);
+  return cards.map(({card}) => card);
+}
