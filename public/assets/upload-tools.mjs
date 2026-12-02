@@ -1,3 +1,5 @@
+import {formEndpoint} from './form-tools.mjs';
+
 export function inferCategory(name, mime, rules) {
   if (mime.startsWith('image/')) return 'photo';
   const lower = name.toLowerCase();
@@ -55,7 +57,7 @@ export function uploadInBackground(form, onProgress = () => {}, {Request = globa
   return new Promise((resolve, reject) => {
     const request = new Request();
     const body = preparedBody ?? new Body(form);
-    request.open('POST', form.action);
+    request.open('POST', formEndpoint(form));
     request.responseType = 'json';
     request.timeout = 600000;
     request.setRequestHeader('Accept', 'application/json');

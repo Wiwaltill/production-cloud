@@ -1,3 +1,5 @@
+import {formEndpoint} from './form-tools.mjs';
+
 export async function postJob(url, body, request = globalThis.fetch) {
   let response;
   try {
@@ -61,7 +63,7 @@ export function bindJobCreation(doc, {send = postJob, apply = applyJobResult, Bo
       feedback.classList.remove('error'); feedback.textContent = 'Unterjob wird angelegt …';
       let confirmed = false;
       try {
-        const result = await send(form.action, body);
+        const result = await send(formEndpoint(form), body);
         confirmed = true;
         apply(doc, section, result);
         if (!quick) form.reset();
