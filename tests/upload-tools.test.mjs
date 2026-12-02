@@ -102,12 +102,16 @@ class FakeRequest {
   respond(status, response) { this.status = status; this.response = response; this.onload(); }
 }
 class FakeBody { constructor(form) { this.form = form; } }
+function fakeForm(path, values = []) {
+  const url = new URL(path, 'https://cloud.example').href;
+  return {action: {value: 'upload'}, getAttribute: () => null, ownerDocument: {URL: url, baseURI: url}, values};
+}
 const transport = {Request: FakeRequest, Body: FakeBody};
 test('Background upload sends existing form via XHR with JSON negotiation and progress', async () => {
-  const form = {action: '/index.php?page=production&id=1&job=2'}; const progress = [];
+  const form = fakeForm('/index.php?page=production&id=1&job=2'); const progress = [];
   const response = uploadInBackground(form, value => progress.push(value), transport);
   const request = FakeRequest.last;
-  assert.equal(request.method, 'POST'); assert.equal(request.url, form.action);
+  assert.equal(request.method, 'POST'); assert.equal(request.url, form.ownerDocument.URL);
   assert.equal(request.body.form, form); assert.equal(request.responseType, 'json');
   assert.equal(request.headers.Accept, 'application/json');
   assert.equal(request.headers['X-Requested-With'], 'XMLHttpRequest');
@@ -118,16 +122,16 @@ test('Background upload sends existing form via XHR with JSON negotiation and pr
   assert.equal(await response, result); assert.deepEqual(progress, [25, 100]);
 });
 test('Background upload exposes server validation errors without navigation', async () => {
-  const response = uploadInBackground({action: '/index.php'}, () => {}, transport);
+  const response = uploadInBackground(fakeForm('/index.php'), () => {}, transport);
   FakeRequest.last.respond(422, {ok: false, message: 'Datei ist leer.'});
   await assert.rejects(response, /Datei ist leer/);
 });
 test('Background upload handles proxy body limit and non-JSON responses', async () => {
-  const response = uploadInBackground({action: '/index.php'}, () => {}, transport);
+  const response = uploadInBackground(fakeForm('/index.php'), () => {}, transport);
   FakeRequest.last.respond(413, null); await assert.rejects(response, /Uploadlimit/);
 });
 test('Interrupted connection does not automatically retry possibly saved files', async () => {
-  const response = uploadInBackground({action: '/index.php'}, () => {}, transport);
+  const response = uploadInBackground(fakeForm('/index.php'), () => {}, transport);
   FakeRequest.last.onerror(); await assert.rejects(response, /Status der Aktion unklar/);
 });
 function fakeDocumentList() {
@@ -193,7 +197,7 @@ class SelectionBody {
 }
 function sixPhotoForm() {
   const files = Array.from({length: 6}, (_, i) => ({name: `Photo_${i + 1}.jpg`, size: 12 * 1024 * 1024}));
-  return {files, form: {action: '/index.php?job=1', values: [['action', 'upload'], ['csrf', 'token'], ['production_id', '1'], ['job_id', '1'], ['category', 'auto'], ['title', 'Ignored for a multi selection'], ...files.map(file => ['file[]', file])]}};
+  return {files, form: fakeForm('/index.php?job=1', [['action', 'upload'], ['csrf', 'token'], ['production_id', '1'], ['job_id', '1'], ['category', 'auto'], ['title', 'Ignored for a multi selection'], ...files.map(file => ['file[]', file])])};
 }
 test('Six dropped photos send six sequential requests with immediate acknowledgements and stable metadata', async () => {
   const {form, files} = sixPhotoForm(); const requests = [], saved = [], progress = [];

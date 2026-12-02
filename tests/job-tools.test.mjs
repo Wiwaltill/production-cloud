@@ -30,7 +30,7 @@ function queueFixture(send) {
   bindJobCreation(doc, {send, apply: (doc, section, result) => applied.push(result.name), Body});
   function form(name, quick = true) {
     const control = {disabled: false};
-    return {name, dataset: {}, action: '/', control, resets: 0,
+    return {name, dataset: {}, action: {value: 'save'}, getAttribute: () => null, ownerDocument: {URL: 'https://cloud.example/index.php?page=production&id=1', baseURI: 'https://cloud.example/index.php'}, control, resets: 0,
       matches: () => true, closest: () => section, setAttribute() {}, removeAttribute() {},
       querySelector: selector => selector === '[data-job-template-id]' && quick ? {} : null,
       querySelectorAll: () => [control], reset() { this.resets++; }};
