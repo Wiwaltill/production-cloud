@@ -1,3 +1,5 @@
+import {formEndpoint} from './form-tools.mjs';
+
 const targets = new Set(['production-heading', 'production-summary', 'production-archive', 'job-heading', 'job-summary', 'job-tabs', 'scope-delete']);
 
 export async function postEdit(url, body, request = globalThis.fetch) {
@@ -70,7 +72,7 @@ export function bindInlineEditing(doc, {send = postEdit, apply = applyEditResult
       feedback.classList.remove('error'); feedback.textContent = 'Wird gespeichert …';
       let confirmed = false;
       try {
-        const result = await send(form.action, body);
+        const result = await send(formEndpoint(form), body);
         confirmed = true;
         apply(doc, form, result, materialSection);
         if (adding) form.reset();
