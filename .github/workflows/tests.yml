@@ -40,6 +40,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: File uploads and photo swipe gestures
         run: node --test tests/*.test.mjs
+      - name: Real browser form targets and six-photo upload requests
+        run: node tests/browser-forms.mjs
       - name: Syntax, validation, MariaDB and actual HTTP uploads
         run: |
           docker run --rm --network host \

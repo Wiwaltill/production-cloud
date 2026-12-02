@@ -76,7 +76,7 @@ test('Background saves queue in order, keep failed drafts, and reset only succes
   function form(name, adding = false) {
     const field = {disabled: false, value: 'unsaved'};
     const section = adding ? {querySelector: () => feedback} : null;
-    return {name, dataset: {}, action: '/', field, resets: 0,
+    return {name, dataset: {}, action: {value: 'save'}, getAttribute: () => null, ownerDocument: {URL: 'https://cloud.example/index.php?page=production&id=1', baseURI: 'https://cloud.example/index.php'}, field, resets: 0,
       matches: () => true, closest: () => section, querySelector: () => feedback, querySelectorAll: () => [field],
       setAttribute() {}, removeAttribute() {}, reset() { this.resets++; }};
   }
