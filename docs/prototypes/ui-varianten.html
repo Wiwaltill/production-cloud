@@ -1,6 +1,7 @@
 <div id="pc-ui-lab">
   <div class="viz-carousel" aria-label="UI-Entwürfe für Production Cloud" data-previous-label="Vorheriger Entwurf" data-next-label="Nächster Entwurf">
-    <section data-variant="Finder" aria-label="Finder: macOS-inspirierter Workspace"><div id="pc-finder" class="pc-app pc-finder" aria-label="Finder-Design"></div></section>
+    <section data-variant="Bootstrap" aria-label="Bootstrap: klassische WebApp mit Karten und Navigation"><div id="pc-bootstrap" class="pc-app pc-bootstrap" aria-label="Bootstrap-Design"></div></section>
+    <section data-variant="Finder" aria-label="Finder: macOS-inspirierter Workspace" hidden><div id="pc-finder" class="pc-app pc-finder" aria-label="Finder-Design"></div></section>
     <section data-variant="Dateien" aria-label="Dateien: iPad-inspirierte Dateiablage" hidden><div id="pc-dateien" class="pc-app pc-dateien" aria-label="Dateien-Design"></div></section>
     <section data-variant="Fotos" aria-label="Fotos: Apple-Fotos-inspirierte Galerie" hidden><div id="pc-fotos" class="pc-app pc-fotos" aria-label="Fotos-Design"></div></section>
   </div>
@@ -255,11 +256,57 @@
     #pc-ui-lab .pc-phone .pc-shell{display:block}
     @media(max-width:720px){#pc-ui-lab .pc-finder .pc-shell,#pc-ui-lab .pc-dateien .pc-shell{display:block}#pc-ui-lab .pc-app .pc-nav{padding:8px;flex-direction:row;border-right:0}#pc-ui-lab .pc-app .pc-main{padding:18px 14px}#pc-ui-lab .pc-app .pc-layout{grid-template-columns:minmax(0,1fr)}#pc-ui-lab .pc-app .pc-top{padding:12px}#pc-ui-lab .pc-traffic{gap:5px;margin-right:0}#pc-ui-lab .pc-traffic>span{width:9px;height:9px}#pc-ui-lab .pc-apple-photos{grid-template-columns:repeat(2,minmax(0,1fr))}#pc-ui-lab .pc-apple-photos .pc-thumb{height:120px}}
     @media(max-width:440px){#pc-ui-lab .pc-ipad-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#pc-ui-lab .pc-document-strips{grid-template-columns:minmax(0,1fr)}#pc-ui-lab .pc-app .pc-heading h1{font-size:23px}#pc-ui-lab .pc-top-right .pc-avatar{display:none}}
+
+    /* Bootstrap-standard visual language, scoped to this comparison only. */
+    #pc-ui-lab .pc-bootstrap{--pc-bg:light-dark(#f8f9fa,#181b1e);--pc-paper:light-dark(#fff,#212529);--pc-ink:light-dark(#212529,#dee2e6);--pc-muted:light-dark(#6c757d,#adb5bd);--pc-line:light-dark(#dee2e6,#495057);--pc-soft:light-dark(#f8f9fa,#2b3035);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;border-radius:6px;box-shadow:none}
+    #pc-ui-lab .pc-bootstrap .pc-top{background:#212529;color:#f8f9fa;border:0;padding:16px 22px}
+    #pc-ui-lab .pc-bootstrap .pc-brand{font-family:inherit;letter-spacing:0;font-size:16px;font-weight:500}
+    #pc-ui-lab .pc-bootstrap .pc-top-right{color:#ced4da}
+    #pc-ui-lab .pc-bootstrap .pc-mark{border-radius:5px;background:#0d6efd;color:#fff}
+    #pc-ui-lab .pc-bootstrap .pc-shell{display:block}
+    #pc-ui-lab .pc-bootstrap .pc-nav{display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap;border:0;border-bottom:1px solid var(--pc-line);padding:9px 22px;background:var(--pc-paper)}
+    #pc-ui-lab .pc-bootstrap .pc-nav-label,#pc-ui-lab .pc-bootstrap .pc-nav-tail{display:none}
+    #pc-ui-lab .pc-bootstrap .pc-nav button{border-radius:6px;padding:8px 12px;color:var(--pc-muted);font-size:13px;font-weight:400}
+    #pc-ui-lab .pc-bootstrap .pc-nav button[aria-current=page]{background:var(--pc-accent);color:var(--pc-on-accent)}
+    #pc-ui-lab .pc-bootstrap .pc-nav button[aria-current=page]>.pc-icon{color:inherit}
+    #pc-ui-lab .pc-bootstrap .pc-main{padding:24px}
+    #pc-ui-lab .pc-bootstrap .pc-breadcrumb{font-size:12px;color:var(--pc-accent)}
+    #pc-ui-lab .pc-bootstrap .pc-heading h1{font-size:28px;letter-spacing:0;font-weight:500}
+    #pc-ui-lab .pc-bootstrap .pc-eyebrow{font-size:12px}
+    #pc-ui-lab .pc-bootstrap .pc-status{border-radius:5px;font-weight:500;color:light-dark(#146c43,#75b798);background:light-dark(#d1e7dd,#103525);font-size:11px}
+    #pc-ui-lab .pc-bootstrap .pc-status::before{display:none}
+    #pc-ui-lab .pc-bootstrap .pc-jobs{gap:4px;padding-bottom:0;border-bottom:1px solid var(--pc-line);margin-bottom:20px}
+    #pc-ui-lab .pc-bootstrap .pc-job{padding:9px 12px;border-radius:6px 6px 0 0;border:1px solid transparent;margin-bottom:-1px}
+    #pc-ui-lab .pc-bootstrap .pc-job[aria-pressed=true]{border:1px solid var(--pc-line);border-bottom-color:var(--pc-paper);background:var(--pc-paper);font-weight:500;color:var(--pc-ink)}
+    #pc-ui-lab .pc-bootstrap .pc-add-wrap{margin-bottom:7px}
+    #pc-ui-lab .pc-bootstrap .pc-add-wrap>.pc-btn{background:var(--pc-accent);border-color:var(--pc-accent);color:var(--pc-on-accent)}
+    #pc-ui-lab .pc-bootstrap .pc-layout{grid-template-columns:minmax(0,1fr) 215px;gap:18px}
+    #pc-ui-lab .pc-bootstrap .pc-content{border:1px solid var(--pc-line);border-radius:6px;background:var(--pc-paper);padding:16px}
+    #pc-ui-lab .pc-bootstrap .pc-local-tabs{display:flex;background:transparent;border-radius:0;border-bottom:1px solid var(--pc-line);padding:0 0 12px;gap:5px}
+    #pc-ui-lab .pc-bootstrap .pc-local-tabs button{font-size:12px;padding:7px 12px;border-radius:6px;color:var(--pc-accent);font-weight:400}
+    #pc-ui-lab .pc-bootstrap .pc-local-tabs button[aria-pressed=true]{background:var(--pc-accent);color:var(--pc-on-accent);box-shadow:none;font-weight:400}
+    #pc-ui-lab .pc-bootstrap .pc-file-list{border:1px solid var(--pc-line);border-radius:6px;background:var(--pc-paper)}
+    #pc-ui-lab .pc-bootstrap .pc-file{border:0;border-bottom:1px solid var(--pc-line);border-radius:0;padding:11px 12px}
+    #pc-ui-lab .pc-bootstrap .pc-file:last-child{border-bottom:0}
+    #pc-ui-lab .pc-bootstrap .pc-file:hover{background:var(--pc-soft)}
+    #pc-ui-lab .pc-bootstrap .pc-file-name{font-weight:500;font-size:12px}
+    #pc-ui-lab .pc-bootstrap .pc-file-version{background:var(--pc-soft);border:1px solid var(--pc-line);border-radius:5px;padding:2px 6px;font-family:inherit}
+    #pc-ui-lab .pc-bootstrap .pc-rail{background:var(--pc-paper);border:1px solid var(--pc-line);border-radius:6px;padding:16px}
+    #pc-ui-lab .pc-bootstrap .pc-rail h3{font-weight:500;font-size:14px}
+    #pc-ui-lab .pc-bootstrap .pc-btn{border-radius:6px;font-size:12px;box-shadow:none;padding:7px 12px}
+    #pc-ui-lab .pc-bootstrap .pc-btn-primary{background:var(--pc-accent);color:var(--pc-on-accent)}
+    #pc-ui-lab .pc-bootstrap .pc-drop{border-radius:6px;padding:13px;background:var(--pc-soft)}
+    #pc-ui-lab .pc-bootstrap .pc-field{font-size:12px}
+    #pc-ui-lab .pc-bootstrap .pc-field input,#pc-ui-lab .pc-bootstrap .pc-field textarea{border-radius:6px;padding:8px 10px}
+    #pc-ui-lab .pc-bootstrap .pc-table th{background:var(--pc-soft);font-size:11px}
+    #pc-ui-lab .pc-bootstrap .pc-footer{background:var(--pc-paper)}
+    #pc-ui-lab .pc-bootstrap.pc-phone .pc-layout{grid-template-columns:minmax(0,1fr)}
+    @media(max-width:720px){#pc-ui-lab .pc-bootstrap .pc-layout{grid-template-columns:minmax(0,1fr)}#pc-ui-lab .pc-bootstrap .pc-main{padding:16px 12px}#pc-ui-lab .pc-bootstrap .pc-heading h1{font-size:24px}#pc-ui-lab .pc-bootstrap .pc-nav{padding:8px 10px}#pc-ui-lab .pc-bootstrap .pc-rail{display:none}}
   </style>
   <script>
   (() => {
     const root = document.getElementById('pc-ui-lab');
-    const variants = ['Finder', 'Dateien', 'Fotos'];
+    const variants = ['Finder', 'Dateien', 'Fotos', 'Bootstrap'];
     const jobs = ['Dach', 'Beschallung', 'Licht', 'Rigging', 'Video', 'Funk & Frequenzen'];
     const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const icon = name => `<i class="pc-icon" data-lucide="${name}" aria-hidden="true"></i>`;
@@ -277,16 +324,16 @@
     ];
     const states = variants.map(name => ({name,project:'Weihnachtsmarkt 2026',view:'production',job:'Dach',tab:'Dateien',jobs:jobs.slice(0,3),files:defaults.map((file,id)=>({...file,id})),materials:[{name:'Traverse 2 m',qty:'12',unit:'Stk.'},{name:'Traversenlift',qty:'4',unit:'Stk.'},{name:'Safety 5 mm',qty:'24',unit:'Stk.'}],notes:'Aufbau über den südlichen Zugang. Zufahrt ab 07:00 Uhr. Finale Anschlagpunkte mit der Marktleitung abstimmen.',company:'Deine Firma',menu:false,preview:null,versionView:false,feedback:'',favorite:false}));
     states[2].files.push({id:10,name:'Aufbau_West.jpg',type:'JPG',size:'2,6 MB',job:'Dach',photo:true,version:1},{id:11,name:'Bühne_Abend.jpg',type:'JPG',size:'3,2 MB',job:'Dach',photo:true,version:1});
-    const tweakStates = [{radius:14,density:.9,accent:'#007aff',mobile:false,appearance:'System'},{radius:18,density:1,accent:'#007aff',mobile:false,appearance:'System'},{radius:14,density:1,accent:'#007aff',mobile:false,appearance:'System'}];
+    const tweakStates = [{radius:14,density:.9,accent:'#007aff',mobile:false,appearance:'System'},{radius:18,density:1,accent:'#007aff',mobile:false,appearance:'System'},{radius:14,density:1,accent:'#007aff',mobile:false,appearance:'System'},{radius:6,density:1,accent:'#0d6efd',mobile:false,appearance:'System'}];
     function restore(saved) {
       const p = saved?.privateContent;
-      if (!p || p.designSet!=='apple' || !Array.isArray(p.views)) return;
+      if (!p || p.designSet!=='apple-bootstrap' || !Array.isArray(p.views)) return;
       p.views.forEach((v,i)=>{if(!states[i])return;if(['production','overview','archive','settings'].includes(v.view))states[i].view=v.view;if(['Dateien','Material','Notizen'].includes(v.tab))states[i].tab=v.tab;if(['Übersicht',...jobs].includes(v.job)){states[i].job=v.job;if(v.job!=='Übersicht'&&!states[i].jobs.includes(v.job))states[i].jobs.push(v.job);}states[i].favorite=saved.modelContent?.uiFavorit===states[i].name;});
     }
     restore(window.openai?.widgetState);
     function persist() {
       const favorite = states.find(s=>s.favorite)?.name || null;
-      window.openai?.setWidgetState?.({modelContent:{uiFavorit:favorite},privateContent:{designSet:'apple',views:states.map(({view,job,tab})=>({view,job,tab}))}})?.catch(()=>{});
+      window.openai?.setWidgetState?.({modelContent:{uiFavorit:favorite},privateContent:{designSet:'apple-bootstrap',views:states.map(({view,job,tab})=>({view,job,tab}))}})?.catch(()=>{});
     }
     function nav(s) {
       return `<aside class="pc-nav"><div class="pc-nav-label">Workspace</div>${[['overview','folder-open','Produktionen'],['archive','archive','Archiv'],['settings','settings-2','Einstellungen']].map(([view,i,label])=>`<button type="button" data-view="${view}" ${s.view===view||(s.view==='production'&&view==='overview')?'aria-current="page"':''}>${icon(i)}${label}</button>`).join('')}${s.name==='Finder'&&s.view==='production'?`<div class="pc-tree"><div class="pc-tree-label">${esc(s.project)}</div>${['Übersicht',...s.jobs].map(job=>`<button type="button" data-job="${esc(job)}" aria-pressed="${s.job===job}">${icon(job==='Übersicht'?'layers':'corner-down-right')}${esc(job)}</button>`).join('')}</div>`:''}<div class="pc-nav-tail">${esc(s.company)}<br>Technik. Gut dokumentiert.</div></aside>`;
@@ -306,7 +353,7 @@
       return `<table class="pc-table"><thead><tr><th>Material</th><th>Menge</th><th>Einheit</th></tr></thead><tbody>${s.materials.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.qty)}</td><td>${esc(m.unit)}</td></tr>`).join('')}</tbody></table><form class="pc-material-form" data-material-form><label class="pc-field">Material<input name="material" required placeholder="z. B. Bodenplatte"></label><label class="pc-field">Menge<input name="qty" required type="number" min="1" value="1"></label><label class="pc-field">Einheit<input name="unit" value="Stk."></label><button class="pc-btn pc-btn-primary" type="submit">${icon('plus')}Hinzufügen</button></form>`;
     }
     function production(s) {
-      return `<div class="pc-breadcrumb"><button type="button" data-view="overview">Produktionen</button><span>/</span><span>${esc(s.project)}</span></div><div class="pc-heading"><div><div class="pc-eyebrow">Stadtverwaltung · Marktplatz</div><h1>${esc(s.project)}</h1><div class="pc-subtitle">22. Nov. – 24. Dez. 2026 · ${s.jobs.length} Unterjobs</div></div><span class="pc-status">In Durchführung</span></div>${s.name==='Finder'?jobBar(s,true):jobBar(s)}${s.name==='Finder'?`<div class="pc-section-title"><h2>${esc(s.job)}</h2><div class="pc-add-wrap"><button type="button" class="pc-btn" data-menu aria-expanded="${s.menu}">${icon('plus')}Gewerk hinzufügen</button><div class="pc-add-menu" ${s.menu?'':'hidden'}>${jobs.filter(job=>!s.jobs.includes(job)).map(job=>`<button type="button" data-addjob="${esc(job)}">${esc(job)}</button>`).join('')||'Alle angelegt'}</div></div></div><div class="pc-console-meta"><span>Weihnachtsmarkt 2026</span><span>Zuletzt geändert: heute</span></div>`:''}<div class="pc-layout"><div class="pc-content"><div class="pc-local-tabs">${['Dateien','Material','Notizen'].map(tab=>`<button type="button" data-tab="${tab}" aria-pressed="${s.tab===tab}">${tab==='Dateien'&&s.name==='Fotos'?'Mediathek':tab}${tab==='Dateien'?' · '+s.files.filter(f=>s.job==='Übersicht'||f.job===s.job).length:''}</button>`).join('')}</div>${s.tab==='Dateien'?files(s):s.tab==='Material'?material(s):`<form class="pc-notes-form" data-notes-form><label class="pc-field">Notizen · ${esc(s.job)}<textarea name="notes">${esc(s.notes)}</textarea></label><div><button type="submit" class="pc-btn pc-btn-primary">Änderungen speichern</button></div></form>`}<p class="pc-feedback" role="status" aria-live="polite">${esc(s.feedback)}</p></div>${s.name==='Finder'?`<aside class="pc-rail"><h3>Produktionsdetails</h3><div class="pc-fact">Veranstaltungsort<strong>Marktplatz</strong></div><div class="pc-fact">Zeitraum<strong>22.11. – 24.12.2026</strong></div><div class="pc-fact">Kunde<strong>Stadtverwaltung</strong></div><div class="pc-fact">Bereich<strong>${esc(s.job)}</strong></div><div class="pc-rail-note"><h3>Notiz</h3><p>${esc(s.notes)}</p><button type="button" class="pc-job" data-tab="Notizen">${icon('pencil')}Bearbeiten</button></div></aside>`:''}</div>`;
+      return `<div class="pc-breadcrumb"><button type="button" data-view="overview">Produktionen</button><span>/</span><span>${esc(s.project)}</span></div><div class="pc-heading"><div><div class="pc-eyebrow">Stadtverwaltung · Marktplatz</div><h1>${esc(s.project)}</h1><div class="pc-subtitle">22. Nov. – 24. Dez. 2026 · ${s.jobs.length} Unterjobs</div></div><span class="pc-status">In Durchführung</span></div>${s.name==='Finder'?jobBar(s,true):jobBar(s)}${s.name==='Finder'?`<div class="pc-section-title"><h2>${esc(s.job)}</h2><div class="pc-add-wrap"><button type="button" class="pc-btn" data-menu aria-expanded="${s.menu}">${icon('plus')}Gewerk hinzufügen</button><div class="pc-add-menu" ${s.menu?'':'hidden'}>${jobs.filter(job=>!s.jobs.includes(job)).map(job=>`<button type="button" data-addjob="${esc(job)}">${esc(job)}</button>`).join('')||'Alle angelegt'}</div></div></div><div class="pc-console-meta"><span>Weihnachtsmarkt 2026</span><span>Zuletzt geändert: heute</span></div>`:''}<div class="pc-layout"><div class="pc-content"><div class="pc-local-tabs">${['Dateien','Material','Notizen'].map(tab=>`<button type="button" data-tab="${tab}" aria-pressed="${s.tab===tab}">${tab==='Dateien'&&s.name==='Fotos'?'Mediathek':tab}${tab==='Dateien'?' · '+s.files.filter(f=>s.job==='Übersicht'||f.job===s.job).length:''}</button>`).join('')}</div>${s.tab==='Dateien'?files(s):s.tab==='Material'?material(s):`<form class="pc-notes-form" data-notes-form><label class="pc-field">Notizen · ${esc(s.job)}<textarea name="notes">${esc(s.notes)}</textarea></label><div><button type="submit" class="pc-btn pc-btn-primary">Änderungen speichern</button></div></form>`}<p class="pc-feedback" role="status" aria-live="polite">${esc(s.feedback)}</p></div>${s.name==='Finder'||s.name==='Bootstrap'?`<aside class="pc-rail"><h3>Produktionsdetails</h3><div class="pc-fact">Veranstaltungsort<strong>Marktplatz</strong></div><div class="pc-fact">Zeitraum<strong>22.11. – 24.12.2026</strong></div><div class="pc-fact">Kunde<strong>Stadtverwaltung</strong></div><div class="pc-fact">Bereich<strong>${esc(s.job)}</strong></div><div class="pc-rail-note"><h3>Notiz</h3><p>${esc(s.notes)}</p><button type="button" class="pc-job" data-tab="Notizen">${icon('pencil')}Bearbeiten</button></div></aside>`:''}</div>`;
     }
     function overview(s, archive=false) {
       const names=archive?['Sommerbühne 2026']:['Weihnachtsmarkt 2026','Jahresabschluss 2026'];
@@ -321,7 +368,7 @@
     }
     function render(i) {
       const s=states[i],el=root.querySelector('#pc-'+s.name.toLowerCase());
-      el.innerHTML=`<header class="pc-top">${s.name==='Finder'?'<span class="pc-traffic" aria-hidden="true"><span></span><span></span><span></span></span>':''}<div class="pc-brand"><span class="pc-mark">${icon('cloud')}</span>Production Cloud</div><div class="pc-top-right"><span>${esc(s.company)}</span><span class="pc-demo-label">UI-Demo</span><span class="pc-avatar" aria-label="Demo-Profil">TE</span></div></header><div class="pc-shell">${nav(s)}<main class="pc-main">${s.view==='production'?production(s):s.view==='settings'?settings(s):overview(s,s.view==='archive')}</main></div><footer class="pc-footer"><span>${s.name==='Finder'?'macOS · Seitenleiste · kompakte Dateiliste':s.name==='Dateien'?'iPadOS · klare Flächen · Dateisymbole':'Fotos · Mediathek · großzügige Vorschauen'}</span><button type="button" class="pc-btn" data-favorite aria-pressed="${s.favorite}">${icon(s.favorite?'check':'bookmark')}${s.favorite?'Als Favorit vorgemerkt':'Diesen Stil vormerken'}</button></footer>${overlay(s)}`;
+      el.innerHTML=`<header class="pc-top">${s.name==='Finder'?'<span class="pc-traffic" aria-hidden="true"><span></span><span></span><span></span></span>':''}<div class="pc-brand"><span class="pc-mark">${icon('cloud')}</span>Production Cloud</div><div class="pc-top-right"><span>${esc(s.company)}</span><span class="pc-demo-label">UI-Demo</span><span class="pc-avatar" aria-label="Demo-Profil">TE</span></div></header><div class="pc-shell">${nav(s)}<main class="pc-main">${s.view==='production'?production(s):s.view==='settings'?settings(s):overview(s,s.view==='archive')}</main></div><footer class="pc-footer"><span>${s.name==='Bootstrap'?'Bootstrap · Navbar · Karten · Formulare':s.name==='Finder'?'macOS · Seitenleiste · kompakte Dateiliste':s.name==='Dateien'?'iPadOS · klare Flächen · Dateisymbole':'Fotos · Mediathek · großzügige Vorschauen'}</span><button type="button" class="pc-btn" data-favorite aria-pressed="${s.favorite}">${icon(s.favorite?'check':'bookmark')}${s.favorite?'Als Favorit vorgemerkt':'Diesen Stil vormerken'}</button></footer>${overlay(s)}`;
       applyTweaks(i);
       if(s.preview!==null){el.querySelectorAll('.pc-top,.pc-shell,.pc-footer').forEach(node=>{node.inert=true;});el.querySelector('[data-close]')?.focus();}
       if(globalThis.lucide)lucide.createIcons({attrs:{width:16,height:16}});
