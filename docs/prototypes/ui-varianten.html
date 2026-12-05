@@ -1,8 +1,8 @@
 <div id="pc-ui-lab">
   <div class="viz-carousel" aria-label="UI-Entwürfe für Production Cloud" data-previous-label="Vorheriger Entwurf" data-next-label="Nächster Entwurf">
-    <section data-variant="Studio" aria-label="Studio: ruhiger Workspace"><div id="pc-studio" class="pc-app pc-studio" aria-label="Studio-Design"></div></section>
-    <section data-variant="Regie" aria-label="Regie: kompakte technische Oberfläche" hidden><div id="pc-regie" class="pc-app pc-regie" aria-label="Regie-Design"></div></section>
-    <section data-variant="Galerie" aria-label="Galerie: bildbetonte Projektablage" hidden><div id="pc-galerie" class="pc-app pc-galerie" aria-label="Galerie-Design"></div></section>
+    <section data-variant="Finder" aria-label="Finder: macOS-inspirierter Workspace"><div id="pc-finder" class="pc-app pc-finder" aria-label="Finder-Design"></div></section>
+    <section data-variant="Dateien" aria-label="Dateien: iPad-inspirierte Dateiablage" hidden><div id="pc-dateien" class="pc-app pc-dateien" aria-label="Dateien-Design"></div></section>
+    <section data-variant="Fotos" aria-label="Fotos: Apple-Fotos-inspirierte Galerie" hidden><div id="pc-fotos" class="pc-app pc-fotos" aria-label="Fotos-Design"></div></section>
   </div>
   <style>
     #pc-ui-lab{width:100%;color-scheme:light dark}
@@ -104,36 +104,36 @@
     #pc-ui-lab .pc-preview-paper hr{border:0;border-top:1px solid var(--pc-line);margin:0}
     #pc-ui-lab .pc-overlay-bottom{margin-top:20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     #pc-ui-lab .pc-mobile-job{display:none}
-    #pc-ui-lab .pc-regie{--pc-bg:light-dark(#1a2025,#13191d);--pc-paper:light-dark(#222a30,#1b2328);--pc-ink:light-dark(#ebf0f0,#ebf0f0);--pc-muted:light-dark(#a6b4bc,#a6b4bc);--pc-line:light-dark(#3c4850,#354249);--pc-soft:light-dark(#313c43,#2a373e);--pc-accent:#e3b664;--pc-on-accent:#1b211f;--pc-radius:5px}
-    #pc-ui-lab .pc-regie .pc-mobile-job .pc-add-wrap{display:none}
-    #pc-ui-lab .pc-regie .pc-top{padding:13px 18px}
-    #pc-ui-lab .pc-regie .pc-brand{font-family:ui-monospace,monospace;letter-spacing:-.04em}
-    #pc-ui-lab .pc-regie .pc-shell{grid-template-columns:202px minmax(0,1fr)}
-    #pc-ui-lab .pc-regie .pc-nav{padding:18px 10px;background:var(--pc-bg)}
-    #pc-ui-lab .pc-regie .pc-nav button{border-radius:3px}
+    #pc-ui-lab .pc-dateien{--pc-bg:light-dark(#1a2025,#13191d);--pc-paper:light-dark(#222a30,#1b2328);--pc-ink:light-dark(#ebf0f0,#ebf0f0);--pc-muted:light-dark(#a6b4bc,#a6b4bc);--pc-line:light-dark(#3c4850,#354249);--pc-soft:light-dark(#313c43,#2a373e);--pc-accent:#e3b664;--pc-on-accent:#1b211f;--pc-radius:5px}
+    #pc-ui-lab .pc-dateien .pc-mobile-job .pc-add-wrap{display:none}
+    #pc-ui-lab .pc-dateien .pc-top{padding:13px 18px}
+    #pc-ui-lab .pc-dateien .pc-brand{font-family:ui-monospace,monospace;letter-spacing:-.04em}
+    #pc-ui-lab .pc-dateien .pc-shell{grid-template-columns:202px minmax(0,1fr)}
+    #pc-ui-lab .pc-dateien .pc-nav{padding:18px 10px;background:var(--pc-bg)}
+    #pc-ui-lab .pc-dateien .pc-nav button{border-radius:3px}
     #pc-ui-lab .pc-tree{margin-top:24px;border-top:1px solid var(--pc-line);padding-top:18px}
     #pc-ui-lab .pc-tree-label{font-size:11px;font-weight:500;padding:0 9px 11px}
     #pc-ui-lab .pc-tree button{width:100%;font-family:ui-monospace,monospace;font-size:11px;padding:9px 8px}
     #pc-ui-lab .pc-tree button[aria-pressed=true]{background:var(--pc-soft);color:var(--pc-accent)}
-    #pc-ui-lab .pc-regie .pc-heading h1{font-size:22px;font-family:ui-monospace,monospace;letter-spacing:-.055em}
-    #pc-ui-lab .pc-regie .pc-heading{margin-bottom:22px}
-    #pc-ui-lab .pc-regie .pc-layout{grid-template-columns:minmax(0,1fr)}
-    #pc-ui-lab .pc-regie .pc-file-list{border-radius:3px}
-    #pc-ui-lab .pc-regie .pc-file{padding:calc(var(--pc-step) * .68)}
-    #pc-ui-lab .pc-regie .pc-file-name{font-family:ui-monospace,monospace;font-size:11px}
-    #pc-ui-lab .pc-regie .pc-file-meta{display:inline;margin:0 10px 0 0}
-    #pc-ui-lab .pc-regie .pc-section-title{border-bottom:1px solid var(--pc-line);padding-bottom:13px}
+    #pc-ui-lab .pc-dateien .pc-heading h1{font-size:22px;font-family:ui-monospace,monospace;letter-spacing:-.055em}
+    #pc-ui-lab .pc-dateien .pc-heading{margin-bottom:22px}
+    #pc-ui-lab .pc-dateien .pc-layout{grid-template-columns:minmax(0,1fr)}
+    #pc-ui-lab .pc-dateien .pc-file-list{border-radius:3px}
+    #pc-ui-lab .pc-dateien .pc-file{padding:calc(var(--pc-step) * .68)}
+    #pc-ui-lab .pc-dateien .pc-file-name{font-family:ui-monospace,monospace;font-size:11px}
+    #pc-ui-lab .pc-dateien .pc-file-meta{display:inline;margin:0 10px 0 0}
+    #pc-ui-lab .pc-dateien .pc-section-title{border-bottom:1px solid var(--pc-line);padding-bottom:13px}
     #pc-ui-lab .pc-console-meta{display:flex;gap:20px;flex-wrap:wrap;font-size:11px;color:var(--pc-muted);padding:13px 0 18px}
-    #pc-ui-lab .pc-galerie{--pc-bg:light-dark(#f6f3ed,#201e19);--pc-paper:light-dark(#fffcf6,#2a271f);--pc-ink:light-dark(#3b382e,#eee8dc);--pc-muted:light-dark(#777363,#bcb3a1);--pc-line:light-dark(#ded9cb,#494333);--pc-soft:light-dark(#ede6d9,#393326);--pc-accent:#8c6240;--pc-on-accent:light-dark(#fff,#14231b);--pc-radius:14px}
-    #pc-ui-lab .pc-galerie .pc-shell{display:block}
-    #pc-ui-lab .pc-galerie .pc-nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--pc-line);padding:8px 20px;flex-wrap:wrap}
-    #pc-ui-lab .pc-galerie .pc-nav-label,#pc-ui-lab .pc-galerie .pc-nav-tail{display:none}
-    #pc-ui-lab .pc-galerie .pc-main{padding:25px 28px}
-    #pc-ui-lab .pc-galerie .pc-heading h1{font-family:Georgia,serif;font-size:31px;font-weight:400;letter-spacing:-.035em}
-    #pc-ui-lab .pc-galerie .pc-layout{grid-template-columns:minmax(0,1fr)}
-    #pc-ui-lab .pc-galerie .pc-jobs{border:0;gap:8px;margin-bottom:18px;padding-bottom:0}
-    #pc-ui-lab .pc-galerie .pc-job{border-color:var(--pc-line);border-radius:20px;background:var(--pc-paper)}
-    #pc-ui-lab .pc-galerie .pc-job[aria-pressed=true]{background:var(--pc-ink);border-color:var(--pc-ink);color:var(--pc-paper)}
+    #pc-ui-lab .pc-fotos{--pc-bg:light-dark(#f6f3ed,#201e19);--pc-paper:light-dark(#fffcf6,#2a271f);--pc-ink:light-dark(#3b382e,#eee8dc);--pc-muted:light-dark(#777363,#bcb3a1);--pc-line:light-dark(#ded9cb,#494333);--pc-soft:light-dark(#ede6d9,#393326);--pc-accent:#8c6240;--pc-on-accent:light-dark(#fff,#14231b);--pc-radius:14px}
+    #pc-ui-lab .pc-fotos .pc-shell{display:block}
+    #pc-ui-lab .pc-fotos .pc-nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--pc-line);padding:8px 20px;flex-wrap:wrap}
+    #pc-ui-lab .pc-fotos .pc-nav-label,#pc-ui-lab .pc-fotos .pc-nav-tail{display:none}
+    #pc-ui-lab .pc-fotos .pc-main{padding:25px 28px}
+    #pc-ui-lab .pc-fotos .pc-heading h1{font-family:Georgia,serif;font-size:31px;font-weight:400;letter-spacing:-.035em}
+    #pc-ui-lab .pc-fotos .pc-layout{grid-template-columns:minmax(0,1fr)}
+    #pc-ui-lab .pc-fotos .pc-jobs{border:0;gap:8px;margin-bottom:18px;padding-bottom:0}
+    #pc-ui-lab .pc-fotos .pc-job{border-color:var(--pc-line);border-radius:20px;background:var(--pc-paper)}
+    #pc-ui-lab .pc-fotos .pc-job[aria-pressed=true]{background:var(--pc-ink);border-color:var(--pc-ink);color:var(--pc-paper)}
     #pc-ui-lab .pc-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     #pc-ui-lab .pc-photo-grid .pc-file{display:flex;flex-direction:column;align-items:stretch;border:1px solid var(--pc-line);border-radius:var(--pc-radius);padding:0;background:var(--pc-paper);overflow:clip;gap:0}
     #pc-ui-lab .pc-photo-grid .pc-file-copy{padding:11px 12px;flex:initial}
@@ -142,10 +142,10 @@
     #pc-ui-lab .pc-photo-grid .pc-file:has(.pc-file-type){flex-direction:row;align-items:center;padding:11px;gap:8px}
     #pc-ui-lab .pc-photo-grid .pc-file:has(.pc-file-type) .pc-file-copy{padding:0}
     #pc-ui-lab .pc-photo-grid .pc-file-version{display:none}
-    #pc-ui-lab .pc-galerie .pc-local-tabs{gap:22px}
-    #pc-ui-lab .pc-galerie .pc-project{padding:0;overflow:clip}
-    #pc-ui-lab .pc-galerie .pc-project .pc-scene{height:130px}
-    #pc-ui-lab .pc-galerie .pc-project-copy{padding:17px}
+    #pc-ui-lab .pc-fotos .pc-local-tabs{gap:22px}
+    #pc-ui-lab .pc-fotos .pc-project{padding:0;overflow:clip}
+    #pc-ui-lab .pc-fotos .pc-project .pc-scene{height:130px}
+    #pc-ui-lab .pc-fotos .pc-project-copy{padding:17px}
     #pc-ui-lab .pc-phone{max-width:390px;margin:0 auto}
     #pc-ui-lab .pc-phone .pc-shell{display:block}
     #pc-ui-lab .pc-phone .pc-nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--pc-line);padding:8px;flex-wrap:wrap}
@@ -161,18 +161,18 @@
     #pc-ui-lab .pc-phone .pc-material-form button{grid-column:1/-1}
     @media(max-width:720px){
       #pc-ui-lab [data-variant]{min-height:1000px}
-      #pc-ui-lab .pc-shell,#pc-ui-lab .pc-regie .pc-shell{grid-template-columns:minmax(0,1fr)}
+      #pc-ui-lab .pc-shell,#pc-ui-lab .pc-dateien .pc-shell{grid-template-columns:minmax(0,1fr)}
       #pc-ui-lab .pc-nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--pc-line);padding:8px 12px;flex-wrap:wrap}
       #pc-ui-lab .pc-nav-label,#pc-ui-lab .pc-nav-tail,#pc-ui-lab .pc-tree{display:none}
       #pc-ui-lab .pc-layout{grid-template-columns:minmax(0,1fr)}
       #pc-ui-lab .pc-rail{display:none}
       #pc-ui-lab .pc-mobile-job{display:flex}
-      #pc-ui-lab .pc-main,#pc-ui-lab .pc-galerie .pc-main{padding:18px 16px}
+      #pc-ui-lab .pc-main,#pc-ui-lab .pc-fotos .pc-main{padding:18px 16px}
       #pc-ui-lab .pc-top{padding:15px 16px}
     }
     @media(max-width:440px){
       #pc-ui-lab .pc-photo-grid .pc-thumb{height:100px}
-      #pc-ui-lab .pc-heading h1,#pc-ui-lab .pc-galerie .pc-heading h1{font-size:24px}
+      #pc-ui-lab .pc-heading h1,#pc-ui-lab .pc-fotos .pc-heading h1{font-size:24px}
       #pc-ui-lab .pc-photo-grid,#pc-ui-lab .pc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
       #pc-ui-lab .pc-cards{grid-template-columns:minmax(0,1fr)}
       #pc-ui-lab .pc-material-form{grid-template-columns:minmax(0,1fr) 54px 60px}
@@ -183,11 +183,83 @@
       #pc-ui-lab .pc-top-right>span:not(.pc-demo-label){display:none}
     }
     @media(pointer:coarse){#pc-ui-lab .pc-app button{min-height:44px}#pc-ui-lab .pc-app input,#pc-ui-lab .pc-app textarea{font-size:16px;min-height:44px}}
+
+    /* Apple-inspired concepts: system typography, neutral chrome, blue accents. */
+    #pc-ui-lab .pc-app{--pc-bg:light-dark(#fff,#1c1c1e);--pc-paper:light-dark(#fff,#242426);--pc-ink:light-dark(#1d1d1f,#f5f5f7);--pc-muted:light-dark(#6e6e73,#a6a6ad);--pc-line:light-dark(#dedee2,#3a3a3c);--pc-soft:light-dark(#f2f2f7,#313134);--pc-on-accent:light-dark(#fff,#0c2040);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;box-shadow:0 12px 36px #00000012;letter-spacing:-.012em}
+    #pc-ui-lab .pc-app .pc-top{background:light-dark(#f6f6f8,#29292b);padding:14px 20px;gap:12px;min-height:60px}
+    #pc-ui-lab .pc-brand{font-size:13px;font-family:inherit;font-weight:600;letter-spacing:-.025em}
+    #pc-ui-lab .pc-mark{width:26px;height:26px;border-radius:7px;background:var(--pc-accent);color:var(--pc-on-accent)}
+    #pc-ui-lab .pc-traffic{display:flex;gap:7px;align-items:center;margin-right:8px}
+    #pc-ui-lab .pc-traffic>span{width:11px;height:11px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 1px #00000012}
+    #pc-ui-lab .pc-traffic>span:nth-child(2){background:#febc2e}#pc-ui-lab .pc-traffic>span:nth-child(3){background:#28c840}
+    #pc-ui-lab .pc-app .pc-nav{background:light-dark(#f1f1f4,#242426);border-right:1px solid var(--pc-line);padding:20px 10px}
+    #pc-ui-lab .pc-nav-label{font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;padding:0 10px 9px}
+    #pc-ui-lab .pc-app .pc-nav button{border-radius:7px;font-size:12px;padding:8px 10px;font-family:inherit;color:var(--pc-ink)}
+    #pc-ui-lab .pc-app .pc-nav button>.pc-icon{color:var(--pc-accent)}
+    #pc-ui-lab .pc-app .pc-nav button[aria-current=page]{background:light-dark(#dedee5,#3b3b40);font-weight:500}
+    #pc-ui-lab .pc-app .pc-tree{margin-top:22px;border:0;padding-top:0}
+    #pc-ui-lab .pc-app .pc-tree-label{font-size:11px;color:var(--pc-muted);font-weight:600}
+    #pc-ui-lab .pc-app .pc-tree button[aria-pressed=true]{background:var(--pc-accent);color:var(--pc-on-accent)}
+    #pc-ui-lab .pc-app .pc-tree button[aria-pressed=true]>.pc-icon{color:inherit}
+    #pc-ui-lab .pc-app .pc-heading h1{font-family:inherit;font-size:25px;font-weight:650;letter-spacing:-.045em}
+    #pc-ui-lab .pc-app .pc-eyebrow{text-transform:none;letter-spacing:0;font-size:11px}
+    #pc-ui-lab .pc-status{color:light-dark(#248a3d,#77d48d);background:light-dark(#eaf5ec,#233729);font-size:10px;font-weight:500}
+    #pc-ui-lab .pc-app .pc-btn{border-radius:7px;padding:7px 10px;background:var(--pc-paper);box-shadow:0 1px 2px #00000008;font-size:11px}
+    #pc-ui-lab .pc-app .pc-btn-primary{background:var(--pc-accent);color:var(--pc-on-accent)}
+    #pc-ui-lab .pc-app .pc-local-tabs{display:inline-flex;max-width:100%;gap:2px;border:0;border-radius:8px;background:var(--pc-soft);padding:3px;margin-bottom:18px;flex-wrap:wrap}
+    #pc-ui-lab .pc-app .pc-local-tabs button{border:0;border-radius:6px;padding:5px 12px;font-size:11px}
+    #pc-ui-lab .pc-app .pc-local-tabs button[aria-pressed=true]{background:var(--pc-paper);box-shadow:0 1px 4px #0002;color:var(--pc-ink);font-weight:500}
+    #pc-ui-lab .pc-app .pc-file-list{border:0;border-radius:0;background:transparent}
+    #pc-ui-lab .pc-app .pc-file{border:0;border-radius:5px;padding:9px 8px}
+    #pc-ui-lab .pc-finder .pc-file:nth-child(odd){background:var(--pc-soft)}
+    #pc-ui-lab .pc-app .pc-file-name{font-family:inherit;font-size:12px;font-weight:400}
+    #pc-ui-lab .pc-app .pc-file-meta{display:block;font-size:10px;margin-top:3px}
+    #pc-ui-lab .pc-app .pc-file-type{color:var(--pc-accent);background:var(--pc-paper);border:1px solid var(--pc-line);box-shadow:0 1px 3px #0000000a}
+    #pc-ui-lab .pc-columns{display:flex;justify-content:space-between;font-size:10px;color:var(--pc-muted);padding:8px;border-top:1px solid var(--pc-line);border-bottom:1px solid var(--pc-line);margin-bottom:4px}
+    #pc-ui-lab .pc-finder .pc-shell{grid-template-columns:175px minmax(0,1fr)}
+    #pc-ui-lab .pc-finder .pc-heading{margin-bottom:18px}
+    #pc-ui-lab .pc-finder .pc-section-title{margin-bottom:4px}
+    #pc-ui-lab .pc-finder .pc-section-title h2{font-size:14px}
+    #pc-ui-lab .pc-finder .pc-console-meta{padding:9px 0 16px;font-size:10px;gap:14px}
+    #pc-ui-lab .pc-finder .pc-mobile-job .pc-add-wrap{display:none}
+    #pc-ui-lab .pc-app .pc-rail h3{font-size:11px;text-transform:none;letter-spacing:0;font-weight:600}
+    #pc-ui-lab .pc-app .pc-footer{background:var(--pc-soft);padding:11px 20px}
+    #pc-ui-lab .pc-dateien .pc-shell{grid-template-columns:175px minmax(0,1fr)}
+    #pc-ui-lab .pc-dateien .pc-layout{grid-template-columns:minmax(0,1fr)}
+    #pc-ui-lab .pc-dateien .pc-heading h1{font-size:29px;font-weight:700}
+    #pc-ui-lab .pc-dateien .pc-jobs{border:0;gap:6px}
+    #pc-ui-lab .pc-dateien .pc-job[aria-pressed=true]{color:var(--pc-accent);background:var(--pc-soft);border-color:transparent}
+    #pc-ui-lab .pc-ipad-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 14px;padding:10px 0 16px}
+    #pc-ui-lab .pc-ipad-grid .pc-file{display:flex;flex-direction:column;text-align:center;align-items:center;padding:0;gap:9px;background:transparent}
+    #pc-ui-lab .pc-ipad-grid .pc-file:hover .pc-file-copy{color:var(--pc-accent)}
+    #pc-ui-lab .pc-ipad-grid .pc-file-copy{width:100%;flex:initial}
+    #pc-ui-lab .pc-ipad-grid .pc-file-type{width:70px;height:88px;border-radius:6px 16px 6px 6px;font-size:14px;font-weight:600;background:linear-gradient(145deg,var(--pc-paper),var(--pc-soft));box-shadow:0 3px 8px #0000000c}
+    #pc-ui-lab .pc-ipad-grid .pc-thumb{width:96px;height:88px;border-radius:7px;box-shadow:0 3px 8px #0002}
+    #pc-ui-lab .pc-ipad-grid .pc-file-version{display:none}
+    #pc-ui-lab .pc-fotos .pc-main{padding:24px}
+    #pc-ui-lab .pc-fotos .pc-nav{padding:8px 16px;background:var(--pc-paper);border-right:0}
+    #pc-ui-lab .pc-fotos .pc-heading h1{font-family:inherit;font-size:29px;font-weight:700}
+    #pc-ui-lab .pc-fotos .pc-jobs{gap:4px}
+    #pc-ui-lab .pc-fotos .pc-job{border:0;border-radius:18px;background:transparent}
+    #pc-ui-lab .pc-fotos .pc-job[aria-pressed=true]{background:var(--pc-accent);color:var(--pc-on-accent)}
+    #pc-ui-lab .pc-apple-photos{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;border-radius:9px;overflow:clip}
+    #pc-ui-lab .pc-apple-photos .pc-file{padding:0!important;border:0;border-radius:0;position:relative;background:var(--pc-soft)}
+    #pc-ui-lab .pc-apple-photos .pc-thumb{width:100%;height:166px;display:block;border-radius:0}
+    #pc-ui-lab .pc-apple-photos .pc-file-copy{padding:7px 9px;background:var(--pc-paper);border-right:1px solid var(--pc-line)}
+    #pc-ui-lab .pc-apple-photos .pc-file-name{font-size:10px}#pc-ui-lab .pc-apple-photos .pc-file-meta{font-size:10px}
+    #pc-ui-lab .pc-apple-photos .pc-file:nth-child(2n) .pc-scene{background:linear-gradient(140deg,#4d545e,#2b3646 60%,#263d3d)}
+    #pc-ui-lab .pc-apple-photos .pc-file:nth-child(3n) .pc-scene{background:linear-gradient(150deg,#1c2338,#19242b)}
+    #pc-ui-lab .pc-document-strips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+    #pc-ui-lab .pc-document-strips .pc-file{background:var(--pc-soft);border-radius:9px;padding:10px}
+    #pc-ui-lab .pc-preview{border-radius:12px;background:light-dark(#f5f5f7,#171719)}
+    #pc-ui-lab .pc-phone .pc-shell{display:block}
+    @media(max-width:720px){#pc-ui-lab .pc-finder .pc-shell,#pc-ui-lab .pc-dateien .pc-shell{display:block}#pc-ui-lab .pc-app .pc-nav{padding:8px;flex-direction:row;border-right:0}#pc-ui-lab .pc-app .pc-main{padding:18px 14px}#pc-ui-lab .pc-app .pc-layout{grid-template-columns:minmax(0,1fr)}#pc-ui-lab .pc-app .pc-top{padding:12px}#pc-ui-lab .pc-traffic{gap:5px;margin-right:0}#pc-ui-lab .pc-traffic>span{width:9px;height:9px}#pc-ui-lab .pc-apple-photos{grid-template-columns:repeat(2,minmax(0,1fr))}#pc-ui-lab .pc-apple-photos .pc-thumb{height:120px}}
+    @media(max-width:440px){#pc-ui-lab .pc-ipad-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#pc-ui-lab .pc-document-strips{grid-template-columns:minmax(0,1fr)}#pc-ui-lab .pc-app .pc-heading h1{font-size:23px}#pc-ui-lab .pc-top-right .pc-avatar{display:none}}
   </style>
   <script>
   (() => {
     const root = document.getElementById('pc-ui-lab');
-    const variants = ['Studio', 'Regie', 'Galerie'];
+    const variants = ['Finder', 'Dateien', 'Fotos'];
     const jobs = ['Dach', 'Beschallung', 'Licht', 'Rigging', 'Video', 'Funk & Frequenzen'];
     const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const icon = name => `<i class="pc-icon" data-lucide="${name}" aria-hidden="true"></i>`;
@@ -204,36 +276,41 @@
       {name:'Frequenzkoordination.pdf',type:'PDF',size:'180 KB',job:'Übersicht',version:1}
     ];
     const states = variants.map(name => ({name,project:'Weihnachtsmarkt 2026',view:'production',job:'Dach',tab:'Dateien',jobs:jobs.slice(0,3),files:defaults.map((file,id)=>({...file,id})),materials:[{name:'Traverse 2 m',qty:'12',unit:'Stk.'},{name:'Traversenlift',qty:'4',unit:'Stk.'},{name:'Safety 5 mm',qty:'24',unit:'Stk.'}],notes:'Aufbau über den südlichen Zugang. Zufahrt ab 07:00 Uhr. Finale Anschlagpunkte mit der Marktleitung abstimmen.',company:'Deine Firma',menu:false,preview:null,versionView:false,feedback:'',favorite:false}));
-    const tweakStates = [{radius:12,density:1,accent:'#26765b',mobile:false},{radius:5,density:.9,accent:'#e3b664',mobile:false},{radius:14,density:1,accent:'#8c6240',mobile:false}];
+    states[2].files.push({id:10,name:'Aufbau_West.jpg',type:'JPG',size:'2,6 MB',job:'Dach',photo:true,version:1},{id:11,name:'Bühne_Abend.jpg',type:'JPG',size:'3,2 MB',job:'Dach',photo:true,version:1});
+    const tweakStates = [{radius:14,density:.9,accent:'#007aff',mobile:false,appearance:'System'},{radius:18,density:1,accent:'#007aff',mobile:false,appearance:'System'},{radius:14,density:1,accent:'#007aff',mobile:false,appearance:'System'}];
     function restore(saved) {
       const p = saved?.privateContent;
-      if (!p || !Array.isArray(p.views)) return;
+      if (!p || p.designSet!=='apple' || !Array.isArray(p.views)) return;
       p.views.forEach((v,i)=>{if(!states[i])return;if(['production','overview','archive','settings'].includes(v.view))states[i].view=v.view;if(['Dateien','Material','Notizen'].includes(v.tab))states[i].tab=v.tab;if(['Übersicht',...jobs].includes(v.job)){states[i].job=v.job;if(v.job!=='Übersicht'&&!states[i].jobs.includes(v.job))states[i].jobs.push(v.job);}states[i].favorite=saved.modelContent?.uiFavorit===states[i].name;});
     }
     restore(window.openai?.widgetState);
     function persist() {
       const favorite = states.find(s=>s.favorite)?.name || null;
-      window.openai?.setWidgetState?.({modelContent:{uiFavorit:favorite},privateContent:{views:states.map(({view,job,tab})=>({view,job,tab}))}})?.catch(()=>{});
+      window.openai?.setWidgetState?.({modelContent:{uiFavorit:favorite},privateContent:{designSet:'apple',views:states.map(({view,job,tab})=>({view,job,tab}))}})?.catch(()=>{});
     }
     function nav(s) {
-      return `<aside class="pc-nav"><div class="pc-nav-label">Workspace</div>${[['overview','folder-open','Produktionen'],['archive','archive','Archiv'],['settings','settings-2','Einstellungen']].map(([view,i,label])=>`<button type="button" data-view="${view}" ${s.view===view||(s.view==='production'&&view==='overview')?'aria-current="page"':''}>${icon(i)}${label}</button>`).join('')}${s.name==='Regie'&&s.view==='production'?`<div class="pc-tree"><div class="pc-tree-label">${esc(s.project)}</div>${['Übersicht',...s.jobs].map(job=>`<button type="button" data-job="${esc(job)}" aria-pressed="${s.job===job}">${icon(job==='Übersicht'?'layers':'corner-down-right')}${esc(job)}</button>`).join('')}</div>`:''}<div class="pc-nav-tail">${esc(s.company)}<br>Technik. Gut dokumentiert.</div></aside>`;
+      return `<aside class="pc-nav"><div class="pc-nav-label">Workspace</div>${[['overview','folder-open','Produktionen'],['archive','archive','Archiv'],['settings','settings-2','Einstellungen']].map(([view,i,label])=>`<button type="button" data-view="${view}" ${s.view===view||(s.view==='production'&&view==='overview')?'aria-current="page"':''}>${icon(i)}${label}</button>`).join('')}${s.name==='Finder'&&s.view==='production'?`<div class="pc-tree"><div class="pc-tree-label">${esc(s.project)}</div>${['Übersicht',...s.jobs].map(job=>`<button type="button" data-job="${esc(job)}" aria-pressed="${s.job===job}">${icon(job==='Übersicht'?'layers':'corner-down-right')}${esc(job)}</button>`).join('')}</div>`:''}<div class="pc-nav-tail">${esc(s.company)}<br>Technik. Gut dokumentiert.</div></aside>`;
     }
     function jobBar(s, mobileOnly=false) {
       return `<div class="pc-jobs ${mobileOnly?'pc-mobile-job':''}">${['Übersicht',...s.jobs].map(job=>`<button type="button" class="pc-job" data-job="${esc(job)}" aria-pressed="${s.job===job}">${esc(job)}</button>`).join('')}<div class="pc-add-wrap"><button type="button" class="pc-btn" data-menu aria-expanded="${s.menu}">${icon('plus')}Gewerk</button><div class="pc-add-menu" ${s.menu?'':'hidden'}>${jobs.filter(job=>!s.jobs.includes(job)).map(job=>`<button type="button" data-addjob="${esc(job)}">${esc(job)}</button>`).join('')||'<span>Alle Gewerke angelegt</span>'}</div></div></div>`;
     }
+    function fileCard(f){return `<button type="button" class="pc-file" data-file="${f.id}" aria-label="${esc(f.name)} öffnen">${f.photo?`<span class="pc-thumb pc-scene ${f.job==='Licht'?'pc-scene-light':''}" role="img" aria-label="Illustration: Veranstaltungstechnik"></span>`:`<span class="pc-file-type">${esc(f.type)}</span>`}<span class="pc-file-copy"><span class="pc-file-name">${esc(f.name)}</span><span class="pc-file-meta">${esc(f.size)} · ${f.photo?'Foto':'Dokument'}</span></span><span class="pc-file-version">v${f.version}</span></button>`;}
     function files(s) {
-      const list=s.files.filter(f=>s.job==='Übersicht'||f.job===s.job);if(s.name==='Galerie')list.sort((a,b)=>Number(Boolean(b.photo))-Number(Boolean(a.photo)));
-      return `<div class="${s.name==='Galerie'?'pc-photo-grid':'pc-file-list'}">${list.map(f=>`<button type="button" class="pc-file" data-file="${f.id}" aria-label="${esc(f.name)} öffnen">${f.photo?`<span class="pc-thumb pc-scene ${f.job==='Licht'?'pc-scene-light':''}" role="img" aria-label="Illustration: Veranstaltungstechnik"></span>`:`<span class="pc-file-type">${esc(f.type)}</span>`}<span class="pc-file-copy"><span class="pc-file-name">${esc(f.name)}</span><span class="pc-file-meta">${esc(f.size)} · ${f.photo?'Foto':'Dokument'}${s.name==='Galerie'?' · v'+f.version:''}</span></span><span class="pc-file-version">v${f.version}</span></button>`).join('')||'<p class="pc-subtitle">Noch keine Dateien in diesem Unterjob.</p>'}</div><button type="button" class="pc-drop" data-demo-upload>${icon('upload')}Dateien ablegen oder hinzufügen</button>`;
+      const list=s.files.filter(f=>s.job==='Übersicht'||f.job===s.job);
+      let content;
+      if(s.name==='Fotos')content=`<div class="pc-photo-grid pc-apple-photos">${list.filter(f=>f.photo).map(fileCard).join('')}</div><div class="pc-document-strips">${list.filter(f=>!f.photo).map(fileCard).join('')}</div>`;
+      else content=`${s.name==='Finder'?'<div class="pc-columns"><span>Name</span><span>Version</span></div>':''}<div class="${s.name==='Dateien'?'pc-ipad-grid':'pc-file-list'}">${list.map(fileCard).join('')||'<p class="pc-subtitle">Noch keine Dateien in diesem Unterjob.</p>'}</div>`;
+      return content+`<button type="button" class="pc-drop" data-demo-upload>${icon('upload')}Dateien ablegen oder hinzufügen</button>`;
     }
     function material(s) {
       return `<table class="pc-table"><thead><tr><th>Material</th><th>Menge</th><th>Einheit</th></tr></thead><tbody>${s.materials.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.qty)}</td><td>${esc(m.unit)}</td></tr>`).join('')}</tbody></table><form class="pc-material-form" data-material-form><label class="pc-field">Material<input name="material" required placeholder="z. B. Bodenplatte"></label><label class="pc-field">Menge<input name="qty" required type="number" min="1" value="1"></label><label class="pc-field">Einheit<input name="unit" value="Stk."></label><button class="pc-btn pc-btn-primary" type="submit">${icon('plus')}Hinzufügen</button></form>`;
     }
     function production(s) {
-      return `<div class="pc-breadcrumb"><button type="button" data-view="overview">Produktionen</button><span>/</span><span>${esc(s.project)}</span></div><div class="pc-heading"><div><div class="pc-eyebrow">Stadtverwaltung · Marktplatz</div><h1>${esc(s.project)}</h1><div class="pc-subtitle">22. Nov. – 24. Dez. 2026 · ${s.jobs.length} Unterjobs</div></div><span class="pc-status">In Durchführung</span></div>${s.name==='Regie'?jobBar(s,true):jobBar(s)}${s.name==='Regie'?`<div class="pc-section-title"><h2>${esc(s.job)}</h2><div class="pc-add-wrap"><button type="button" class="pc-btn" data-menu aria-expanded="${s.menu}">${icon('plus')}Gewerk hinzufügen</button><div class="pc-add-menu" ${s.menu?'':'hidden'}>${jobs.filter(job=>!s.jobs.includes(job)).map(job=>`<button type="button" data-addjob="${esc(job)}">${esc(job)}</button>`).join('')||'Alle angelegt'}</div></div></div><div class="pc-console-meta"><span>PRODUKTION PC–026</span><span>MARKTPLATZ</span><span>STAND: HEUTE</span></div>`:''}<div class="pc-layout"><div class="pc-content"><div class="pc-local-tabs">${['Dateien','Material','Notizen'].map(tab=>`<button type="button" data-tab="${tab}" aria-pressed="${s.tab===tab}">${tab}${tab==='Dateien'?' · '+s.files.filter(f=>s.job==='Übersicht'||f.job===s.job).length:''}</button>`).join('')}</div>${s.tab==='Dateien'?files(s):s.tab==='Material'?material(s):`<form class="pc-notes-form" data-notes-form><label class="pc-field">Notizen · ${esc(s.job)}<textarea name="notes">${esc(s.notes)}</textarea></label><div><button type="submit" class="pc-btn pc-btn-primary">Änderungen speichern</button></div></form>`}<p class="pc-feedback" role="status" aria-live="polite">${esc(s.feedback)}</p></div>${s.name==='Studio'?`<aside class="pc-rail"><h3>Produktionsdetails</h3><div class="pc-fact">Veranstaltungsort<strong>Marktplatz</strong></div><div class="pc-fact">Zeitraum<strong>22.11. – 24.12.2026</strong></div><div class="pc-fact">Kunde<strong>Stadtverwaltung</strong></div><div class="pc-fact">Bereich<strong>${esc(s.job)}</strong></div><div class="pc-rail-note"><h3>Notiz</h3><p>${esc(s.notes)}</p><button type="button" class="pc-job" data-tab="Notizen">${icon('pencil')}Bearbeiten</button></div></aside>`:''}</div>`;
+      return `<div class="pc-breadcrumb"><button type="button" data-view="overview">Produktionen</button><span>/</span><span>${esc(s.project)}</span></div><div class="pc-heading"><div><div class="pc-eyebrow">Stadtverwaltung · Marktplatz</div><h1>${esc(s.project)}</h1><div class="pc-subtitle">22. Nov. – 24. Dez. 2026 · ${s.jobs.length} Unterjobs</div></div><span class="pc-status">In Durchführung</span></div>${s.name==='Finder'?jobBar(s,true):jobBar(s)}${s.name==='Finder'?`<div class="pc-section-title"><h2>${esc(s.job)}</h2><div class="pc-add-wrap"><button type="button" class="pc-btn" data-menu aria-expanded="${s.menu}">${icon('plus')}Gewerk hinzufügen</button><div class="pc-add-menu" ${s.menu?'':'hidden'}>${jobs.filter(job=>!s.jobs.includes(job)).map(job=>`<button type="button" data-addjob="${esc(job)}">${esc(job)}</button>`).join('')||'Alle angelegt'}</div></div></div><div class="pc-console-meta"><span>Weihnachtsmarkt 2026</span><span>Zuletzt geändert: heute</span></div>`:''}<div class="pc-layout"><div class="pc-content"><div class="pc-local-tabs">${['Dateien','Material','Notizen'].map(tab=>`<button type="button" data-tab="${tab}" aria-pressed="${s.tab===tab}">${tab==='Dateien'&&s.name==='Fotos'?'Mediathek':tab}${tab==='Dateien'?' · '+s.files.filter(f=>s.job==='Übersicht'||f.job===s.job).length:''}</button>`).join('')}</div>${s.tab==='Dateien'?files(s):s.tab==='Material'?material(s):`<form class="pc-notes-form" data-notes-form><label class="pc-field">Notizen · ${esc(s.job)}<textarea name="notes">${esc(s.notes)}</textarea></label><div><button type="submit" class="pc-btn pc-btn-primary">Änderungen speichern</button></div></form>`}<p class="pc-feedback" role="status" aria-live="polite">${esc(s.feedback)}</p></div>${s.name==='Finder'?`<aside class="pc-rail"><h3>Produktionsdetails</h3><div class="pc-fact">Veranstaltungsort<strong>Marktplatz</strong></div><div class="pc-fact">Zeitraum<strong>22.11. – 24.12.2026</strong></div><div class="pc-fact">Kunde<strong>Stadtverwaltung</strong></div><div class="pc-fact">Bereich<strong>${esc(s.job)}</strong></div><div class="pc-rail-note"><h3>Notiz</h3><p>${esc(s.notes)}</p><button type="button" class="pc-job" data-tab="Notizen">${icon('pencil')}Bearbeiten</button></div></aside>`:''}</div>`;
     }
     function overview(s, archive=false) {
       const names=archive?['Sommerbühne 2026']:['Weihnachtsmarkt 2026','Jahresabschluss 2026'];
-      return `<div class="pc-heading"><div><div class="pc-eyebrow">Dein Produktionsarchiv</div><h1>${archive?'Bewährte Aufbauten.':'Alles an einem Ort.'}</h1><div class="pc-subtitle">${archive?'Vergangene Produktionen wieder öffnen.':'Deine Produktionen, Unterjobs und Dokumente.'}</div></div></div><div class="pc-cards">${names.map((name,i)=>`<button type="button" class="pc-project" data-open-production="${esc(name)}">${s.name==='Galerie'?`<div class="pc-scene ${i?'pc-scene-light':''}" role="img" aria-label="Illustration: Bühnenaufbau"></div>`:''}<div class="pc-project-copy"><span class="pc-status">${archive?'Archiviert':i?'In Planung':'In Durchführung'}</span><h2>${name}</h2><p>${i?'Stadthalle · 19. Dezember':'Stadtverwaltung · Marktplatz'}</p><div class="pc-project-foot">${s.jobs.length} Unterjobs · ${s.files.length} Dateien</div></div></button>`).join('')}</div>`;
+      return `<div class="pc-heading"><div><div class="pc-eyebrow">Dein Produktionsarchiv</div><h1>${archive?'Bewährte Aufbauten.':'Alles an einem Ort.'}</h1><div class="pc-subtitle">${archive?'Vergangene Produktionen wieder öffnen.':'Deine Produktionen, Unterjobs und Dokumente.'}</div></div></div><div class="pc-cards">${names.map((name,i)=>`<button type="button" class="pc-project" data-open-production="${esc(name)}">${s.name==='Fotos'?`<div class="pc-scene ${i?'pc-scene-light':''}" role="img" aria-label="Illustration: Bühnenaufbau"></div>`:''}<div class="pc-project-copy"><span class="pc-status">${archive?'Archiviert':i?'In Planung':'In Durchführung'}</span><h2>${name}</h2><p>${i?'Stadthalle · 19. Dezember':'Stadtverwaltung · Marktplatz'}</p><div class="pc-project-foot">${s.jobs.length} Unterjobs · ${s.files.length} Dateien</div></div></button>`).join('')}</div>`;
     }
     function settings(s) {
       return `<div class="pc-heading"><div><div class="pc-eyebrow">Deine Instanz</div><h1>Einstellungen</h1><div class="pc-subtitle">Ein eigener Auftritt für deine Firma.</div></div></div><form class="pc-settings" data-brand-form><label class="pc-field">Firmenname<input name="company" value="${esc(s.company)}" required></label><label class="pc-field">Name der WebApp<input value="Production Cloud" readonly></label><div><button type="submit" class="pc-btn pc-btn-primary">Firmenprofil speichern</button></div><p class="pc-feedback" role="status" aria-live="polite">${esc(s.feedback)}</p></form>`;
@@ -244,12 +321,12 @@
     }
     function render(i) {
       const s=states[i],el=root.querySelector('#pc-'+s.name.toLowerCase());
-      el.innerHTML=`<header class="pc-top"><div class="pc-brand"><span class="pc-mark">pc</span>Production Cloud</div><div class="pc-top-right"><span>${esc(s.company)}</span><span class="pc-demo-label">UI-Demo</span><span class="pc-avatar" aria-label="Demo-Profil">TE</span></div></header><div class="pc-shell">${nav(s)}<main class="pc-main">${s.view==='production'?production(s):s.view==='settings'?settings(s):overview(s,s.view==='archive')}</main></div><footer class="pc-footer"><span>${s.name==='Studio'?'Ruhig · klare Trennung · Details im Blick':s.name==='Regie'?'Kompakt · Projektbaum · kurze Wege':'Bildbetont · große Vorschauen · flache Navigation'}</span><button type="button" class="pc-btn" data-favorite aria-pressed="${s.favorite}">${icon(s.favorite?'check':'bookmark')}${s.favorite?'Als Favorit vorgemerkt':'Diesen Stil vormerken'}</button></footer>${overlay(s)}`;
+      el.innerHTML=`<header class="pc-top">${s.name==='Finder'?'<span class="pc-traffic" aria-hidden="true"><span></span><span></span><span></span></span>':''}<div class="pc-brand"><span class="pc-mark">${icon('cloud')}</span>Production Cloud</div><div class="pc-top-right"><span>${esc(s.company)}</span><span class="pc-demo-label">UI-Demo</span><span class="pc-avatar" aria-label="Demo-Profil">TE</span></div></header><div class="pc-shell">${nav(s)}<main class="pc-main">${s.view==='production'?production(s):s.view==='settings'?settings(s):overview(s,s.view==='archive')}</main></div><footer class="pc-footer"><span>${s.name==='Finder'?'macOS · Seitenleiste · kompakte Dateiliste':s.name==='Dateien'?'iPadOS · klare Flächen · Dateisymbole':'Fotos · Mediathek · großzügige Vorschauen'}</span><button type="button" class="pc-btn" data-favorite aria-pressed="${s.favorite}">${icon(s.favorite?'check':'bookmark')}${s.favorite?'Als Favorit vorgemerkt':'Diesen Stil vormerken'}</button></footer>${overlay(s)}`;
       applyTweaks(i);
       if(s.preview!==null){el.querySelectorAll('.pc-top,.pc-shell,.pc-footer').forEach(node=>{node.inert=true;});el.querySelector('[data-close]')?.focus();}
       if(globalThis.lucide)lucide.createIcons({attrs:{width:16,height:16}});
     }
-    function applyTweaks(i){const el=root.querySelector('#pc-'+states[i].name.toLowerCase()),t=tweakStates[i];el.style.setProperty('--pc-radius',t.radius+'px');el.style.setProperty('--pc-density',t.density);const rgb=t.accent.slice(1).match(/../g).map(v=>parseInt(v,16));const darkAccent=rgb.map(v=>Math.round(v+(255-v)*.45).toString(16).padStart(2,'0')).join('');el.style.setProperty('--pc-accent',i===1?t.accent:`light-dark(${t.accent}, #${darkAccent})`);el.classList.toggle('pc-phone',t.mobile);}
+    function applyTweaks(i){const el=root.querySelector('#pc-'+states[i].name.toLowerCase()),t=tweakStates[i];el.style.setProperty('--pc-radius',t.radius+'px');el.style.setProperty('--pc-density',t.density);const rgb=t.accent.slice(1).match(/../g).map(v=>parseInt(v,16));const darkAccent=rgb.map(v=>Math.round(v+(255-v)*.45).toString(16).padStart(2,'0')).join('');el.style.setProperty('--pc-accent',`light-dark(${t.accent}, #${darkAccent})`);el.classList.toggle('pc-phone',t.mobile);el.style.colorScheme=t.appearance==='Hell'?'light':t.appearance==='Dunkel'?'dark':'light dark';}
     function move(s,direction){const files=s.files.filter(f=>s.job==='Übersicht'||f.job===s.job);const pos=files.findIndex(f=>f.id===s.preview);s.preview=files[(pos+direction+files.length)%files.length]?.id??null;s.versionView=false;}
     function saveForm(form,i){
       if(!form||!form.reportValidity())return;
@@ -283,7 +360,7 @@
       });
       el.addEventListener('submit',event=>{event.preventDefault();saveForm(event.target,i);});
       el.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')&&event.target.closest('form')){event.preventDefault();saveForm(event.target.closest('form'),i);return;}if(s.preview===null)return;if(event.key==='Escape'){s.preview=null;render(i);}if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();move(s,event.key==='ArrowRight'?1:-1);render(i);}});
-      if(globalThis.Tweak){const t=new Tweak({container:el,onChange:()=>applyTweaks(i)});t.addSlider(tweakStates[i],'density',{label:'Abstände',min:.8,max:1.25,step:.05});t.addSlider(tweakStates[i],'radius',{label:'Ecken',min:0,max:20,unit:'px'});t.addColorPicker(tweakStates[i],'accent',{label:'Akzentfarbe',reference:'--pc-accent'});t.addToggle(tweakStates[i],'mobile',{label:'Handyansicht'});}
+      if(globalThis.Tweak){const t=new Tweak({container:el,onChange:()=>applyTweaks(i)});t.addSlider(tweakStates[i],'density',{label:'Abstände',min:.8,max:1.25,step:.05});t.addSlider(tweakStates[i],'radius',{label:'Ecken',min:0,max:20,unit:'px'});t.addColorPicker(tweakStates[i],'accent',{label:'Akzentfarbe',reference:'--pc-accent'});t.addToggle(tweakStates[i],'mobile',{label:'Handyansicht'});t.addSelect(tweakStates[i],'appearance',{label:'Darstellung',options:['System','Hell','Dunkel']});}
     });
     window.addEventListener('openai:set_globals',event=>{if(event.detail?.globals?.widgetState){restore(event.detail.globals.widgetState);states.forEach((_,i)=>render(i));}});
   })();
