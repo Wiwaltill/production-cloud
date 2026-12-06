@@ -3,6 +3,7 @@ import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs';
 
+document.documentElement.classList.remove('no-js');
 document.documentElement.classList.add('js');
 bindJobCreation(document);
 bindInlineEditing(document);
@@ -142,8 +143,9 @@ async function uploadDocumentForm(form) {
   const feedback = section.querySelector('[data-upload-feedback]');
   const message = feedback.querySelector('[data-upload-message]');
   const progress = feedback.querySelector('[data-upload-progress]');
-  feedback.hidden = false; feedback.classList.remove('error');
-  message.textContent = deleting ? 'Wird gelöscht …' : 'Wird hochgeladen …'; progress.hidden = deleting; progress.value = 0;
+  const setProgress = percent => { progress.setAttribute('aria-valuenow', String(Math.round(percent))); progress.querySelector('.progress-bar').style.width = percent + '%'; };
+  feedback.hidden = false; feedback.classList.remove('alert-danger'); feedback.classList.add('alert-info');
+  message.textContent = deleting ? 'Wird gelöscht …' : 'Wird hochgeladen …'; progress.hidden = deleting; setProgress(0);
   zone.dataset.uploading = 'true'; zone.setAttribute('aria-busy', 'true');
   const controls = new Map();
   const lockControls = () => {
@@ -155,7 +157,7 @@ async function uploadDocumentForm(form) {
     // FormData is captured synchronously before disabling inputs.
     const upload = uploadSelectionInBackground(form, (percent, detail) => {
       if (deleting) return;
-      progress.value = percent;
+      setProgress(percent);
       message.textContent = detail.total > 1 ? `Datei ${detail.index} von ${detail.total}: ${detail.name} · ${Math.round(percent)} %` : (percent < 100 ? `Wird hochgeladen … ${Math.round(percent)} %` : 'Übertragen. Datei wird gespeichert …');
     }, {onSaved: result => {
       applyUploadedDocuments(section, result);
@@ -171,7 +173,7 @@ async function uploadDocumentForm(form) {
     if (zone.contains(form)) zone.open = false;
     message.textContent = result.message;
   } catch (error) {
-    feedback.classList.add('error');
+    feedback.classList.remove('alert-info'); feedback.classList.add('alert-danger');
     message.textContent = error.message;
     if (Array.isArray(error.remainingFiles)) {
       const input = form.querySelector('input[type="file"]');

@@ -69,7 +69,7 @@ export function bindInlineEditing(doc, {send = postEdit, apply = applyEditResult
     controls.forEach(([control]) => { control.disabled = true; });
     feedback.hidden = false; feedback.textContent = 'Änderungen vorgemerkt …';
     queue = queue.then(async () => {
-      feedback.classList.remove('error'); feedback.textContent = 'Wird gespeichert …';
+      feedback.classList.remove('alert-danger'); feedback.classList.add('alert-info'); feedback.textContent = 'Wird gespeichert …';
       let confirmed = false;
       try {
         const result = await send(formEndpoint(form), body);
@@ -78,7 +78,7 @@ export function bindInlineEditing(doc, {send = postEdit, apply = applyEditResult
         if (adding) form.reset();
         feedback.textContent = result.message;
       } catch (error) {
-        feedback.classList.add('error');
+        feedback.classList.remove('alert-info'); feedback.classList.add('alert-danger');
         feedback.textContent = confirmed ? 'Gespeichert. Die Anzeige konnte nicht aktualisiert werden. Bitte die Seite neu laden.' : error.message;
       } finally {
         controls.forEach(([control, disabled]) => { control.disabled = disabled; });
