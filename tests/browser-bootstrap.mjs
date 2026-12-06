@@ -129,6 +129,7 @@ try {
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
         await click('.pc-header button[aria-label="Produktionsportal und Dienste"]');
         assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-lightning-charge'))`),'Services popup shows mapped Stromplaner icon');
+        assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show [name=action][value=portal_services_refresh]'))`),'Service list can be refreshed directly from the menu');
         assert.equal(await evaluate(`[...document.querySelectorAll('.pc-header .dropdown-menu.show a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer'))`),true,'Portal services open safely in new tabs');
         await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
       }

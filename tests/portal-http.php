@@ -46,6 +46,18 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         verify($r['status']===422 && one('SELECT role FROM users WHERE id=1')['role']==='admin','HTTP role change protects last administrator');
         $r = $request('/index.php',null,null,false,$https);
         verify(str_contains($r['body'],'target="_blank" rel="noopener noreferrer"') && str_contains($r['body'],'bi-grid-3x3-gap-fill'),'Services menu uses Stromplaner icon and safe new tabs');
+
+        $menu=$request('/index.php',null,null,false,$https);
+        verify(str_contains($menu['body'],'erneute Portal-Anmeldung erforderlich')&&str_contains($menu['body'],'name="action" value="portal_services_login"'),'Missing service credentials are explained with a direct reauthentication control');
+        $savedCookies=$cookies;$cookies=[];
+        $local=$request('/index.php?page=login&local=1',null,null,false,$https);$localCsrf=$token($local['body']);
+        $request('/index.php',['action'=>'login','csrf'=>$localCsrf,'email'=>'user0@example.invalid','password'=>'test-password-only'],null,false,$https);
+        $local=$request('/index.php',null,null,false,$https);$localCsrf=$token($local['body']);
+        $reauth=$request('/index.php',['action'=>'portal_services_login','csrf'=>$localCsrf],null,false,$https);
+        verify($reauth['status']===303&&in_array('Location: /portal-login',$reauth['headers'],true),'Services reauthentication starts a fresh SSO flow');
+        $next=$request('/portal-login',null,null,false,$https);$nextLocation='';foreach($next['headers']as$header)if(str_starts_with($header,'Location: '))$nextLocation=substr($header,10);
+        verify(str_starts_with($nextLocation,$c['portal_url'].'?'),'Existing local session no longer prevents a fresh portal sign-in');
+        $cookies=$savedCookies;
         $r = $request('/index.php?page=settings',['action'=>'portal_save','csrf'=>$csrf,'portal_url'=>$c['portal_url'],'client_id'=>$c['client_id'],'portal_key'=>''],null,false,$https);
         verify($r['status']===303 && portal_sso_config()['key']===$c['key'] && !portal_sso_config()['enabled'], 'Administrator can disable SSO and retain key without portal contact');
     } finally {query("DELETE FROM settings WHERE setting_key LIKE 'portal!_%' ESCAPE '!'");$cookies=$adminCookies;}
