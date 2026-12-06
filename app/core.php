@@ -34,7 +34,15 @@ function one(string $sql, array $params = []): ?array { return query($sql, $para
 function all(string $sql, array $params = []): array { return query($sql, $params)->fetchAll(); }
 function e(mixed $value): string { return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function url(array $params = []): string { return (config()['base_path'] ?? '') . '/index.php' . ($params ? '?' . http_build_query($params) : ''); }
-function asset(string $name): string { return (config()['base_path'] ?? '') . '/assets/' . $name; }
+function asset(string $name): string {
+    static $versions = [];
+    if (!isset($versions[$name])) {
+        $file = dirname(__DIR__) . '/public/assets/' . $name;
+        $hash = is_file($file) && is_readable($file) ? hash_file('sha256', $file) : false;
+        $versions[$name] = is_string($hash) ? substr($hash, 0, 12) : '';
+    }
+    return (config()['base_path'] ?? '') . '/assets/' . $name . ($versions[$name] !== '' ? '?v=' . $versions[$name] : '');
+}
 function redirect(array $params = []): never { header('Location: ' . url($params), true, 303); exit; }
 function fail(int $code, string $message): never { http_response_code($code); throw new DomainException($message, $code); }
 function async_upload_request(): bool {
