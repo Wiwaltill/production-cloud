@@ -76,6 +76,9 @@ try {
     verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === '', 'WebApp name has an independent default and company starts empty');
     foreach (['company_name' => 'Bestehende Veranstaltungstechnik', 'accent' => '#8844ff', 'logo' => $key, 'custom_integration' => 'keep-this-value'] as $settingKey => $value) query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', [$settingKey, $value]);
     verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === 'Bestehende Veranstaltungstechnik', 'Existing company name survives update without app_name setting');
+    verify(settings()['header_color'] === '#8844ff', 'Existing installation inherits its saved accent as header color');
+    query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', ['header_color', '#213d4c']);
+    verify(settings()['accent'] === '#8844ff' && settings()['header_color'] === '#213d4c', 'Independent header color requires no schema migration');
     ob_start(); render_header($admin, 'settings'); render_settings(); render_footer(); $html = ob_get_clean();
     verify(str_contains($html, 'name="app_name"') && str_contains($html, 'name="company_name"') && str_contains($html, 'Bestehende Veranstaltungstechnik'), 'Settings render separate WebApp and existing company fields');
     verify(user_avatar_key(1) === '', 'Existing accounts need no profile-picture migration');

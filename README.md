@@ -120,3 +120,5 @@ Die Integrationstests benötigen eine **separate leere Testdatenbank** und eine 
 ## Lizenz
 
 [MIT](LICENSE)
+
+Die Design-Einstellungen bieten getrennte Haupt- und Headerfarben mit Hex-Eingabe, Farbreglern, Farbvorschlägen und einer Header-Vorschau. Ohne gespeicherte Headerfarbe übernimmt eine bestehende Installation automatisch ihre bisherige Akzentfarbe. Die Einstellungen bleiben ausschließlich in der eigenen Datenbank.

@@ -89,11 +89,18 @@ function run_http_checks(string $configPath): void {
         verify(is_file(storage_path($oldLogo)), 'Previous logo blob is retained');
         $r = $request('/index.php?page=logo'); verify($r['status'] === 200 && $r['body'] === $png, 'Large logo can be retrieved byte-for-byte');
         $r = $request('/index.php?page=settings'); verify(str_contains($r['body'], '<title>Tour Workspace · Test Veranstaltungstechnik</title>'), 'Workspace title renders both independent names');
+        $r = $request('/index.php?page=settings', $branding + ['header_color' => '#213D4C']);
+        verify($r['status'] === 303 && settings()['header_color'] === '#213D4C' && settings()['accent'] === '#334455', 'Independent header color persists without replacing primary color');
+        $r = $request('/index.php?page=theme');
+        verify(str_contains($r['body'], 'background-color:#213D4C!important') && str_contains($r['body'], '--bs-btn-bg:#334455'), 'Saved header and button colors reach authenticated stylesheet');
+        $r = $request('/index.php?page=settings', $branding + ['header_color' => 'invalid']);
+        verify($r['status'] === 422 && settings()['header_color'] === '#213D4C', 'Invalid header color preserves saved branding');
         $beforeInvalid = all('SELECT * FROM settings ORDER BY setting_key');
         $r = $request('/index.php?page=settings', array_replace($branding, ['app_name' => 'Should not save']), ['field' => 'logo', 'name' => 'invalid.png', 'content' => '<html>not an image</html>']);
         verify($r['status'] === 422 && all('SELECT * FROM settings ORDER BY setting_key') === $beforeInvalid, 'Invalid logo cannot partially overwrite branding');
         unset($branding['app_name']); $branding['company_name'] = 'Neue Firma';
         $r = $request('/index.php?page=settings', $branding); verify($r['status'] === 303 && settings()['app_name'] === 'Tour Workspace' && settings()['company_name'] === 'Neue Firma', 'Settings form opened before update preserves new WebApp name');
+        verify(settings()['header_color'] === '#213D4C', 'Older open settings form preserves separately configured header color');
         verify(settings()['logo'] === $brand['logo'] && settings()['custom_integration'] === 'keep-this-value', 'Settings save retains logo and unrelated instance settings');
         foreach ($beforeBranding as $table => $rows) verify(all('SELECT * FROM ' . $table . ' ORDER BY 1, 2') === $rows, 'Branding update preserves existing records: ' . $table);
         verify(hash_file('sha256', $configPath) === $configHash, 'Branding update retains private instance configuration');

@@ -25,7 +25,7 @@ function render_ui_fixtures(string $directory, array $admin, array $freelancer):
     }
     ob_start(); render_login(null); file_put_contents($directory . '/login.html', ob_get_clean());
     ob_start(); render_password_recovery('forgot', null); file_put_contents($directory . '/forgot.html', ob_get_clean());
-    file_put_contents($directory . '/theme.css', bootstrap_theme(settings()['accent']));
+    file_put_contents($directory . '/theme.css', bootstrap_theme(settings()['accent'], settings()['header_color']));
     // Fragments use the same path as live asynchronous replies.
     $p = production(1, $admin); $j = job(1, 1);
     ob_start(); render_job_tabs($p, all('SELECT * FROM jobs WHERE production_id = 1 ORDER BY id'), $j); $tabs = ob_get_clean();

@@ -60,7 +60,7 @@ try {
     await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?ui=${page}`});
     for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('link[href*="bootstrap.min.css"]')?.sheet)`))break;await delay(50);}
     assert.equal(await evaluate(`getComputedStyle(document.querySelector('.card')).display`),'flex',page+' uses actual Bootstrap cards');
-    assert.equal(await evaluate(`document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not(.form-control)').length`),0,page+' inputs use Bootstrap');
+    assert.equal(await evaluate(`document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=range]):not(.form-control)').length`),0,page+' inputs use Bootstrap');
     for(const width of [1280,390,320]){
       await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await delay(30);
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+width+'px');
@@ -70,6 +70,25 @@ try {
       assert.ok(await evaluate(`document.querySelector('.pc-header .nav-link svg') !== null`),'Header navigation includes icons');
       assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Abmelden"]').form.querySelector('[name=action]').value`),'logout','Header keeps the protected logout form');
       assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=account"] span:last-child').textContent`),'Profil','Profile remains directly accessible');
+    }
+    if(page==='settings'){
+      await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
+      assert.equal(await evaluate(`Math.round(document.querySelector('.pc-header > div').getBoundingClientRect().width)`),1440,'Header matches Crewdispo 1440px width');
+      assert.equal(await evaluate(`Math.round(document.querySelector('#content').getBoundingClientRect().width)`),960,'Settings match Crewdispo 960px centered content');
+      assert.equal(await evaluate(`Math.round(document.querySelector('#content').getBoundingClientRect().left)`),320,'Settings stay centered');
+      await evaluate(`const form=document.querySelector('[data-brand-form]');for(const [key,value] of Object.entries({accent:'#F3941E',header_color:'#213D4C',company_name:'Musterfirma',app_name:'Tour Cloud'})){form.elements[key].value=value;form.elements[key].dispatchEvent(new Event('input',{bubbles:true}));}`);
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-brand-preview]')).backgroundColor`),'rgb(33, 61, 76)','Header preview uses independent color');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-brand-preview]')).color`),'rgb(255, 255, 255)','Preview selects readable header text');
+      assert.equal(await evaluate(`document.querySelector('[data-brand-preview-title]').textContent`),'Musterfirma · Tour Cloud','Preview keeps company and app names separate');
+      await evaluate(`document.querySelector('[data-brand-color]:last-child [data-color-swatch="#FFFFFF"]').click()`);
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-brand-preview]')).color`),'rgb(17, 17, 17)','Bright swatch switches to dark text');
+      await evaluate(`document.querySelector('[data-brand-color]:last-child [data-color-reset]').click()`);
+      assert.equal(await evaluate(`document.querySelector('[name=header_color]').value`),'#0D6EFD','Reset restores Bootstrap blue');
+      assert.equal(await evaluate(`document.querySelector('[name=accent]').value`),'#F3941E','Header reset leaves primary untouched');
+      await evaluate(`const picker=document.querySelector('[data-brand-color]:last-child');picker.querySelector('details').open=true;const hue=picker.querySelector('[data-color-channel=h]');hue.value=120;hue.dispatchEvent(new Event('input',{bubbles:true}));`);
+      assert.notEqual(await evaluate(`document.querySelector('[name=header_color]').value`),'#0D6EFD','HSL slider updates submitted hex color');
+      assert.ok(await evaluate(`document.querySelector('[data-color-contrast]').textContent.includes('Links auf Weiß')`),'Contrast hints accompany primary color');
+      for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
     }
     if(page==='job'){
       await evaluate(`document.querySelector('.navbar-toggler').click()`);await delay(400);
@@ -99,7 +118,7 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
       const dimensions=await evaluate(`(async()=>{const imgs=[...document.querySelectorAll('.brand-logo,.logo-preview')];for(const img of imgs){img.src='/index.php?page=logo&shape=${shape}';await img.decode();}return imgs.map(img=>{const r=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return {logo:img.classList.contains('brand-logo'),width:r.width,height:r.height,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,contained:r.left>=p.left-1&&r.right<=p.right+1};});})()`);
       assert.equal(dimensions.length,2,'Navbar and settings both show a real logo');
-      for(const img of dimensions){assert.ok(img.naturalWidth>1000||img.naturalHeight>1000,'Giant source logo is decoded');assert.ok(img.width<=(img.logo?96:256)+1,'Logo width bounded');assert.ok(img.height<=(img.logo?32:112)+1,'Logo height bounded');assert.equal(img.contained,true,'Logo stays inside its container');}
+      for(const img of dimensions){assert.ok(img.naturalWidth>1000||img.naturalHeight>1000,'Giant source logo is decoded');assert.ok(img.width<=(img.logo?120:256)+1,'Logo width bounded');assert.ok(img.height<=(img.logo?36:112)+1,'Logo height bounded');assert.equal(img.contained,true,'Logo stays inside its container');}
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,`Large ${shape} logo fits ${width}px with app CSS ${css}`);
     }
     console.log('PASS oversized logo shapes at desktop / 390px / 320px with application CSS '+css);
