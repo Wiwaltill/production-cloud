@@ -45,6 +45,8 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Real browser form targets and six-photo upload requests
         run: node tests/browser-forms.mjs
+      - name: Extensionless portal callback on real Apache
+        run: node tests/apache-callback.mjs
       - name: Syntax, validation, MariaDB and actual HTTP uploads
         run: |
           mkdir -p "$RUNNER_TEMP/production-cloud-ui"

@@ -11,5 +11,5 @@ if ($path === '/install.php' && getenv('PRODUCTION_CLOUD_TEST_SETUP_ROOT')) {
 }
 if (str_starts_with($path, '/assets/') && is_file(dirname(__DIR__) . '/public' . $path)) return false;
 define('PRODUCTION_CLOUD_CONFIG', getenv('PRODUCTION_CLOUD_TEST_HTTP_CONFIG'));
-if ($path === '/portal-login.php') { require dirname(__DIR__) . '/public/portal-login.php'; return true; }
+if (in_array($path, ['/portal-login', '/portal-login/', '/portal-login.php'], true)) { require dirname(__DIR__) . '/public/portal-login.php'; return true; }
 require dirname(__DIR__) . '/public/index.php';
