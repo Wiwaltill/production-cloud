@@ -1,3 +1,4 @@
+import {bindBrandControls} from './brand-controls.mjs';
 import {bindInlineEditing} from './inline-edit.mjs';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
@@ -7,6 +8,7 @@ document.documentElement.classList.remove('no-js');
 document.documentElement.classList.add('js');
 bindJobCreation(document);
 bindInlineEditing(document);
+bindBrandControls();
 
 // Core actions remain usable without JavaScript.
 document.addEventListener('click', event => {

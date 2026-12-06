@@ -91,6 +91,7 @@ function settings(): array {
     $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#0d6efd', 'logo' => ''];
     foreach (all("SELECT * FROM settings WHERE setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!'", ['user!_avatar!_%', 'document!_version!_%', 'remember!_%', 'password!_reset!_%', 'job!_template!_%']) as $row) $s[$row['setting_key']] = $row['setting_value'];
     if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#0d6efd';
+    if (!isset($s['header_color']) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $s['header_color'])) $s['header_color'] = $s['accent'];
     return $s;
 }
 function setting_write(string $key, string $value): void { query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$key, $value]); }
@@ -157,17 +158,24 @@ require_once __DIR__ . '/password-reset.php';
 function bootstrap_status(string $status): string {
     return match ($status) { 'planning' => 'text-bg-warning', 'confirmed' => 'text-bg-primary', 'running' => 'text-bg-success', 'completed' => 'text-bg-info', default => 'text-bg-secondary' };
 }
-function bootstrap_theme(string $accent): string {
+function bootstrap_theme(string $accent, ?string $headerColor = null): string {
     if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $accent)) $accent = '#0d6efd';
+    if ($headerColor === null || !preg_match('/^#[a-fA-F0-9]{6}$/D', $headerColor)) $headerColor = $accent;
     $rgb = array_map('hexdec', str_split(substr($accent, 1), 2));
-    $luminance = array_sum(array_map(function ($value, $weight) { $s = $value / 255; return ($s <= .04045 ? $s / 12.92 : pow(($s + .055) / 1.055, 2.4)) * $weight; }, $rgb, [.2126, .7152, .0722]));
-    $text = $luminance > .179 ? '#000000' : '#ffffff';
+    $text = brand_ink($accent);
     $hover = '#' . implode('', array_map(fn($v) => str_pad(dechex((int)round($v * .85)), 2, '0', STR_PAD_LEFT), $rgb));
     $hoverRgb = array_map(fn($v) => (int)round($v * .85), $rgb);
-    $hoverLuminance = array_sum(array_map(function ($v, $w) { $s = $v / 255; return ($s <= .04045 ? $s / 12.92 : pow(($s + .055) / 1.055, 2.4)) * $w; }, $hoverRgb, [.2126, .7152, .0722]));
-    $hoverText = $hoverLuminance > .179 ? '#000000' : '#ffffff';
+    $hoverText = brand_ink($hover);
     $channels = implode(',', $rgb);
     return ':root{--bs-primary:' . $accent . ';--bs-primary-rgb:' . $channels . ';--bs-link-color:' . $accent . ';--bs-link-color-rgb:' . $channels . ';--bs-link-hover-color:' . $hover . ';--bs-link-hover-color-rgb:' . implode(',', $hoverRgb) . ';}'
-        . '.pc-header{--bs-navbar-color:' . $text . ';--bs-navbar-hover-color:' . $text . ';--bs-navbar-active-color:' . $text . ';--bs-navbar-brand-color:' . $text . ';--bs-navbar-brand-hover-color:' . $text . ';color:' . $text . ';}'
+        . '.pc-header{background-color:' . $headerColor . '!important;--pc-header-color:' . $headerColor . ';--pc-header-ink:' . brand_ink($headerColor) . ';--bs-navbar-color:var(--pc-header-ink);--bs-navbar-hover-color:var(--pc-header-ink);--bs-navbar-active-color:var(--pc-header-ink);--bs-navbar-brand-color:var(--pc-header-ink);--bs-navbar-brand-hover-color:var(--pc-header-ink);color:var(--pc-header-ink);}.brand-preview{background:' . $headerColor . ';color:' . brand_ink($headerColor) . ';}'
         . '.btn-primary{--bs-btn-bg:' . $accent . ';--bs-btn-border-color:' . $accent . ';--bs-btn-color:' . $text . ';--bs-btn-hover-bg:' . $hover . ';--bs-btn-hover-border-color:' . $hover . ';--bs-btn-hover-color:' . $hoverText . ';--bs-btn-active-bg:' . $hover . ';--bs-btn-active-border-color:' . $hover . ';--bs-btn-active-color:' . $hoverText . ';--bs-btn-disabled-bg:' . $accent . ';--bs-btn-disabled-border-color:' . $accent . ';--bs-btn-disabled-color:' . $text . ';--bs-btn-focus-shadow-rgb:' . $channels . ';}';
+}
+
+function brand_ink(string $color): string {
+    if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $color)) $color = '#0d6efd';
+    $rgb = array_map(fn($v) => hexdec($v) / 255, str_split(substr($color, 1), 2));
+    $linear = array_map(fn($v) => $v <= .04045 ? $v / 12.92 : pow(($v + .055) / 1.055, 2.4), $rgb);
+    $luminance = .2126 * $linear[0] + .7152 * $linear[1] + .0722 * $linear[2];
+    return 1.05 / ($luminance + .05) >= 4.5 ? '#ffffff' : '#111111';
 }

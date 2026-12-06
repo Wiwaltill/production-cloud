@@ -71,7 +71,7 @@ try {
         stream_file($path, 'Logo', $mime ?: 'application/octet-stream', true);
     }
     if ($page === 'theme') {
-        header('Content-Type: text/css; charset=utf-8'); echo bootstrap_theme(settings()['accent']); exit;
+        header('Content-Type: text/css; charset=utf-8'); echo bootstrap_theme(settings()['accent'], settings()['header_color']); exit;
     }
     // Buffer HTML until access checks/rendering succeed, so errors retain their HTTP status.
     ob_start(); $renderBuffer = true;
