@@ -61,7 +61,7 @@ function request_password_reset(): void {
     if (!reset_mail_ready()) throw new InvalidArgumentException('Der E-Mail-Versand ist noch nicht eingerichtet. Bitte wende dich an den Administrator.');
     if (reset_request_allowed($email)) {
         $user = one('SELECT * FROM users WHERE email = ? AND active = 1', [$email]);
-        if ($user) {
+        if ($user && !portal_user_managed((int)$user['id'])) {
             $secret = bin2hex(random_bytes(32));
             $record = json_encode(['hash' => hash('sha256', $secret), 'expires' => time() + 1800, 'auth' => hash('sha256', $user['password_hash'])], JSON_THROW_ON_ERROR);
             setting_write('password_reset_' . $user['id'], $record);
@@ -86,7 +86,7 @@ function reset_claim_user(bool $lock = false): ?array {
     $user = one('SELECT * FROM users WHERE id = ? AND active = 1' . $suffix, [$claim['user']]);
     $row = one('SELECT setting_value FROM settings WHERE setting_key = ?' . $suffix, ['password_reset_' . $claim['user']]);
     $record = json_decode($row['setting_value'] ?? '', true);
-    if (!$user || !is_array($record) || !is_string($record['hash'] ?? null) || !is_string($record['auth'] ?? null) || (int)($record['expires'] ?? 0) <= time() || !hash_equals($record['hash'], $claim['hash']) || !hash_equals($record['auth'], hash('sha256', $user['password_hash']))) return null;
+    if (!$user || portal_user_managed((int)$user['id']) || !is_array($record) || !is_string($record['hash'] ?? null) || !is_string($record['auth'] ?? null) || (int)($record['expires'] ?? 0) <= time() || !hash_equals($record['hash'], $claim['hash']) || !hash_equals($record['auth'], hash('sha256', $user['password_hash']))) return null;
     return $user;
 }
 function complete_password_reset(): void {

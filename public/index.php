@@ -25,10 +25,20 @@ try {
     if ($user && ((isset($_SESSION['last_seen']) && $_SESSION['last_seen'] < time() - 7200) || (isset($_SESSION['auth_hash']) && !hash_equals($_SESSION['auth_hash'], hash('sha256', $user['password_hash']))))) {
         unset($_SESSION['user_id'], $_SESSION['auth_hash']); $user = null; session_regenerate_id(true);
     }
+    if ($user && isset($_SESSION['portal_auth'])) {
+        $portal = portal_sso_config();
+        $binding = $portal && is_string($_SESSION['portal_subject'] ?? null) ? one('SELECT setting_value FROM settings WHERE setting_key = ?', [portal_identity_key($portal, $_SESSION['portal_subject'])]) : null;
+        $binding = json_decode($binding['setting_value'] ?? '', true);
+        if (!portal_sso_enabled($portal) || !hash_equals($_SESSION['portal_auth'], portal_sso_fingerprint($portal)) || ($binding['id'] ?? null) !== (int)$user['id'] || ($binding['email'] ?? null) !== $user['email']) {
+            $_SESSION = ['csrf' => bin2hex(random_bytes(32))]; $user = null; session_regenerate_id(true);
+        }
+    }
     if (!$user) $user = remember_restore();
     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
     capture_instance_url($user);
+    if ($user) portal_refresh();
     $page = (string)($_GET['page'] ?? 'dashboard');
+    if ($page === 'portal-login') { if ($user) redirect(); portal_login_route(); }
     if ($page === 'reset' && (isset($_GET['user']) || isset($_GET['token']))) {
         unset($_SESSION['password_reset_claim']);
         if (is_string($_GET['user'] ?? null) && is_string($_GET['token'] ?? null) && preg_match('/^[1-9][0-9]{0,19}$/D', $_GET['user']) && preg_match('/^[a-f0-9]{64}$/D', $_GET['token'])) {
@@ -66,12 +76,12 @@ try {
         stream_file(storage_path($v['storage_key']), $v['original_name'], $v['mime'], isset($_GET['preview']));
     }
     if ($page === 'logo') {
-        $key = settings()['logo']; if (!$key) fail(404, 'Kein Logo hinterlegt.');
+        $key = portal_display_settings(settings())['logo']; if (!$key) fail(404, 'Kein Logo hinterlegt.');
         $path = storage_path($key); $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
         stream_file($path, 'Logo', $mime ?: 'application/octet-stream', true);
     }
     if ($page === 'theme') {
-        header('Content-Type: text/css; charset=utf-8'); echo bootstrap_theme(settings()['accent'], settings()['header_color']); exit;
+        header('Content-Type: text/css; charset=utf-8'); echo bootstrap_theme(portal_display_settings(settings())['accent'], portal_display_settings(settings())['header_color']); exit;
     }
     // Buffer HTML until access checks/rendering succeed, so errors retain their HTTP status.
     ob_start(); $renderBuffer = true;

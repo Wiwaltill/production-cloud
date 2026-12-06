@@ -89,7 +89,7 @@ function production_values(array $existing = []): array {
 }
 function settings(): array {
     $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#0d6efd', 'logo' => ''];
-    foreach (all("SELECT * FROM settings WHERE setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!'", ['user!_avatar!_%', 'document!_version!_%', 'remember!_%', 'password!_reset!_%', 'job!_template!_%']) as $row) $s[$row['setting_key']] = $row['setting_value'];
+    foreach (all("SELECT * FROM settings WHERE setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!'", ['user!_avatar!_%', 'document!_version!_%', 'remember!_%', 'password!_reset!_%', 'job!_template!_%', 'portal!_%']) as $row) $s[$row['setting_key']] = $row['setting_value'];
     if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#0d6efd';
     if (!isset($s['header_color']) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $s['header_color'])) $s['header_color'] = $s['accent'];
     return $s;
@@ -179,3 +179,5 @@ function brand_ink(string $color): string {
     $luminance = .2126 * $linear[0] + .7152 * $linear[1] + .0722 * $linear[2];
     return 1.05 / ($luminance + .05) >= 4.5 ? '#ffffff' : '#111111';
 }
+
+require_once __DIR__ . '/portal-sso.php';
