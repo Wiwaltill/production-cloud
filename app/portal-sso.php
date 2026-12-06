@@ -64,8 +64,9 @@ function portal_sso_callback_url(): string {
     $row = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['public_url']);
     $base = $row['setting_value'] ?? '';
     if (!valid_instance_url($base, config()['base_path'])) return '';
-    return $base . '/index.php?page=portal-login';
+    return $base . '/portal-login.php';
 }
+function portal_sso_login_url(): string { return (config()['base_path'] ?? '') . '/portal-login.php'; }
 function portal_identity_key(array $c, string $sub): string { return 'portal_i_' . substr(hash('sha256', $c['portal_url'] . "\0" . $sub), 0, 40); }
 function portal_subject(mixed $sub): string {
     if (!is_string($sub) || !preg_match('/^[a-z0-9._:-]{1,128}$/Di', $sub)) throw new InvalidArgumentException('Ungültige Portalidentität.');
@@ -74,13 +75,17 @@ function portal_subject(mixed $sub): string {
 function portal_user_managed(int $id): bool { return one('SELECT setting_key FROM settings WHERE setting_key = ?', ['portal_user_' . $id]) !== null; }
 function portal_sso_connection_branding(array $config, string $callback): array
 {
-    $reply = portal_sso_request($config, 'connection');
+    return portal_sso_connection_reply($config, $callback, portal_sso_request($config, 'connection'));
+}
+function portal_sso_connection_reply(array $config, string $callback, array $reply): array
+{
     if (($reply['version'] ?? null) !== 1 || ($reply['issuer'] ?? null) !== $config['portal_url']
         || ($reply['client_id'] ?? null) !== $config['client_id']) {
         throw new DomainException('Die Portal-URL oder Dienst-ID stimmt mit der Antwort des Portals nicht überein.');
     }
     if (($reply['redirect_uri'] ?? null) !== $callback) {
-        throw new DomainException('Die Rücksprungadresse im Produktionsportal stimmt nicht mit der angezeigten Adresse überein.');
+        $actual = is_string($reply['redirect_uri'] ?? null) ? $reply['redirect_uri'] : '(keine Adresse)';
+        throw new DomainException('Bitte im Produktionsportal die Rücksprungadresse auf „' . $callback . '“ ändern. Dort ist derzeit „' . $actual . '“ eingetragen.');
     }
     $brand = $reply['branding'] ?? [];
     $result = [];

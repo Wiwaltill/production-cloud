@@ -37,8 +37,8 @@ try {
     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
     capture_instance_url($user);
     if ($user) portal_refresh();
-    $page = (string)($_GET['page'] ?? 'dashboard');
-    if ($page === 'portal-login') { if ($user) redirect(); portal_login_route(); }
+    $page = defined('PRODUCTION_CLOUD_PORTAL_CALLBACK') ? 'portal-login' : (string)($_GET['page'] ?? 'dashboard');
+    if ($page === 'portal-login') { header('Referrer-Policy: no-referrer'); if ($user) redirect(); portal_login_route(); }
     if ($page === 'reset' && (isset($_GET['user']) || isset($_GET['token']))) {
         unset($_SESSION['password_reset_claim']);
         if (is_string($_GET['user'] ?? null) && is_string($_GET['token'] ?? null) && preg_match('/^[1-9][0-9]{0,19}$/D', $_GET['user']) && preg_match('/^[a-f0-9]{64}$/D', $_GET['token'])) {
