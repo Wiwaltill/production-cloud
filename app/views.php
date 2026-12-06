@@ -32,7 +32,7 @@ function form_start(string $action, ?array $p = null, ?array $j = null, bool $up
     if ($j) echo '<input type="hidden" name="job_id" value="' . (int)$j['id'] . '">';
 }
 function render_head(string $title, bool $authenticated = false): void { ?>
-<!doctype html><html lang="de" class="no-js"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= e($title) ?></title><script src="<?= e(asset('theme.js')) ?>"></script><link rel="stylesheet" href="<?= e(asset('vendor/bootstrap/bootstrap.min.css')) ?>"><link rel="stylesheet" href="<?= e(asset('app.css')) ?>"><?php if ($authenticated): ?><link rel="stylesheet" href="<?= e(url(['page' => 'theme'])) ?>"><?php endif ?><script defer src="<?= e(asset('vendor/bootstrap/bootstrap.min.js')) ?>"></script><?php if ($authenticated): ?><script type="module" src="<?= e(asset('app.js')) ?>"></script><?php endif ?></head>
+<!doctype html><html lang="de" class="no-js"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= e($title) ?></title><script src="<?= e(asset('theme.js')) ?>"></script><link rel="stylesheet" href="<?= e(asset('vendor/bootstrap/bootstrap.min.css')) ?>"><link rel="stylesheet" href="<?= e(asset('app.css')) ?>"><?php if ($authenticated): ?><link rel="stylesheet" href="<?= e(url(['page' => 'theme'])) ?>"><?php endif ?><script defer src="<?= e(asset('vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script><?php if ($authenticated): ?><script type="module" src="<?= e(asset('app.js')) ?>"></script><?php endif ?></head>
 <?php }
 function render_login(?string $error): void {
     render_head('Anmelden · Production Cloud'); ?>
