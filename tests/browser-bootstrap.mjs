@@ -75,7 +75,7 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
       assert.equal(await evaluate(`Math.round(document.querySelector('.pc-header > div').getBoundingClientRect().width)`),1440,'Header matches Crewdispo 1440px width');
       assert.equal(await evaluate(`Math.round(document.querySelector('#content').getBoundingClientRect().width)`),960,'Settings match Crewdispo 960px centered content');
-      assert.equal(await evaluate(`Math.round(document.querySelector('#content').getBoundingClientRect().left)`),320,'Settings stay centered');
+      assert.ok(await evaluate(`(()=>{const r=document.querySelector('#content').getBoundingClientRect();return Math.abs(r.left-(document.documentElement.clientWidth-r.width)/2)<1;})()`),'Settings stay centered within usable viewport, including scrollbar');
       await evaluate(`const form=document.querySelector('[data-brand-form]');for(const [key,value] of Object.entries({accent:'#F3941E',header_color:'#213D4C',company_name:'Musterfirma',app_name:'Tour Cloud'})){form.elements[key].value=value;form.elements[key].dispatchEvent(new Event('input',{bubbles:true}));}`);
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-brand-preview]')).backgroundColor`),'rgb(33, 61, 76)','Header preview uses independent color');
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-brand-preview]')).color`),'rgb(255, 255, 255)','Preview selects readable header text');
