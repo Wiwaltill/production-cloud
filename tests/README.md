@@ -36,3 +36,8 @@ Löschtests prüfen vollständige Dokumente, einzelne/letzte Versionen, Bestäti
 SSO: `run.php` prüft State, Verifier, Ablauf und Kopplungsbindung. Die MariaDB-Integration prüft private Identitäten, Freelancer-Standardrechte, explizite Kontozuordnung, deaktivierte Konten und bestehende Daten. `portal-http.php` prüft reale Start- und Fehler-Rücksprünge sowie die lokale Anmeldung ohne Kontakt zu einem echten Portal. Der isolierte CLI-Testrouter kann HTTPS simulieren; die produktive Anwendung übernimmt dafür keine Forwarded-Header.
 
 `node tests/apache-callback.mjs` prüft mit Docker und einem echten Apache die ausgelieferte `.htaccess`: `/portal-login` wird ohne externen Redirect auf die PHP-Datei abgebildet; Code und State bleiben im Domain-Stamm und im Unterverzeichnis erhalten.
+
+Die SSO-Prüfungen decken zusätzlich die Rollenbeschränkung bei gespeicherter Kopplung, den Schutz
+des letzten Admins, eigene Rollenänderungen, schreibgeschützte Profile, die Standardweiterleitung
+zum Portal und den lokalen Ausweichzugang ab. Die Browser-Fixtures `portal-brand`, `portal-team`
+und `portal-profile` prüfen Logoquellen, Farbmodi und gekoppelte Ansichten ohne echte Portal-Daten.

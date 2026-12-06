@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 const fixtures = resolve(process.argv[2] || '/private/tmp/pc-bootstrap-ui');
 const assets = new URL('../public/assets/', import.meta.url);
-const pages = ['login','dashboard','archive','production','job','settings','users','account','new','forgot','install'];
+const pages = ['login','dashboard','archive','production','job','settings','users','account','new','forgot','install','portal-brand','portal-team','portal-profile'];
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
 function logoPng(width, height) {
   const crc32 = data => { let crc = 0xffffffff; for (const byte of data) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); } return (crc ^ 0xffffffff) >>> 0; };
@@ -109,6 +109,31 @@ try {
       assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Abmelden"]').form.querySelector('[name=action]').value`),'logout','Header keeps the protected logout form');
       assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=account"] span:last-child').textContent`),'Profil','Profile remains directly accessible');
     }
+
+    if(page==='portal-brand'){
+      await evaluate(`const source=document.querySelector('[name=portal_logo_source]');source.value='app';source.dispatchEvent(new Event('change',{bubbles:true}));`);
+      assert.ok(await evaluate(`document.querySelector('[data-portal-logo-preview]').src.includes('production-cloud.svg')`),'App logo source updates preview');
+      await evaluate(`var mode=document.querySelector('[name=portal_colors]');mode.value='local';mode.dispatchEvent(new Event('change',{bubbles:true}));`);
+      assert.equal(await evaluate(`document.querySelector('[data-portal-color-fields]').disabled`),false,'Own colors become editable');
+      await evaluate(`const input=document.querySelector('[name=header_color]');input.value='#123456';input.dispatchEvent(new Event('input',{bubbles:true}));`);
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-portal-preview]')).backgroundColor`),'rgb(18, 52, 86)','Own header color is previewed');
+      await evaluate(`var mode=document.querySelector('[name=portal_colors]');mode.value='off';mode.dispatchEvent(new Event('change',{bubbles:true}));`);
+      assert.equal(await evaluate(`document.querySelector('[data-portal-color-fields]').disabled`),true,'Inactive local colors are not submitted');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-portal-preview]')).backgroundColor`),'rgb(13, 110, 253)','Off uses Bootstrap default colors');
+      for(const width of [1280,390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false,'Coupled design fits '+width+'px');}
+    }
+    if(page==='portal-team'){
+      assert.ok(await evaluate(`Boolean(document.querySelector('[name=action][value=portal_role]'))`),'Coupled team offers role controls');
+      assert.equal(await evaluate(`document.querySelectorAll('[name=action][value=user_create],[name=action][value=user_update],[name=action][value=user_reset]').length`),0,'Coupled team does not expose local account editing');
+      if(await evaluate(`Boolean(document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]'))`)){
+        await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
+        await click('.pc-header button[aria-label="Produktionsportal und Dienste"]');
+        assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-lightning-charge'))`),'Services popup shows mapped Stromplaner icon');
+        assert.equal(await evaluate(`[...document.querySelectorAll('.pc-header .dropdown-menu.show a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer'))`),true,'Portal services open safely in new tabs');
+        await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+      }
+    }
+    if(page==='portal-profile')assert.equal(await evaluate(`document.querySelectorAll('#content form').length`),0,'Coupled profile is entirely read-only');
     if(page==='settings'){
       await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
       assert.equal(await evaluate(`Math.round(document.querySelector('.pc-header > div').getBoundingClientRect().width)`),1440,'Header matches Crewdispo 1440px width');
