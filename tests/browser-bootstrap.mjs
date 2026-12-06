@@ -118,7 +118,7 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
       const dimensions=await evaluate(`(async()=>{const imgs=[...document.querySelectorAll('.brand-logo,.logo-preview')];for(const img of imgs){img.src='/index.php?page=logo&shape=${shape}';await img.decode();}return imgs.map(img=>{const r=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return {logo:img.classList.contains('brand-logo'),width:r.width,height:r.height,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,contained:r.left>=p.left-1&&r.right<=p.right+1};});})()`);
       assert.equal(dimensions.length,2,'Navbar and settings both show a real logo');
-      for(const img of dimensions){assert.ok(img.naturalWidth>1000||img.naturalHeight>1000,'Giant source logo is decoded');assert.ok(img.width<=(img.logo?120:256)+1,'Logo width bounded');assert.ok(img.height<=(img.logo?36:112)+1,'Logo height bounded');assert.equal(img.contained,true,'Logo stays inside its container');}
+      for(const img of dimensions){assert.ok(img.naturalWidth>1000||img.naturalHeight>1000,'Giant source logo is decoded');assert.ok(img.width<=(img.logo?120:256)+1,'Logo width bounded: '+JSON.stringify(img));assert.ok(img.height<=(img.logo?36:112)+1,'Logo height bounded');assert.equal(img.contained,true,'Logo stays inside its container');}
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,`Large ${shape} logo fits ${width}px with app CSS ${css}`);
     }
     console.log('PASS oversized logo shapes at desktop / 390px / 320px with application CSS '+css);
