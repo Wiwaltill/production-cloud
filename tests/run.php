@@ -27,6 +27,22 @@ try {
 } catch (DomainException $e) {
     check(str_contains($e->getMessage(), $callback) && str_contains($e->getMessage(), '„https://cloud.example.invalid/portal-login.php“'), 'Callback mismatch reports expected and registered addresses without relaxing validation');
 }
+$expires=time()+3600;$ticket=$expires.'.'.str_repeat('e',64);
+$servicesIdentity=['iss'=>$portalTest['portal_url'],'sub'=>'1','services_ticket'=>$ticket,'services_expires'=>(string)$expires];
+check(portal_services_identity($portalTest,$servicesIdentity)['expires']===$expires,'Services ticket accepts numeric timestamp returned as JSON string');
+check(portal_services_identity($portalTest,array_diff_key($servicesIdentity,['services_expires'=>true]))['expires']===$expires,'Services ticket can derive expiry from signed ticket prefix');
+check(portal_services_identity($portalTest,array_replace($servicesIdentity,['services_expires'=>time()-1]))===null,'Expired services ticket is rejected');
+check(portal_services_identity($portalTest,array_replace($servicesIdentity,['iss'=>'https://foreign.invalid']))===null,'Services ticket remains bound to authenticated portal issuer');
+$serviceReply=['issuer'=>$portalTest['portal_url'],'client_id'=>$portalTest['client_id'],'services'=>[['name'=>'Stromplaner','url'=>'https://power.example.invalid/','icon'=>'bolt'],['name'=>'CrewDispo','url'=>'https://crew.example.invalid/','icon'=>'calendar'],['name'=>'Unsafe','url'=>'javascript:alert(1)']]];
+check(count(portal_services_reply($portalTest,$serviceReply))===2,'Services response retains all valid authorized apps and filters unsafe URLs');
+rejects(fn()=>portal_services_reply($portalTest,array_replace($serviceReply,['client_id'=>str_repeat('f',64)])),'Services list from another client is rejected');
+$_SESSION['portal_service_menu']=portal_services_identity($portalTest,$servicesIdentity);
+$_SESSION['portal_service_menu']+=['status'=>'ok','links'=>portal_services_reply($portalTest,$serviceReply),'refresh_after'=>time()+60];
+check(count(portal_sso_service_links($portalTest))===2,'Service cache retains multiple authorized apps');
+$_SESSION['portal_service_menu']['status']='unavailable';$_SESSION['portal_service_menu']['message']='HTTP 503';
+check(portal_services_status($portalTest)['message']==='HTTP 503','Service failure is visible instead of appearing as an empty authorization list');
+unset($_SESSION['portal_service_menu']);
+check(portal_services_status($portalTest)['state']==='login','Missing services credentials request a fresh portal sign-in');
 $pending = portal_sso_pending($portalTest); $code = str_repeat('c', 64);
 check($pending['state'] !== $pending['verifier'] && portal_sso_token($pending['state']) && portal_sso_token($pending['verifier']), 'Portal state and verifier are independent secure tokens');
 check(portal_sso_validate_pending($portalTest, $pending, $pending['state'], $code) === ['code' => $code, 'verifier' => $pending['verifier']], 'Portal exchange sends the original verifier with the one-time code');

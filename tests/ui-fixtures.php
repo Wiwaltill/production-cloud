@@ -32,7 +32,7 @@ function render_ui_fixtures(string $directory, array $admin, array $freelancer):
     query('INSERT INTO settings (setting_key,setting_value) VALUES (?,?)',['portal_connection',json_encode($portal)]);
     query('INSERT INTO settings (setting_key,setting_value) VALUES (?,?)',['portal_sync_state',json_encode(['connection'=>portal_sso_fingerprint($portal),'checked'=>time(),'ok'=>true])]);
     $_SERVER['HTTPS']='on';
-    $_SESSION['portal_service_menu']=['connection'=>portal_sso_fingerprint($portal),'subject'=>'fixture','ticket'=>'fixture','expires'=>time()+3600,'refresh_after'=>time()+3600,'links'=>[['name'=>'Stromplaner','url'=>'https://power.example.invalid/','icon'=>'bolt']]];
+    $_SESSION['portal_service_menu']=['connection'=>portal_sso_fingerprint($portal),'subject'=>'fixture','ticket'=>'fixture','expires'=>time()+3600,'refresh_after'=>time()+3600,'status'=>'ok','links'=>[['name'=>'Stromplaner','url'=>'https://power.example.invalid/','icon'=>'bolt']]];
     foreach(['portal-brand','portal-team','portal-profile'] as $name){
         $_GET=[];ob_start();render_header($admin,$name==='portal-brand'?'settings':($name==='portal-team'?'users':'account'));
         if($name==='portal-brand'){echo '<section class="card card-body">';render_portal_brand_controls(settings());echo '</section>';}
