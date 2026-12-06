@@ -26,6 +26,22 @@ function render_ui_fixtures(string $directory, array $admin, array $freelancer):
     ob_start(); render_login(null); file_put_contents($directory . '/login.html', ob_get_clean());
     ob_start(); render_password_recovery('forgot', null); file_put_contents($directory . '/forgot.html', ob_get_clean());
     file_put_contents($directory . '/theme.css', bootstrap_theme(settings()['accent'], settings()['header_color']));
+
+    // Coupled UI fixtures use synthetic portal data; no portal requests are made.
+    $portal = ['portal_url'=>'https://portal.example.invalid/index.php','client_id'=>str_repeat('c',64),'key'=>str_repeat('d',64),'enabled'=>true,'use_branding'=>true,'confirmed_at'=>time(),'branding'=>['company_name'=>'Portal Company','primary_color'=>'#f3941e','header_color'=>'#213d4c','logo_key'=>str_repeat('a',64),'theme'=>'system']];
+    query('INSERT INTO settings (setting_key,setting_value) VALUES (?,?)',['portal_connection',json_encode($portal)]);
+    query('INSERT INTO settings (setting_key,setting_value) VALUES (?,?)',['portal_sync_state',json_encode(['connection'=>portal_sso_fingerprint($portal),'checked'=>time(),'ok'=>true])]);
+    $_SERVER['HTTPS']='on';
+    $_SESSION['portal_service_menu']=['connection'=>portal_sso_fingerprint($portal),'subject'=>'fixture','ticket'=>'fixture','expires'=>time()+3600,'refresh_after'=>time()+3600,'links'=>[['name'=>'Stromplaner','url'=>'https://power.example.invalid/','icon'=>'bolt']]];
+    foreach(['portal-brand','portal-team','portal-profile'] as $name){
+        $_GET=[];ob_start();render_header($admin,$name==='portal-brand'?'settings':($name==='portal-team'?'users':'account'));
+        if($name==='portal-brand'){echo '<section class="card card-body">';render_portal_brand_controls(settings());echo '</section>';}
+        elseif($name==='portal-team')render_users($admin);
+        else render_account($admin);
+        render_footer();file_put_contents($directory.'/'.$name.'.html',ob_get_clean());
+    }
+    unset($_SERVER['HTTPS'],$_SESSION['portal_service_menu']);
+    query("DELETE FROM settings WHERE setting_key LIKE 'portal!_%' ESCAPE '!'");
     // Fragments use the same path as live asynchronous replies.
     $p = production(1, $admin); $j = job(1, 1);
     ob_start(); render_job_tabs($p, all('SELECT * FROM jobs WHERE production_id = 1 ORDER BY id'), $j); $tabs = ob_get_clean();

@@ -160,3 +160,26 @@ Produktionen, Dateien und lokale Konten bleiben unverändert. Lokale Anmeldung b
 Konten verfügbar; Logout beendet die lokale Sitzung, nicht die zentrale Portal-Sitzung.
 
 Die SSO-Rücksprungadresse lautet `/portal-login`, passend zur automatischen Adresse des Portals. Apache leitet sie mit der mitgelieferten `public/.htaccess` intern an `portal-login.php` weiter; Code und State bleiben erhalten. Beim Update auch die versteckte `.htaccess` übertragen. `mod_rewrite` und die Freigabe von Rewrite-Regeln für diesen Ordner sind erforderlich. Die Datei `portal-login.php` bleibt als technischer Einstieg erhalten; im Portal ist keine Endung `.php` einzutragen. Bei Nginx eine entsprechende interne Weiterleitung von `/portal-login` auf `/portal-login.php` einrichten; bei Unterverzeichnissen den Installationspfad berücksichtigen.
+
+#### Verhalten bei gekoppeltem SSO (wie im Stromplaner)
+
+- Die normale Anmeldung führt bei aktivem SSO direkt zum Portal. Der lokale Zugang bleibt
+  über `index.php?page=login&local=1` erreichbar; nach Abmeldung oder SSO-Fehlern wird er ohne
+  Weiterleitungsschleife angezeigt.
+- Solange eine Kopplung gespeichert ist, werden Konten und Profile zentral verwaltet.
+  Lokales Anlegen, Aktivieren/Deaktivieren, Passwort-Reset und Profilbildänderungen sind gesperrt.
+  Bestehende Konten und Bilder bleiben erhalten. Im Team lassen sich nur Rollen ändern,
+  einschließlich der eigenen Admin-Rolle, sofern ein weiterer aktiver Admin vorhanden ist.
+  Mindestens ein aktiver Administrator bleibt geschützt. Produktionsfreigaben bleiben wie bisher verfügbar.
+- Freigegebene Portal-Konten werden beim Öffnen der Teamansicht automatisch übernommen
+  (Abfragen maximal einmal pro Minute). Bei Ausfällen bleibt die bestehende Liste bedienbar.
+  Portal-Nutzernamen werden anstelle interner Ersatz-E-Mail-Adressen angezeigt.
+- Bei Übernahme des Portal-Firmenauftritts lässt sich ausdrücklich zwischen dem Portal-Logo
+  und dem festen Production-Cloud-Logo wählen. Farben können vom Portal kommen, auf Bootstrap-Standard
+  gestellt oder lokal festgelegt werden. Der Firmenname bleibt zentral. Die Auswahl besitzt eine Vorschau;
+  alte lokale Logos und Gestaltungseinstellungen werden nicht gelöscht.
+- Das Dienste-Menü entspricht dem Stromplaner: sichtbare Beschriftung, passende Bootstrap-Icons
+  und Öffnen des Portals sowie freigegebener Dienste in neuen Tabs mit `noopener noreferrer`.
+
+Das feste Production-Cloud-Logo ist eine lokale SVG-Gestaltung mit der Cloud-Form aus Bootstrap Icons
+(Version und MIT-Lizenz unter `public/assets/vendor/bootstrap-icons/`). Es enthält keine individuellen Firmendaten.
