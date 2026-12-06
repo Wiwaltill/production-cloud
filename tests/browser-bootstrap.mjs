@@ -101,6 +101,9 @@ try {
     if (!['login','forgot','install'].includes(page)) {
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pc-header')).position`),'sticky','Crewdispo header stays at the top');
       assert.ok(await evaluate(`document.querySelector('.pc-header .nav-link svg') !== null`),'Header navigation includes icons');
+      assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=settings"] span').textContent`),'System','Header labels instance settings as System');
+      for(const symbol of ['collection','archive','person-gear','gear','box-arrow-right','circle-half','sun','moon-stars'])assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header svg.bi-${symbol}'))`),'CrewDispo Bootstrap icon: '+symbol);
+
       assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Abmelden"]').form.querySelector('[name=action]').value`),'logout','Header keeps the protected logout form');
       assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=account"] span:last-child').textContent`),'Profil','Profile remains directly accessible');
     }
