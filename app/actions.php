@@ -169,6 +169,8 @@ function handle_action(?array $user): void {
         $appName = array_key_exists('app_name', $_POST) ? text_input('app_name', 150, true) : settings()['app_name'];
         $accent = text_input('accent', 7, true);
         if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $accent)) throw new InvalidArgumentException('Ungültige Akzentfarbe.');
+        $headerColor = array_key_exists('header_color', $_POST) ? text_input('header_color', 7, true) : settings()['header_color'];
+        if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $headerColor)) throw new InvalidArgumentException('Ungültige Headerfarbe.');
         $logo = null;
         if (isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE) {
             $f = image_upload_received('logo');
@@ -176,7 +178,7 @@ function handle_action(?array $user): void {
         }
         db()->beginTransaction();
         try {
-            setting_write('app_name', $appName); setting_write('company_name', $name); setting_write('accent', $accent);
+            setting_write('app_name', $appName); setting_write('company_name', $name); setting_write('accent', $accent); setting_write('header_color', $headerColor);
             if ($logo !== null) setting_write('logo', $logo);
             elseif (isset($_POST['remove_logo'])) setting_write('logo', '');
             db()->commit();

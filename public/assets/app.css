@@ -2,7 +2,7 @@
    media dimensions, native fallbacks, drag feedback and print behavior only. */
 [hidden] { display: none !important; }
 .icon { width: 1.15em; height: 1.15em; flex-shrink: 0; vertical-align: -.15em; }
-.brand-logo { width: 6rem; height: 2rem; max-width: 6rem; max-height: 2rem; object-fit: contain; }
+.brand-logo { width: auto; height: 2.25rem; max-width: 7.5rem; max-height: 2.25rem; object-fit: contain; }
 .pc-header > .container-xxl { max-width: 1440px; }
 .pc-header .navbar-brand { min-width: 0; max-width: calc(100% - 5rem); }
 .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -14,7 +14,7 @@
 .avatar { width: 2rem; height: 2rem; }
 .avatar-large { width: 6rem; height: 6rem; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-.logo-preview { width: 16rem; height: 7rem; max-width: 100%; max-height: 7rem; object-fit: contain; }
+.logo-preview { width: auto; height: auto; max-width: min(180px, 100%); max-height: 70px; object-fit: contain; }
 .pc-prewrap { white-space: pre-wrap; }
 .document-name { min-width: 0; }
 .document-photo .file-symbol { display: none; }
@@ -39,3 +39,16 @@ details[open] > summary { margin-bottom: 1rem; }
   .table-responsive { overflow: visible; }
   .pc-prewrap { color: #000; }
 }
+
+.pc-content { max-width: 960px; }
+.pc-content-wide { max-width: 1440px; }
+.brand-picker { min-width: 0; }
+.brand-picker summary { display: flex; align-items: center; gap: .6rem; list-style: none; }
+.brand-picker summary::-webkit-details-marker { display: none; }
+.brand-picker summary::after { content: '⌄'; margin-left: auto; }
+.brand-color-chip { width: 1.5rem; height: 1.5rem; border: 1px solid #8888; border-radius: .4rem; flex: none; }
+.brand-picker-panel { border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: 1rem; margin-top: .5rem; background: var(--bs-body-bg); }
+.brand-color-swatches { display: flex; flex-wrap: wrap; gap: .5rem; }
+.brand-color-swatches button { width: 1.8rem; height: 1.8rem; border: 2px solid var(--bs-border-color); border-radius: 50%; }
+.brand-color-swatches button:focus-visible { outline: 3px solid var(--bs-body-color); outline-offset: 2px; }
+.brand-preview-logo { width: auto; max-width: 120px; height: 36px; object-fit: contain; }
