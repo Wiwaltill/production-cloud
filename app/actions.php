@@ -28,6 +28,7 @@ function login_action(): void {
         $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
         query('UPDATE users SET password_hash = ? WHERE id = ?', [$user['password_hash'], $user['id']]);
     }
+    unset($_SESSION['portal_auth'], $_SESSION['portal_subject'], $_SESSION['portal_service_menu'], $_SESSION['portal_login_pending']);
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id']; $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); $_SESSION['csrf'] = bin2hex(random_bytes(32));
     $_SESSION['last_seen'] = time();
@@ -108,6 +109,7 @@ function handle_action(?array $user): void {
     if (!$user) fail(401, 'Bitte zuerst anmelden.');
     if ($action === 'logout') { remember_forget(); $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login']); }
     if ($action === 'password') {
+        if (portal_user_managed((int)$user['id'])) throw new InvalidArgumentException('Das Passwort wird im Produktionsportal verwaltet.');
         if (!password_verify((string)($_POST['current_password'] ?? ''), $user['password_hash'])) throw new InvalidArgumentException('Das aktuelle Passwort ist falsch.');
         $new = (string)($_POST['password'] ?? ''); password_validate($new);
         if ($new !== (string)($_POST['password_confirmation'] ?? '')) throw new InvalidArgumentException('Die neuen Passwörter stimmen nicht überein.');
@@ -123,6 +125,7 @@ function handle_action(?array $user): void {
         session_regenerate_id(true); $_SESSION['csrf'] = bin2hex(random_bytes(32)); flash('Passwort geändert.'); redirect();
     }
     if ($user['must_change_password']) fail(403, 'Bitte zuerst dein temporäres Passwort ändern.');
+    if (in_array($action, ['portal_save', 'portal_test', 'portal_sync', 'portal_map'], true)) { portal_sso_action($action, $user); return; }
     if ($action === 'avatar_upload') {
         $file = image_upload_received('avatar');
         $key = store_upload($file);
@@ -203,6 +206,7 @@ function handle_action(?array $user): void {
             if (!$target) fail(404, 'Benutzer nicht gefunden.');
             if ((int)$target['id'] === (int)$user['id']) throw new InvalidArgumentException('Den eigenen Zugang bitte über „Mein Konto“ verwalten.');
             if ($action === 'user_reset') {
+                if (portal_user_managed((int)$target['id'])) throw new InvalidArgumentException('Dieses Passwort wird im Produktionsportal verwaltet.');
                 $temp = bin2hex(random_bytes(12));
                 query('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', [password_hash($temp, PASSWORD_DEFAULT), $target['id']]);
                 reset_revoke_user((int)$target['id']);
