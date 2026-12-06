@@ -18,14 +18,14 @@ check(str_contains(bootstrap_theme('#F3941E', '#213D4C'), 'background-color:#213
 check(!str_contains(bootstrap_theme('#123456', 'red;}evil{'), 'evil'), 'Header color rejects unsafe CSS');
 check(brand_ink('#ffffff') === '#111111' && brand_ink('#213D4C') === '#ffffff', 'Header contrast selects readable text');
 $portalTest = ['portal_url' => 'https://portal.example.invalid/index.php', 'client_id' => str_repeat('a', 64), 'key' => str_repeat('b', 64)];
-$callback = 'https://cloud.example.invalid/portal-login.php';
+$callback = 'https://cloud.example.invalid/portal-login';
 $connection = ['version'=>1,'issuer'=>$portalTest['portal_url'],'client_id'=>$portalTest['client_id'],'redirect_uri'=>$callback,'branding'=>[]];
 check(portal_sso_connection_reply($portalTest, $callback, $connection) === [], 'Portal accepts the exact query-free callback');
 try {
-    portal_sso_connection_reply($portalTest, $callback, array_replace($connection,['redirect_uri'=>'https://cloud.example.invalid/portal-login']));
+    portal_sso_connection_reply($portalTest, $callback, array_replace($connection,['redirect_uri'=>'https://cloud.example.invalid/portal-login.php']));
     check(false, 'Mismatched callback must be rejected');
 } catch (DomainException $e) {
-    check(str_contains($e->getMessage(), $callback) && str_contains($e->getMessage(), '„https://cloud.example.invalid/portal-login“'), 'Callback mismatch reports expected and registered addresses without relaxing validation');
+    check(str_contains($e->getMessage(), $callback) && str_contains($e->getMessage(), '„https://cloud.example.invalid/portal-login.php“'), 'Callback mismatch reports expected and registered addresses without relaxing validation');
 }
 $pending = portal_sso_pending($portalTest); $code = str_repeat('c', 64);
 check($pending['state'] !== $pending['verifier'] && portal_sso_token($pending['state']) && portal_sso_token($pending['verifier']), 'Portal state and verifier are independent secure tokens');
