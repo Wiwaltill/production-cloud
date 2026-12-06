@@ -27,6 +27,7 @@ rejects(fn() => portal_sso_validate_pending(array_replace($portalTest, ['key' =>
 rejects(fn() => portal_sso_validate_pending($portalTest, null, $pending['state'], $code), 'Portal callback rejects absent or consumed pending login');
 rejects(fn() => portal_sso_validate_pending($portalTest, $pending, $pending['state'], ['bad']), 'Portal callback rejects malformed code');
 rejects(fn() => portal_subject('../admin'), 'Portal subject rejects path-like identities');
+check(strlen(portal_identity_key($portalTest, 'portal-test-1')) <= 50, 'Portal identity keys fit the existing settings schema without migration');
 check(portal_identity_key($portalTest, '1') !== portal_identity_key(array_replace($portalTest,['portal_url'=>'https://other.invalid/index.php']), '1'), 'Portal identities are bound to issuer and stable subject');
 check(bootstrap_status('running') === 'text-bg-success' && bootstrap_status('missing') === 'text-bg-secondary', 'Production statuses use standard Bootstrap badges');
 check(e('<script>"&') === '&lt;script&gt;&quot;&amp;', 'HTML output is escaped');
