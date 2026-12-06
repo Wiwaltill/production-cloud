@@ -45,7 +45,7 @@ const child=spawn(chrome,['--headless','--disable-gpu','--disable-background-net
 let ws;const timer=setTimeout(()=>child.kill('SIGKILL'),60000);
 try {
   let port;
-  for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break;}catch{await delay(100);}}
+  for(let i=0;i<100;i++){try{const candidate=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0].trim();if(/^[0-9]+$/.test(candidate)){port=candidate;break;}}catch{}await delay(100);}
   assert.ok(port,'Chrome remote debugging started');
   const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
   ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
