@@ -4,7 +4,7 @@
 .icon { width: 1.15em; height: 1.15em; flex-shrink: 0; vertical-align: -.15em; }
 .brand-logo { width: auto; height: 2.25rem; max-width: 7.5rem; max-height: 2.25rem; object-fit: contain; }
 .pc-header > .container-xxl { max-width: 1440px; }
-.pc-header .navbar-brand { min-width: 0; max-width: calc(100% - 5rem); }
+.pc-header .navbar-brand { font-weight: 750; min-width: 0; max-width: calc(100% - 5rem); }
 .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-header .nav-link { white-space: nowrap; }
 .pc-header .navbar-toggler { color: inherit; }
@@ -54,3 +54,11 @@ details[open] > summary { margin-bottom: 1rem; }
 .brand-preview-logo { width: auto; max-width: 120px; height: 36px; object-fit: contain; }
 
 html:not([data-bs-theme]) .theme-picker { display: none; }
+
+/* Match Crewdispo's full-width settings panels without changing document cards. */
+.pc-settings > .card {
+  width: 100%;
+  --bs-card-border-width: 0;
+  --bs-card-border-radius: 1rem;
+  box-shadow: var(--bs-box-shadow-sm);
+}
