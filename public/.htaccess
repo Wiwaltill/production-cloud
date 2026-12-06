@@ -1,7 +1,14 @@
 # Override the defensive deny rule in the parent project directory.
 Require all granted
-Options -Indexes
+Options -Indexes -MultiViews
 DirectoryIndex index.php
 <IfModule mod_headers.c>
  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# Match the callback automatically registered by the production portal.
+# Internal rewrite only: preserve the code/state query and avoid redirects.
+<IfModule mod_rewrite.c>
+ RewriteEngine On
+ RewriteRule ^portal-login/?$ portal-login.php [END,QSA]
 </IfModule>
