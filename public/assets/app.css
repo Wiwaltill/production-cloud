@@ -3,7 +3,14 @@
 [hidden] { display: none !important; }
 .icon { width: 1.15em; height: 1.15em; flex-shrink: 0; vertical-align: -.15em; }
 .brand-logo { width: 6rem; height: 2rem; max-width: 6rem; max-height: 2rem; object-fit: contain; }
-.brand-name { min-width: 0; }
+.pc-header > .container-xxl { max-width: 1440px; }
+.pc-header .navbar-brand { min-width: 0; max-width: calc(100% - 5rem); }
+.brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-header .nav-link { white-space: nowrap; }
+.pc-header .navbar-toggler { color: inherit; }
+.pc-header .navbar-toggler-icon { background-image: none; display: inline-flex; align-items: center; justify-content: center; }
+.pc-header .navbar-toggler-icon::before { content: '☰'; font-size: 1.4rem; }
+@media (min-width: 1200px) { .pc-header .navbar-brand { max-width: 30%; } }
 .avatar { width: 2rem; height: 2rem; }
 .avatar-large { width: 6rem; height: 6rem; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
