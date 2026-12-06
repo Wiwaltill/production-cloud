@@ -39,6 +39,7 @@ function portal_sso_request(array $config, string $action, array $data = []): ar
         throw new DomainException('Der Anmeldecode wurde abgelehnt. Bitte starte die Portalanmeldung erneut.');
     }
     if (!$ok || $status !== 200) {
+        if ($action === 'services') throw new DomainException($status ? 'Die Diensteliste konnte nicht geladen werden (HTTP ' . $status . ').' : 'Das Portal ist für die Diensteliste derzeit nicht erreichbar.', (int)$status);
         throw new DomainException('Das Produktionsportal hat die Anfrage nicht bestätigt. Bitte Portal-Adresse und Kopplungsschlüssel prüfen.');
     }
     $decoded = json_decode($body, true);
@@ -183,7 +184,8 @@ function portal_login_route(): never {
         $user = portal_local_user($c, $identity);
         remember_forget(); session_regenerate_id(true);
         $_SESSION = ['user_id' => (int)$user['id'], 'auth_hash' => hash('sha256', $user['password_hash']), 'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'portal_auth' => portal_sso_fingerprint($c), 'portal_subject' => $identity['sub']];
-        if (is_string($identity['services_ticket'] ?? null) && strlen($identity['services_ticket']) < 1024 && is_int($identity['services_expires'] ?? null)) $_SESSION['portal_service_menu'] = ['connection' => portal_sso_fingerprint($c), 'subject' => $identity['sub'], 'ticket' => $identity['services_ticket'], 'expires' => min(time() + 28800, $identity['services_expires'])];
+        $services = portal_services_identity($c, $identity);
+        if ($services !== null) $_SESSION['portal_service_menu'] = $services;
         redirect();
     } catch (DomainException|InvalidArgumentException $e) { $_SESSION['portal_login_error'] = $e->getMessage(); }
     catch (Throwable $e) { error_log('Production Cloud: Portalanmeldung fehlgeschlagen.'); $_SESSION['portal_login_error'] = 'Die Portalanmeldung ist derzeit nicht verfügbar.'; }
@@ -234,37 +236,49 @@ function portal_display_settings(array $s): array {
     $s['logo'] = $brand['logo_key'] ?? '';
     return $s;
 }
-function portal_sso_service_links(array $config): array
-{
-    $session = $_SESSION['portal_service_menu'] ?? null;
-    $now = time();
-    if (!$session || $session['expires'] <= $now || $session['connection'] !== portal_sso_fingerprint($config)) {
-        return [];
+function portal_services_identity(array $c, array $identity): ?array {
+    $ticket=$identity['services_ticket']??null; $sub=$identity['sub']??null;
+    if (($identity['iss']??null)!==$c['portal_url'] || !is_string($sub) || !preg_match('/^[a-z0-9._:-]{1,128}$/Di',$sub) || !is_string($ticket) || !preg_match('/^([0-9]{1,12})\.([a-f0-9]{64})$/D',$ticket,$match)) return null;
+    $expiry=$identity['services_expires']??$match[1];
+    if (!(is_int($expiry)||(is_string($expiry)&&ctype_digit($expiry)))) return null;
+    $expires=min((int)$expiry,(int)$match[1],time()+28800); if($expires<=time())return null;
+    return ['connection'=>portal_sso_fingerprint($c),'subject'=>$sub,'ticket'=>$ticket,'expires'=>$expires];
+}
+function portal_services_session(array $c): ?array {
+    $session=$_SESSION['portal_service_menu']??null;
+    return is_array($session) && ($session['expires']??0)>time() && ($session['connection']??'')===portal_sso_fingerprint($c) && is_string($session['subject']??null) && is_string($session['ticket']??null) ? $session : null;
+}
+function portal_services_reply(array $c, array $reply): array {
+    if(($reply['issuer']??null)!==$c['portal_url'] || ($reply['client_id']??null)!==$c['client_id'] || !is_array($reply['services']??null))throw new InvalidArgumentException('Das Portal hat die Diensteliste nicht für diese Kopplung bestätigt.');
+    $links=[];
+    foreach($reply['services'] as $service){
+        if(!is_array($service)||!is_string($service['name']??null)||!is_string($service['url']??null))continue;
+        $url=$service['url'];$parts=parse_url($url);
+        if(!filter_var($url,FILTER_VALIDATE_URL)||($parts['scheme']??null)!=='https'||isset($parts['user'])||isset($parts['pass'])||str_contains($url,'\\'))continue;
+        $links[]=['name'=>$service['name'],'url'=>$url,'icon'=>is_string($service['icon']??null)?$service['icon']:'globe'];
     }
-    if (($session['refresh_after'] ?? 0) > $now) return $session['links'];
-
-    $links = [];
-    try {
-        $reply = portal_sso_request($config, 'services', ['sub' => $session['subject'], 'ticket' => $session['ticket']]);
-        if (($reply['issuer'] ?? null) === $config['portal_url'] && ($reply['client_id'] ?? null) === $config['client_id']
-            && is_array($reply['services'] ?? null)) {
-            foreach ($reply['services'] as $service) {
-                if (!is_string($service['name'] ?? null) || !is_string($service['url'] ?? null)) continue;
-                $url = $service['url'];
-                $parts = parse_url($url);
-                if (!filter_var($url, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? null) !== 'https'
-                    || isset($parts['user']) || str_contains($url, '\\')) continue;
-                $links[] = ['name' => $service['name'], 'url' => $url, 'icon' => $service['icon'] ?? 'globe'];
-            }
-        }
-    } catch (Throwable $exception) {
-        // Keep the portal shortcut available without showing an unconfirmed service list.
-    }
-    $_SESSION['portal_service_menu']['links'] = $links;
-    $_SESSION['portal_service_menu']['refresh_after'] = $now + 60;
     return $links;
 }
-
+function portal_sso_service_links(array $c): array {
+    $session=portal_services_session($c);if(!$session)return [];
+    if(($session['refresh_after']??0)>time()&&isset($session['status']))return $session['links']??[];
+    $links=[];$status='ok';$message='';
+    try{$links=portal_services_reply($c,portal_sso_request($c,'services',['sub'=>$session['subject'],'ticket'=>$session['ticket']]));}
+    catch(Throwable $e){
+        $status=$e instanceof DomainException&&$e->getCode()===403?'login':'unavailable';
+        $message=$e instanceof DomainException||$e instanceof InvalidArgumentException?$e->getMessage():'Die Diensteliste konnte derzeit nicht geladen werden.';
+        if($e instanceof DomainException&&$e->getCode()===404)$message.=' Bitte die Portal-Installation auf die aktuelle Version aktualisieren.';
+    }
+    $_SESSION['portal_service_menu']=array_replace($session,['links'=>$links,'status'=>$status,'message'=>$message,'refresh_after'=>time()+60]);
+    return $links;
+}
+function portal_services_status(array $c): array {
+    $session=portal_services_session($c);
+    if(!$session)return ['state'=>'login','message'=>'Für die Diensteliste ist eine erneute Portal-Anmeldung erforderlich.'];
+    if(($session['status']??'ok')==='login')return ['state'=>'login','message'=>'Das Portal hat den Dienste-Zugang abgelehnt. Bitte erneut über das Portal anmelden.'];
+    if(($session['status']??'ok')!=='ok')return ['state'=>'unavailable','message'=>$session['message']??'Die Diensteliste konnte nicht geladen werden.'];
+    return ['state'=>'ok','message'=>empty($session['links'])?'Das Portal meldet für dieses Konto keine weiteren Dienste.':''];
+}
 function portal_url_addresses(string $url): array {
     $parts = parse_url($url);
     $host = $parts['host'] ?? '';
