@@ -153,6 +153,8 @@ function portal_local_user(array $c, array $identity): array {
             setting_write('portal_user_' . $user['id'], json_encode(['issuer' => $c['portal_url'], 'sub' => $sub], JSON_THROW_ON_ERROR));
             setting_write($key, json_encode(['id' => (int)$user['id'], 'email' => $email, 'sub' => $sub], JSON_THROW_ON_ERROR));
         }
+        $username = $identity['username'] ?? null;
+        if (is_string($username) && preg_match('/^[a-z0-9][a-z0-9._-]{2,63}$/Di', $username)) setting_write('portal_username_' . $user['id'], $username);
         if (portal_user_managed((int)$user['id'])) { query('UPDATE users SET name = ? WHERE id = ?', [$name, $user['id']]); $user['name'] = $name; }
         db()->commit(); return $user;
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
@@ -168,7 +170,7 @@ function portal_login_route(): never {
     header('Referrer-Policy: no-referrer');
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') { header('Allow: GET'); fail(405, 'Die Portalanmeldung erfordert GET.'); }
     $c = portal_sso_config();
-    if (!portal_sso_enabled($c)) { unset($_SESSION['portal_login_pending']); redirect(['page' => 'login']); }
+    if (!portal_sso_enabled($c)) { unset($_SESSION['portal_login_pending']); redirect(['page' => 'login', 'local' => '1']); }
     try {
         if (!isset($_GET['code']) && !isset($_GET['state']) && !isset($_GET['error'])) {
             $pending = portal_sso_pending($c); $_SESSION['portal_login_pending'] = $pending;
@@ -185,7 +187,7 @@ function portal_login_route(): never {
         redirect();
     } catch (DomainException|InvalidArgumentException $e) { $_SESSION['portal_login_error'] = $e->getMessage(); }
     catch (Throwable $e) { error_log('Production Cloud: Portalanmeldung fehlgeschlagen.'); $_SESSION['portal_login_error'] = 'Die Portalanmeldung ist derzeit nicht verfügbar.'; }
-    redirect(['page' => 'login']);
+    redirect(['page' => 'login', 'local' => '1']);
 }
 function portal_account_sync(array $c): int {
     $reply = portal_sso_request($c, 'accounts');
@@ -225,7 +227,10 @@ function portal_display_settings(array $s): array {
     $c = portal_sso_config();
     if (!portal_sso_enabled($c) || empty($c['use_branding'])) return $s;
     $brand = $c['branding'] ?? [];
-    foreach (['company_name' => 'company_name', 'primary_color' => 'accent', 'header_color' => 'header_color'] as $from => $to) if (isset($brand[$from])) $s[$to] = $brand[$from];
+    if (isset($brand['company_name'])) $s['company_name'] = $brand['company_name'];
+    $options = portal_brand_options();
+    if ($options['colors'] === 'portal') foreach (['primary_color'=>'accent','header_color'=>'header_color'] as $from=>$to) if(isset($brand[$from]))$s[$to]=$brand[$from];
+    if ($options['colors'] === 'off') $s['accent']=$s['header_color']='#0d6efd';
     $s['logo'] = $brand['logo_key'] ?? '';
     return $s;
 }
@@ -313,4 +318,60 @@ function portal_theme_default(): string {
     $c = portal_sso_config();
     $theme = portal_sso_enabled($c) && !empty($c['use_branding']) ? ($c['branding']['theme'] ?? 'system') : 'system';
     return in_array($theme, ['system', 'light', 'dark'], true) ? $theme : 'system';
+}
+function portal_accounts_locked(): bool { return portal_sso_config() !== null; }
+function portal_account_label(array $user): string {
+    $username = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['portal_username_' . $user['id']])['setting_value'] ?? '';
+    return $username !== '' ? $username : (portal_user_managed((int)$user['id']) ? 'Portal-Konto' : $user['email']);
+}
+function portal_role_update(array $actor, int $id, string $role): void {
+    require_admin($actor);
+    if (!isset(ROLES[$role])) throw new InvalidArgumentException('Ungültige Rolle.');
+    if (!portal_accounts_locked() && !portal_user_managed($id)) throw new InvalidArgumentException('Dieses Konto wird lokal verwaltet.');
+    db()->beginTransaction();
+    try {
+        $admins = array_map(fn($row) => (int)$row['id'], all("SELECT id FROM users WHERE role = 'admin' AND active = 1 ORDER BY id FOR UPDATE"));
+        if (!in_array((int)$actor['id'], $admins, true)) fail(403, 'Nur ein aktiver Administrator kann Rollen ändern.');
+        $target = one('SELECT * FROM users WHERE id = ? FOR UPDATE', [$id]);
+        if (!$target) throw new InvalidArgumentException('Konto nicht gefunden.');
+        if ($role !== 'admin' && $admins === [$id]) throw new InvalidArgumentException('Mindestens ein aktiver Administrator muss erhalten bleiben.');
+        query('UPDATE users SET role = ? WHERE id = ?', [$role, $id]); db()->commit();
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+}
+function portal_sync_team(): bool {
+    $c = portal_sso_config(); if (!portal_sso_enabled($c)) return true;
+    $record = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['portal_sync_state']);
+    $state = json_decode($record['setting_value'] ?? '', true);
+    $fingerprint = portal_sso_fingerprint($c);
+    if (($state['connection'] ?? '') === $fingerprint && (int)($state['checked'] ?? 0) > time() - 60) return !empty($state['ok']);
+    $claim = json_encode(['connection'=>$fingerprint,'checked'=>time(),'ok'=>false]);
+    if ($record) {
+        if (query('UPDATE settings SET setting_value = ? WHERE setting_key = ? AND setting_value = ?', [$claim,'portal_sync_state',$record['setting_value']])->rowCount() !== 1) return true;
+    } else { query('INSERT IGNORE INTO settings (setting_key, setting_value) VALUES (?, ?)', ['portal_sync_state',$claim]); }
+    try { portal_account_sync($c); $ok = true; }
+    catch (Throwable $e) { $ok = false; }
+    query('UPDATE settings SET setting_value = ? WHERE setting_key = ? AND setting_value = ?', [json_encode(['connection'=>$fingerprint,'checked'=>time(),'ok'=>$ok]),'portal_sync_state',$claim]);
+    return $ok;
+}
+function portal_sso_uses_branding(): bool { $c = portal_sso_config(); return portal_sso_enabled($c) && !empty($c['use_branding']); }
+function portal_brand_options(): array {
+    $raw = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['portal_brand_options']);
+    $options = json_decode($raw['setting_value'] ?? '', true);
+    return ['colors'=>in_array($options['colors'] ?? '', ['portal','off','local'], true) ? $options['colors'] : 'portal', 'logo'=>in_array($options['logo'] ?? '', ['portal','app'], true) ? $options['logo'] : 'portal'];
+}
+function portal_design_save(array $input): void {
+    if (!portal_sso_uses_branding()) throw new InvalidArgumentException('Bitte zuerst die Übernahme des Portal-Firmenauftritts aktivieren.');
+    $options = ['colors'=>$input['portal_colors'] ?? null,'logo'=>$input['portal_logo_source'] ?? null];
+    if (!in_array($options['colors'],['portal','off','local'],true) || !in_array($options['logo'],['portal','app'],true)) throw new InvalidArgumentException('Bitte gültige Logo- und Farboptionen auswählen.');
+    if ($options['colors']==='local') foreach(['accent','header_color'] as $key) if (!is_string($input[$key] ?? null) || !preg_match('/^#[a-f0-9]{6}$/Di',$input[$key])) throw new InvalidArgumentException('Bitte gültige Hex-Farbcodes eingeben.');
+    db()->beginTransaction();
+    try {
+        setting_write('portal_brand_options',json_encode($options,JSON_THROW_ON_ERROR));
+        if($options['colors']==='local') foreach(['accent','header_color'] as $key) setting_write($key,strtolower($input[$key]));
+        db()->commit();
+    } catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
+}
+function portal_header_logo(): string {
+    if (portal_sso_uses_branding() && portal_brand_options()['logo']==='app') return asset('production-cloud.svg');
+    return portal_display_settings(settings())['logo'] !== '' ? url(['page'=>'logo']) : '';
 }

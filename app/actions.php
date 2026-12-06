@@ -107,9 +107,9 @@ function handle_action(?array $user): void {
     if ($action === 'password_forgot') { request_password_reset(); return; }
     if ($action === 'password_reset') { complete_password_reset(); return; }
     if (!$user) fail(401, 'Bitte zuerst anmelden.');
-    if ($action === 'logout') { remember_forget(); $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login']); }
+    if ($action === 'logout') { remember_forget(); $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login', 'local' => '1']); }
     if ($action === 'password') {
-        if (portal_user_managed((int)$user['id'])) throw new InvalidArgumentException('Das Passwort wird im Produktionsportal verwaltet.');
+        if (portal_accounts_locked() || portal_user_managed((int)$user['id'])) throw new InvalidArgumentException('Das Passwort wird im Produktionsportal verwaltet.');
         if (!password_verify((string)($_POST['current_password'] ?? ''), $user['password_hash'])) throw new InvalidArgumentException('Das aktuelle Passwort ist falsch.');
         $new = (string)($_POST['password'] ?? ''); password_validate($new);
         if ($new !== (string)($_POST['password_confirmation'] ?? '')) throw new InvalidArgumentException('Die neuen Passwörter stimmen nicht überein.');
@@ -126,6 +126,8 @@ function handle_action(?array $user): void {
     }
     if ($user['must_change_password']) fail(403, 'Bitte zuerst dein temporäres Passwort ändern.');
     if (in_array($action, ['portal_save', 'portal_test', 'portal_sync', 'portal_map'], true)) { portal_sso_action($action, $user); return; }
+    if (in_array($action, ['avatar_upload','avatar_remove'], true) && (portal_accounts_locked() || portal_user_managed((int)$user['id']))) throw new InvalidArgumentException('Die Profilverwaltung erfolgt bei gekoppeltem SSO im Produktionsportal.');
+    if ($action === 'portal_role') { portal_role_update($user, (int)($_POST['user_id'] ?? 0), (string)($_POST['role'] ?? '')); flash('Rolle gespeichert.'); redirect((int)($_POST['user_id'] ?? 0) === (int)$user['id'] && ($_POST['role'] ?? '') !== 'admin' ? [] : ['page'=>'users']); }
     if ($action === 'avatar_upload') {
         $file = image_upload_received('avatar');
         $key = store_upload($file);
@@ -165,8 +167,10 @@ function handle_action(?array $user): void {
         catch (Throwable $e) { db()->rollBack(); throw $e; }
         flash('E-Mail-Einstellungen gespeichert.'); redirect(['page' => 'settings']);
     }
+    if ($action === 'portal_design') { require_admin($user); portal_design_save($_POST); flash('Design gespeichert.'); redirect(['page'=>'settings']); }
     if ($action === 'settings') {
         require_admin($user);
+        if (portal_sso_uses_branding()) throw new InvalidArgumentException('Der Firmenauftritt wird vom Portal übernommen. Bitte die Logo- und Farboptionen verwenden.');
         $name = text_input('company_name', 150);
         // Forms opened before this update do not yet contain app_name.
         $appName = array_key_exists('app_name', $_POST) ? text_input('app_name', 150, true) : settings()['app_name'];
@@ -194,6 +198,7 @@ function handle_action(?array $user): void {
     }
     if (in_array($action, ['user_create', 'user_update', 'user_reset'], true)) {
         require_admin($user);
+        if (portal_accounts_locked() || ($action !== 'user_create' && portal_user_managed((int)($_POST['user_id'] ?? 0)))) throw new InvalidArgumentException('Bei gekoppeltem SSO können hier nur Rollen geändert werden.');
         if ($action === 'user_create') {
             $email = strtolower(text_input('email', 190, true));
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Bitte eine gültige E-Mail-Adresse eingeben.');

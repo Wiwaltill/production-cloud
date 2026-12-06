@@ -56,6 +56,7 @@ function reset_request_allowed(string $email): bool {
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
 }
 function request_password_reset(): void {
+    if (portal_accounts_locked()) throw new InvalidArgumentException('Passwörter werden bei gekoppeltem SSO im Produktionsportal verwaltet.');
     $email = strtolower(text_input('email', 190, true));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Bitte eine gültige E-Mail-Adresse eingeben.');
     if (!reset_mail_ready()) throw new InvalidArgumentException('Der E-Mail-Versand ist noch nicht eingerichtet. Bitte wende dich an den Administrator.');
@@ -90,6 +91,7 @@ function reset_claim_user(bool $lock = false): ?array {
     return $user;
 }
 function complete_password_reset(): void {
+    if (portal_accounts_locked()) throw new InvalidArgumentException('Passwörter werden bei gekoppeltem SSO im Produktionsportal verwaltet.');
     $password = (string)($_POST['password'] ?? ''); password_validate($password);
     if ($password !== (string)($_POST['password_confirmation'] ?? '')) throw new InvalidArgumentException('Die neuen Passwörter stimmen nicht überein.');
     $hash = password_hash($password, PASSWORD_DEFAULT);
