@@ -65,6 +65,18 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await delay(30);
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+width+'px');
     }
+    if(page!=='install'){
+      const headerColor=await evaluate(`document.querySelector('.pc-header') ? getComputedStyle(document.querySelector('.pc-header')).backgroundColor : null`);
+      for(const mode of ['dark','light']){
+        await evaluate(`document.querySelector('[data-theme="${mode}"]').click()`);
+        assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),mode,page+' selects '+mode);
+        assert.equal(await evaluate(`document.querySelector('[data-theme="${mode}"]').getAttribute('aria-pressed')`),'true','Current mode is announced');
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('.card')).backgroundColor`),mode==='dark'?'rgb(33, 37, 41)':'rgb(255, 255, 255)',page+' Bootstrap card follows '+mode);
+        if(headerColor)assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pc-header')).backgroundColor`),headerColor,'Header branding survives mode switch');
+        for(const width of [1280,390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+mode+' at '+width+'px');}
+      }
+      await evaluate(`document.querySelector('[data-theme="system"]').click()`);
+    }
     if (!['login','forgot','install'].includes(page)) {
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pc-header')).position`),'sticky','Crewdispo header stays at the top');
       assert.ok(await evaluate(`document.querySelector('.pc-header .nav-link svg') !== null`),'Header navigation includes icons');
@@ -110,6 +122,26 @@ try {
     if(process.env.UI_SCREENSHOTS){await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(fixtures,page+'.png'),Buffer.from(shot.data,'base64'));}
     console.log('PASS Bootstrap browser: '+page+' at desktop / 390px / 320px');
   }
+  await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?ui=dashboard`});
+  for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await delay(80);
+  assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'dark','System mode tracks dark preference');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});await delay(80);
+  assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'light','System mode tracks live light preference');
+  await evaluate(`document.querySelector('[data-theme="dark"]').click()`);
+  await send('Page.reload');
+  for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
+  assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'dark','Explicit mode persists across reload despite light system setting');
+  await evaluate(`localStorage.setItem('production-cloud-theme','invalid')`);await send('Page.reload');
+  for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
+  assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'light','Invalid stored preference falls back to system');
+  const blockedStorage=await send('Page.addScriptToEvaluateOnNewDocument',{source:`Storage.prototype.getItem=()=>{throw new Error('Storage disabled')};Storage.prototype.setItem=()=>{throw new Error('Storage disabled')};`});
+  await send('Page.reload');
+  for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
+  await evaluate(`document.querySelector('[data-theme="dark"]').click()`);
+  assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'dark','Blocked storage still allows switching mode');
+  await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:blockedStorage.identifier});
+  console.log('PASS themes: live system changes, saved choice, invalid preference and blocked storage');
   for (const css of ['on','off']) {
     await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?ui=settings&css=${css}`});
     for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('.logo-preview'))`))break;await delay(50);}

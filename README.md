@@ -122,3 +122,5 @@ Die Integrationstests benötigen eine **separate leere Testdatenbank** und eine 
 [MIT](LICENSE)
 
 Die Design-Einstellungen bieten getrennte Haupt- und Headerfarben mit Hex-Eingabe, Farbreglern, Farbvorschlägen und einer Header-Vorschau. Ohne gespeicherte Headerfarbe übernimmt eine bestehende Installation automatisch ihre bisherige Akzentfarbe. Die Einstellungen bleiben ausschließlich in der eigenen Datenbank.
+
+Im Header lässt sich die Darstellung zwischen System, Hell und Dunkel umschalten. Standard ist die Systemeinstellung; Änderungen werden automatisch übernommen. Die Auswahl wird nur im jeweiligen Browser gespeichert und gilt auch für Anmeldung und Passwort-Wiederherstellung. Firmenfarben bleiben unverändert.
