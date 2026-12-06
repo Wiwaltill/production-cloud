@@ -65,6 +65,12 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await delay(30);
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+width+'px');
     }
+    if (!['login','forgot','install'].includes(page)) {
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pc-header')).position`),'sticky','Crewdispo header stays at the top');
+      assert.ok(await evaluate(`document.querySelector('.pc-header .nav-link svg') !== null`),'Header navigation includes icons');
+      assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Abmelden"]').form.querySelector('[name=action]').value`),'logout','Header keeps the protected logout form');
+      assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=account"] span:last-child').textContent`),'Profil','Profile remains directly accessible');
+    }
     if(page==='job'){
       await evaluate(`document.querySelector('.navbar-toggler').click()`);await delay(400);
       assert.equal(await evaluate(`document.querySelector('#mainNavbar').classList.contains('show')`),true,'Mobile Bootstrap navigation opens');
