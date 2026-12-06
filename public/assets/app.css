@@ -52,3 +52,5 @@ details[open] > summary { margin-bottom: 1rem; }
 .brand-color-swatches button { width: 1.8rem; height: 1.8rem; border: 2px solid var(--bs-border-color); border-radius: 50%; }
 .brand-color-swatches button:focus-visible { outline: 3px solid var(--bs-body-color); outline-offset: 2px; }
 .brand-preview-logo { width: auto; max-width: 120px; height: 36px; object-fit: contain; }
+
+html:not([data-bs-theme]) .theme-picker { display: none; }
