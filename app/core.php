@@ -168,5 +168,6 @@ function bootstrap_theme(string $accent): string {
     $hoverText = $hoverLuminance > .179 ? '#000000' : '#ffffff';
     $channels = implode(',', $rgb);
     return ':root{--bs-primary:' . $accent . ';--bs-primary-rgb:' . $channels . ';--bs-link-color:' . $accent . ';--bs-link-color-rgb:' . $channels . ';--bs-link-hover-color:' . $hover . ';--bs-link-hover-color-rgb:' . implode(',', $hoverRgb) . ';}'
+        . '.pc-header{--bs-navbar-color:' . $text . ';--bs-navbar-hover-color:' . $text . ';--bs-navbar-active-color:' . $text . ';--bs-navbar-brand-color:' . $text . ';--bs-navbar-brand-hover-color:' . $text . ';color:' . $text . ';}'
         . '.btn-primary{--bs-btn-bg:' . $accent . ';--bs-btn-border-color:' . $accent . ';--bs-btn-color:' . $text . ';--bs-btn-hover-bg:' . $hover . ';--bs-btn-hover-border-color:' . $hover . ';--bs-btn-hover-color:' . $hoverText . ';--bs-btn-active-bg:' . $hover . ';--bs-btn-active-border-color:' . $hover . ';--bs-btn-active-color:' . $hoverText . ';--bs-btn-disabled-bg:' . $accent . ';--bs-btn-disabled-border-color:' . $accent . ';--bs-btn-disabled-color:' . $text . ';--bs-btn-focus-shadow-rgb:' . $channels . ';}';
 }
