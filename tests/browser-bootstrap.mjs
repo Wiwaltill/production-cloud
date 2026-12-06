@@ -54,6 +54,12 @@ try {
   ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);});
   const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
   const evaluate=async(expression)=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
+  const click=async selector=>{
+    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
+    assert.ok(point.width>0&&point.height>0,'Clicked control is visible: '+selector);
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+  };
   await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
   for(const page of pages){
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
@@ -64,6 +70,21 @@ try {
     for(const width of [1280,390,320]){
       await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await delay(30);
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+width+'px');
+    }
+    if(['dashboard','login'].includes(page)){
+      for(const width of [1280,320]){
+        await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+        if(page==='dashboard'&&width===320){await click('.navbar-toggler');await delay(400);}
+        await click('[data-theme-toggle]');
+        assert.equal(await evaluate(`document.querySelector('[data-theme-toggle]').getAttribute('aria-expanded')`),'true','Click opens appearance menu at '+width+'px on '+page);
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('.theme-picker .dropdown-menu')).display`),'block','Appearance menu is actually visible');
+        await click('.theme-picker [data-theme="dark"]');
+        assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'dark','Visible menu choice switches appearance');
+        assert.equal(await evaluate(`document.querySelector('[data-theme-toggle]').getAttribute('aria-expanded')`),'false','Choosing appearance closes the menu');
+        await click('[data-theme-toggle]');
+        await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+        assert.equal(await evaluate(`document.querySelector('[data-theme-toggle]').getAttribute('aria-expanded')`),'false','Escape closes appearance menu');
+      }
     }
     if(page!=='install'){
       const headerColor=await evaluate(`document.querySelector('.pc-header') ? getComputedStyle(document.querySelector('.pc-header')).backgroundColor : null`);
