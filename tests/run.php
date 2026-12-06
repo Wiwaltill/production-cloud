@@ -17,6 +17,17 @@ check(!str_contains(bootstrap_theme('invalid; color:red'), 'invalid') && str_con
 check(str_contains(bootstrap_theme('#F3941E', '#213D4C'), 'background-color:#213D4C!important') && str_contains(bootstrap_theme('#F3941E', '#213D4C'), '--bs-btn-bg:#F3941E'), 'Header and primary colors remain independent');
 check(!str_contains(bootstrap_theme('#123456', 'red;}evil{'), 'evil'), 'Header color rejects unsafe CSS');
 check(brand_ink('#ffffff') === '#111111' && brand_ink('#213D4C') === '#ffffff', 'Header contrast selects readable text');
+$portalTest = ['portal_url' => 'https://portal.example.invalid/index.php', 'client_id' => str_repeat('a', 64), 'key' => str_repeat('b', 64)];
+$pending = portal_sso_pending($portalTest); $code = str_repeat('c', 64);
+check($pending['state'] !== $pending['verifier'] && portal_sso_token($pending['state']) && portal_sso_token($pending['verifier']), 'Portal state and verifier are independent secure tokens');
+check(portal_sso_validate_pending($portalTest, $pending, $pending['state'], $code) === ['code' => $code, 'verifier' => $pending['verifier']], 'Portal exchange sends the original verifier with the one-time code');
+rejects(fn() => portal_sso_validate_pending($portalTest, $pending, str_repeat('d', 64), $code), 'Portal callback rejects foreign state');
+rejects(fn() => portal_sso_validate_pending($portalTest, array_replace($pending, ['expires' => time()-1]), $pending['state'], $code), 'Portal callback rejects expired login');
+rejects(fn() => portal_sso_validate_pending(array_replace($portalTest, ['key' => str_repeat('e',64)]), $pending, $pending['state'], $code), 'Portal callback rejects changed coupling');
+rejects(fn() => portal_sso_validate_pending($portalTest, null, $pending['state'], $code), 'Portal callback rejects absent or consumed pending login');
+rejects(fn() => portal_sso_validate_pending($portalTest, $pending, $pending['state'], ['bad']), 'Portal callback rejects malformed code');
+rejects(fn() => portal_subject('../admin'), 'Portal subject rejects path-like identities');
+check(portal_identity_key($portalTest, '1') !== portal_identity_key(array_replace($portalTest,['portal_url'=>'https://other.invalid/index.php']), '1'), 'Portal identities are bound to issuer and stable subject');
 check(bootstrap_status('running') === 'text-bg-success' && bootstrap_status('missing') === 'text-bg-secondary', 'Production statuses use standard Bootstrap badges');
 check(e('<script>"&') === '&lt;script&gt;&quot;&amp;', 'HTML output is escaped');
 check(valid_date('2028-02-29') === '2028-02-29', 'Leap date accepted');

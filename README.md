@@ -124,3 +124,37 @@ Die Integrationstests benötigen eine **separate leere Testdatenbank** und eine 
 Die Design-Einstellungen bieten getrennte Haupt- und Headerfarben mit Hex-Eingabe, Farbreglern, Farbvorschlägen und einer Header-Vorschau. Ohne gespeicherte Headerfarbe übernimmt eine bestehende Installation automatisch ihre bisherige Akzentfarbe. Die Einstellungen bleiben ausschließlich in der eigenen Datenbank.
 
 Im Header lässt sich die Darstellung zwischen System, Hell und Dunkel umschalten. Standard ist die Systemeinstellung; Änderungen werden automatisch übernommen. Die Auswahl wird nur im jeweiligen Browser gespeichert und gilt auch für Anmeldung und Passwort-Wiederherstellung. Firmenfarben bleiben unverändert.
+
+### Single Sign-on mit dem Produktionsportal
+
+Production Cloud unterstützt dasselbe gekoppelte Portal-Protokoll wie der Stromplaner
+(Dienst-ID, Kopplungsschlüssel, einmaliger Code mit State und SHA-256-Challenge).
+Es handelt sich um die Schnittstelle des Produktionsportals, nicht um einen allgemeinen OIDC-Client.
+HTTPS und die PHP-Erweiterung cURL sind erforderlich.
+
+1. Programmdateien aktualisieren; keine Neuinstallation oder Datenbankmigration ausführen.
+2. Als lokaler Administrator **System → Single Sign-on** über die öffentliche HTTPS-Adresse öffnen.
+3. Im Portal unter **System → Dienste koppeln** einen eigenen Dienst für Production Cloud anlegen.
+   Die in Production Cloud angezeigte Rücksprungadresse exakt übernehmen
+   (bei Installation im Domain-Stamm: `https://deine-domain/index.php?page=portal-login`).
+4. Portal-Adresse, Dienst-ID und den neuen Kopplungsschlüssel eintragen und SSO aktivieren.
+   Den Dienstschlüssel des Stromplaners nicht wiederverwenden: dessen Rücksprungadresse ist anders.
+5. Gewünschte Konten im Portal für diesen Dienst freigeben. Bei Bedarf vor der ersten Anmeldung
+   einem bestehenden lokalen Konto zuordnen oder mit „Freigegebene Konten übernehmen“ importieren.
+
+Neue Portal-Konten werden als **Freelancer ohne Produktionsfreigaben** angelegt. Ihre Rolle und
+Freigaben vergibt ein Administrator in Production Cloud. Identitäten werden über Portal-Aussteller
+und Konto-ID gebunden; eine gleiche E-Mail-Adresse oder ein gleicher Name bewirkt keine Zusammenführung.
+Explizit zugeordnete lokale Konten behalten ihre Daten, Rolle und lokale Anmeldung. Deaktivierte Konten
+werden durch SSO nicht reaktiviert. Portal-Konten ohne lokalen Zugang verwalten ihr Passwort im Portal.
+
+Optional übernimmt die Instanz Firmenname, Hauptfarbe, Headerfarbe, Logo und die Standarddarstellung
+vom Portal. Lokale Design-Einstellungen bleiben gespeichert und werden nach Abschalten der Übernahme
+wieder verwendet. Portal-Design wird bei angemeldeten Besuchen höchstens alle fünf Minuten aktualisiert;
+bei Nichterreichbarkeit bleibt die zuletzt bestätigte Gestaltung erhalten. Die persönliche Modusauswahl
+im Browser hat Vorrang. Ein Dienste-Menü bietet nach SSO-Anmeldung die vom Portal freigegebenen Dienste an.
+
+Schlüssel und Identitätszuordnungen liegen ausschließlich in privaten Einträgen der bestehenden
+Datenbank. Sie werden weder in öffentliche Einstellungen noch ins Repository übernommen. Bestehende
+Produktionen, Dateien und lokale Konten bleiben unverändert. Lokale Anmeldung bleibt für vorhandene
+Konten verfügbar; Logout beendet die lokale Sitzung, nicht die zentrale Portal-Sitzung.

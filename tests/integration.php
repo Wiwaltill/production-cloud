@@ -85,6 +85,7 @@ try {
     query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', ['user_avatar_4', '../../config.local.php']);
     verify(user_avatar_key(4) === '' && !array_key_exists('user_avatar_4', settings()), 'Invalid avatar paths rejected and personal settings kept separate');
     ob_start(); render_account($freelancer); $html = ob_get_clean(); verify(str_contains($html, 'name="avatar"'), 'Freelancer account includes personal image controls');
+    if ($mysql) { require __DIR__ . '/portal-sso.php'; run_portal_account_checks(); }
     if ($mysql) {
         $snapshot = [];
         foreach (all('SHOW TABLES') as $table) { $name = array_values($table)[0]; $snapshot[$name] = all('SELECT * FROM `' . $name . '` ORDER BY 1, 2'); }
