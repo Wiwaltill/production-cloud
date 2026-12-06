@@ -108,6 +108,15 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
       assert.equal(await evaluate(`Math.round(document.querySelector('.pc-header > div').getBoundingClientRect().width)`),1440,'Header matches Crewdispo 1440px width');
       assert.equal(await evaluate(`Math.round(document.querySelector('#content').getBoundingClientRect().width)`),960,'Settings match Crewdispo 960px centered content');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('.navbar-brand')).fontWeight`),'750','Header title matches Crewdispo font weight');
+      for(const width of [1600,1280,390,320]){
+        await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+        const panels=await evaluate(`[...document.querySelectorAll('.pc-settings > .card')].map(card=>{const r=card.getBoundingClientRect(),p=card.parentElement.getBoundingClientRect(),css=getComputedStyle(card);return {aligned:Math.abs(r.left-p.left)<1&&Math.abs(r.width-p.width)<1,border:css.borderTopWidth,radius:css.borderTopLeftRadius,shadow:css.boxShadow};})`);
+        assert.equal(panels.length,5,'All five settings panels are covered');
+        for(const panel of panels){assert.ok(panel.aligned,'Settings panels have identical full widths at '+width+'px');assert.equal(panel.border,'0px');assert.equal(panel.radius,'16px');assert.notEqual(panel.shadow,'none');}
+      }
+      await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
+
       assert.ok(await evaluate(`(()=>{const r=document.querySelector('#content').getBoundingClientRect();return Math.abs(r.left-(document.documentElement.clientWidth-r.width)/2)<1;})()`),'Settings stay centered within usable viewport, including scrollbar');
       await evaluate(`const form=document.querySelector('[data-brand-form]');for(const [key,value] of Object.entries({accent:'#F3941E',header_color:'#213D4C',company_name:'Musterfirma',app_name:'Tour Cloud'})){form.elements[key].value=value;form.elements[key].dispatchEvent(new Event('input',{bubbles:true}));}`);
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-brand-preview]')).backgroundColor`),'rgb(33, 61, 76)','Header preview uses independent color');
