@@ -37,7 +37,7 @@ function render_ui_fixtures(string $directory, array $admin, array $freelancer):
         $_GET=[];ob_start();render_header($admin,$name==='portal-brand'?'settings':($name==='portal-team'?'users':'account'));
         if($name==='portal-brand'){echo '<section class="card card-body">';render_portal_brand_controls(settings());echo '</section>';}
         elseif($name==='portal-team')render_users($admin);
-        else render_account($admin);
+        else render_account(array_replace($admin,['name'=>str_repeat('Profilname',12),'email'=>str_repeat('account',18).'@example.invalid']));
         render_footer();file_put_contents($directory.'/'.$name.'.html',ob_get_clean());
     }
     unset($_SERVER['HTTPS'],$_SESSION['portal_service_menu']);

@@ -1,4 +1,4 @@
-import {bindBrandControls} from './brand-controls.mjs';
+import {bindBrandControls} from './brand-controls.mjs?v=43e533c1b001';
 import {bindInlineEditing} from './inline-edit.mjs';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
