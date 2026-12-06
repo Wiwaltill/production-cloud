@@ -66,7 +66,7 @@ function portal_sso_callback_url(): string {
     if (!valid_instance_url($base, config()['base_path'])) return '';
     return $base . '/index.php?page=portal-login';
 }
-function portal_identity_key(array $c, string $sub): string { return 'portal_identity_' . hash('sha256', $c['portal_url'] . "\0" . $sub); }
+function portal_identity_key(array $c, string $sub): string { return 'portal_i_' . substr(hash('sha256', $c['portal_url'] . "\0" . $sub), 0, 40); }
 function portal_subject(mixed $sub): string {
     if (!is_string($sub) || !preg_match('/^[a-z0-9._:-]{1,128}$/Di', $sub)) throw new InvalidArgumentException('Ungültige Portalidentität.');
     return $sub;
