@@ -1,0 +1,33 @@
+<?php
+declare(strict_types=1);
+// Called only by integration.php with its disposable database and explicit output path.
+function render_ui_fixtures(string $directory, array $admin, array $freelancer): void {
+    if (!is_dir($directory) && !mkdir($directory, 0700, true)) throw new RuntimeException('Cannot create UI fixture directory.');
+    $_SESSION['csrf'] = str_repeat('a', 64);
+    // Synthetic photos exercise the actual gallery/card markup without real files.
+    foreach (['Bootstrap_Bild_A.png', 'Bootstrap_Bild_B.png'] as $name) {
+        query("INSERT INTO documents (production_id, job_id, title, category) VALUES (1, 1, ?, 'photo')", [$name]);
+        $id = (int)db()->lastInsertId();
+        query("INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, 1, ?, ?, 'image/png', 68, ?, '', 1)", [$id, $name, str_repeat('a', 64), str_repeat('b', 64)]);
+    }
+    foreach (['dashboard' => [], 'archive' => ['view' => 'archive'], 'job' => ['id' => 1, 'job' => 1], 'production' => ['id' => 1], 'new' => [], 'settings' => [], 'users' => [], 'account' => []] as $name => $get) {
+        $_GET = $get; ob_start(); $page = $name === 'job' ? 'production' : $name;
+        render_header($admin, $page);
+        switch ($name) {
+            case 'dashboard': case 'archive': render_dashboard($admin); break;
+            case 'job': case 'production': render_production($admin); break;
+            case 'new': render_new(); break;
+            case 'settings': render_settings(); break;
+            case 'users': render_users($admin); break;
+            case 'account': render_account($admin); break;
+        }
+        render_footer(); file_put_contents($directory . '/' . $name . '.html', ob_get_clean());
+    }
+    ob_start(); render_login(null); file_put_contents($directory . '/login.html', ob_get_clean());
+    ob_start(); render_password_recovery('forgot', null); file_put_contents($directory . '/forgot.html', ob_get_clean());
+    file_put_contents($directory . '/theme.css', bootstrap_theme(settings()['accent']));
+    // Fragments use the same path as live asynchronous replies.
+    $p = production(1, $admin); $j = job(1, 1);
+    ob_start(); render_job_tabs($p, all('SELECT * FROM jobs WHERE production_id = 1 ORDER BY id'), $j); $tabs = ob_get_clean();
+    file_put_contents($directory . '/job-tabs.html', $tabs);
+}

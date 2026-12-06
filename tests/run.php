@@ -12,6 +12,9 @@ foreach (['evil.invalid/path', 'evil.invalid?query', 'user@evil.invalid', 'evil.
 check(!valid_instance_url('https://example.org/other', '/cloud'), 'Stored instance URL must match configured install path');
 check(!valid_instance_url('https://user:pass@example.org', ''), 'Instance URL rejects embedded credentials');
 check(valid_instance_url('https://example.org/cloud', '/cloud'), 'Previously stored HTTPS instance URL remains valid');
+check(str_contains(bootstrap_theme('#ffffff'), '--bs-btn-color:#000000') && str_contains(bootstrap_theme('#000000'), '--bs-btn-color:#ffffff'), 'Bootstrap branding selects readable button text for bright and dark colors');
+check(!str_contains(bootstrap_theme('invalid; color:red'), 'invalid') && str_contains(bootstrap_theme('invalid; color:red'), '#0d6efd'), 'Bootstrap theme rejects unsafe colors and uses standard primary');
+check(bootstrap_status('running') === 'text-bg-success' && bootstrap_status('missing') === 'text-bg-secondary', 'Production statuses use standard Bootstrap badges');
 check(e('<script>"&') === '&lt;script&gt;&quot;&amp;', 'HTML output is escaped');
 check(valid_date('2028-02-29') === '2028-02-29', 'Leap date accepted');
 check(valid_date('') === null, 'Empty date remains unset');

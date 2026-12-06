@@ -18,7 +18,7 @@ function run_inline_edit_checks(callable $request, callable $token): void {
     $jobForm = ['action' => 'job_update', 'csrf' => $csrf, 'production_id' => 2, 'job_id' => $jobId, 'title' => '', 'discipline' => 'lighting', 'notes' => 'Updated notes'];
     $r = $request('/index.php?page=production&id=2&job=' . $jobId, $jobForm, null, true);
     $html = implode(' ', array_column($r['json']['patches'] ?? [], 'html'));
-    verify($r['status'] === 200 && $r['json']['fields']['title'] === 'Licht' && str_contains($html, 'Updated notes') && str_contains($html, 'data-job-tabs') && str_contains($html, 'selected'), 'Background job save refreshes canonical name notes and selected navigation tab');
+    verify($r['status'] === 200 && $r['json']['fields']['title'] === 'Licht' && str_contains($html, 'Updated notes') && str_contains($html, 'data-job-tabs') && str_contains($html, 'aria-current="page"'), 'Background job save refreshes canonical name notes and selected navigation tab');
     $r = $request('/index.php?page=production&id=1', array_replace($jobForm, ['production_id' => 1]), null, true);
     verify($r['status'] === 404 && $r['json']['ok'] === false, 'Background job save rejects another production scope');
     $material = ['action' => 'material_save', 'csrf' => $csrf, 'production_id' => 2, 'job_id' => $jobId, 'name' => 'Async material', 'quantity' => '2,5', 'unit' => 'm', 'note' => 'Initial'];
