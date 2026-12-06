@@ -32,3 +32,5 @@ Hintergrund-Uploadtests prüfen JSON statt Weiterleitung, neue Dateien und Versi
 
 
 Löschtests prüfen vollständige Dokumente, einzelne/letzte Versionen, Bestätigungsfelder, CSRF, POST-Pflicht, Job-/Dokumentgrenzen und die Freelancer-Schreibsperre. Sie duplizieren eine Produktion, löschen das Original und überprüfen Download und Prüfsummen der Kopie sowie die physische Bereinigung erst nach der letzten Referenz. Weitere Tests prüfen fortlaufende Versionsnummern und gezielte Listenaktualisierung inklusive Leerzustand ohne Verlust fremder Entwürfe.
+
+SSO: `run.php` prüft State, Verifier, Ablauf und Kopplungsbindung. Die MariaDB-Integration prüft private Identitäten, Freelancer-Standardrechte, explizite Kontozuordnung, deaktivierte Konten und bestehende Daten. `portal-http.php` prüft reale Start- und Fehler-Rücksprünge sowie die lokale Anmeldung ohne Kontakt zu einem echten Portal. Der isolierte CLI-Testrouter kann HTTPS simulieren; die produktive Anwendung übernimmt dafür keine Forwarded-Header.

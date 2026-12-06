@@ -65,6 +65,7 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'wrong']); verify($r['status'] === 422, 'HTTP invalid login rejected');
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 303, 'HTTP valid login redirects');
         $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
+        require_once __DIR__ . '/portal-http.php'; run_portal_http_checks($request, $token, $cookies);
         require_once __DIR__ . '/remember-http.php';
         run_remember_checks($request, $token, $cookies);
         require_once __DIR__ . '/password-reset-http.php';
