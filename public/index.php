@@ -57,6 +57,7 @@ try {
     if (in_array($page, ['forgot', 'reset'], true)) { render_password_recovery($page, $error); exit; }
     if (!$user) {
         if ($page === 'avatar') fail(401, 'Bitte zuerst anmelden.');
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['local'] ?? '') !== '1' && !isset($_SESSION['portal_login_error']) && portal_sso_enabled(portal_sso_config())) { header('Location: ' . portal_sso_login_url(), true, 303); exit; }
         render_login($error); exit;
     }
     if ($page === 'avatar') {
@@ -76,7 +77,7 @@ try {
         stream_file(storage_path($v['storage_key']), $v['original_name'], $v['mime'], isset($_GET['preview']));
     }
     if ($page === 'logo') {
-        $key = portal_display_settings(settings())['logo']; if (!$key) fail(404, 'Kein Logo hinterlegt.');
+        $key = match ($_GET['source'] ?? '') { 'local' => settings()['logo'], 'portal' => portal_sso_config()['branding']['logo_key'] ?? '', default => portal_display_settings(settings())['logo'] }; if (!$key) fail(404, 'Kein Logo hinterlegt.');
         $path = storage_path($key); $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
         stream_file($path, 'Logo', $mime ?: 'application/octet-stream', true);
     }
