@@ -2,11 +2,12 @@
    media dimensions, native fallbacks, drag feedback and print behavior only. */
 [hidden] { display: none !important; }
 .icon { width: 1.15em; height: 1.15em; flex-shrink: 0; vertical-align: -.15em; }
-.brand-logo { max-width: 8rem; height: 2rem; object-fit: contain; }
+.brand-logo { width: 6rem; height: 2rem; max-width: 6rem; max-height: 2rem; object-fit: contain; }
+.brand-name { min-width: 0; }
 .avatar { width: 2rem; height: 2rem; }
 .avatar-large { width: 6rem; height: 6rem; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-.logo-preview { max-width: 16rem; max-height: 7rem; object-fit: contain; }
+.logo-preview { width: 16rem; height: 7rem; max-width: 100%; max-height: 7rem; object-fit: contain; }
 .pc-prewrap { white-space: pre-wrap; }
 .document-name { min-width: 0; }
 .document-photo .file-symbol { display: none; }
