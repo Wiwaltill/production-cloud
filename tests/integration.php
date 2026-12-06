@@ -72,6 +72,7 @@ try {
     $_GET['upload'] = 'rider'; ob_start(); render_production($admin); $legacyUploadHtml = ob_get_clean();
     verify(!str_contains($legacyUploadHtml, 'accept="application/pdf,.pdf"') && str_contains($legacyUploadHtml, '<option value="auto" selected>'), 'Legacy rider URLs keep shared upload unrestricted and automatic');
     $_GET = []; ob_start(); render_settings(); $html = ob_get_clean(); verify(str_contains($html, 'Production Cloud'), 'Neutral instance defaults render');
+    verify((bool)preg_match('~^/assets/app\.css\?v=[a-f0-9]{12}$~', asset('app.css')), 'Stylesheet URLs change with asset content to prevent stale update caches');
     verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === '', 'WebApp name has an independent default and company starts empty');
     foreach (['company_name' => 'Bestehende Veranstaltungstechnik', 'accent' => '#8844ff', 'logo' => $key, 'custom_integration' => 'keep-this-value'] as $settingKey => $value) query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', [$settingKey, $value]);
     verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === 'Bestehende Veranstaltungstechnik', 'Existing company name survives update without app_name setting');

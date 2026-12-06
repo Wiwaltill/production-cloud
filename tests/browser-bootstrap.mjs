@@ -2,6 +2,7 @@
 import {createServer} from 'node:http';
 import {readFile, writeFile, mkdtemp, rm} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
+import {deflateSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -11,6 +12,13 @@ const fixtures = resolve(process.argv[2] || '/private/tmp/pc-bootstrap-ui');
 const assets = new URL('../public/assets/', import.meta.url);
 const pages = ['login','dashboard','archive','production','job','settings','users','account','new','forgot','install'];
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+function logoPng(width, height) {
+  const crc32 = data => { let crc = 0xffffffff; for (const byte of data) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); } return (crc ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const name = Buffer.from(type), size = Buffer.alloc(4), crc = Buffer.alloc(4); size.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([name, data]))); return Buffer.concat([size, name, data, crc]); };
+  const header = Buffer.alloc(13); header.writeUInt32BE(width); header.writeUInt32BE(height,4); header[8]=8; header[9]=6;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(Buffer.alloc((width*4+1)*height))),chunk('IEND',Buffer.alloc(0))]);
+}
+const logos = {wide: logoPng(6000,200), tall: logoPng(200,6000), square: logoPng(2000,2000)};
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -18,10 +26,12 @@ const server = createServer(async (req, res) => {
       const name = url.pathname.slice('/assets/'.length);
       if (name.includes('..')) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, {'Content-Type': name.endsWith('.css') ? 'text/css' : 'text/javascript'});
+      if (name==='app.css' && (req.headers.referer || '').includes('css=off')) { res.end('/* Simulated stale/missing application stylesheet */'); return; }
       res.end(await readFile(new URL(name, assets))); return;
     }
     if (url.searchParams.get('page') === 'theme') { res.writeHead(200, {'Content-Type': 'text/css'}); res.end(await readFile(join(fixtures,'theme.css'))); return; }
-    if (['download','logo','avatar'].includes(url.searchParams.get('page'))) { res.writeHead(200, {'Content-Type': 'image/png'}); res.end(png); return; }
+    if (url.searchParams.get('page')==='logo') { res.writeHead(200, {'Content-Type':'image/png'}); res.end(logos[url.searchParams.get('shape')] || logos.wide); return; }
+    if (['download','avatar'].includes(url.searchParams.get('page'))) { res.writeHead(200, {'Content-Type': 'image/png'}); res.end(png); return; }
     const page = url.searchParams.get('ui') || 'job';
     if (!pages.includes(page)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, {'Content-Type':'text/html','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"});
@@ -44,7 +54,7 @@ try {
   ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);});
   const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
   const evaluate=async(expression)=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
-  await send('Page.enable');await send('Runtime.enable');
+  await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
   for(const page of pages){
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
     await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?ui=${page}`});
@@ -74,6 +84,19 @@ try {
     }
     if(process.env.UI_SCREENSHOTS){await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(fixtures,page+'.png'),Buffer.from(shot.data,'base64'));}
     console.log('PASS Bootstrap browser: '+page+' at desktop / 390px / 320px');
+  }
+  for (const css of ['on','off']) {
+    await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?ui=settings&css=${css}`});
+    for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('.logo-preview'))`))break;await delay(50);}
+    if (css==='off') assert.equal(await evaluate(`document.querySelector('link[href*="/app.css"]').sheet.cssRules.length`),0,'Missing app stylesheet is actually simulated');
+    for (const width of [1280,390,320]) for (const shape of ['wide','tall','square']) {
+      await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+      const dimensions=await evaluate(`(async()=>{const imgs=[...document.querySelectorAll('.brand-logo,.logo-preview')];for(const img of imgs){img.src='/index.php?page=logo&shape=${shape}';await img.decode();}return imgs.map(img=>{const r=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return {logo:img.classList.contains('brand-logo'),width:r.width,height:r.height,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,contained:r.left>=p.left-1&&r.right<=p.right+1};});})()`);
+      assert.equal(dimensions.length,2,'Navbar and settings both show a real logo');
+      for(const img of dimensions){assert.ok(img.naturalWidth>1000||img.naturalHeight>1000,'Giant source logo is decoded');assert.ok(img.width<=(img.logo?96:256)+1,'Logo width bounded');assert.ok(img.height<=(img.logo?32:112)+1,'Logo height bounded');assert.equal(img.contained,true,'Logo stays inside its container');}
+      assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,`Large ${shape} logo fits ${width}px with app CSS ${css}`);
+    }
+    console.log('PASS oversized logo shapes at desktop / 390px / 320px with application CSS '+css);
   }
   assert.deepEqual(errors,[],'No browser runtime exceptions');
 } finally {clearTimeout(timer);ws?.close();child.kill();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
