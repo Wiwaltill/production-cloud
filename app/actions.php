@@ -108,6 +108,17 @@ function handle_action(?array $user): void {
     if ($action === 'password_reset') { complete_password_reset(); return; }
     if (!$user) fail(401, 'Bitte zuerst anmelden.');
     if ($action === 'logout') { remember_forget(); $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login', 'local' => '1']); }
+    if ($action === 'portal_services_login') {
+        remember_forget(); $_SESSION = []; session_regenerate_id(true);
+        header('Location: ' . portal_sso_login_url(), true, 303); exit;
+    }
+    if ($action === 'portal_services_refresh') {
+        $portal = portal_sso_config();
+        if (!portal_sso_enabled($portal)) throw new InvalidArgumentException('Die Portalverbindung ist nicht aktiv.');
+        unset($_SESSION['portal_service_menu']['refresh_after']);
+        portal_sso_service_links($portal);
+        redirect(array_intersect_key($_GET, array_flip(['page','view','id','job'])));
+    }
     if ($action === 'password') {
         if (portal_accounts_locked() || portal_user_managed((int)$user['id'])) throw new InvalidArgumentException('Das Passwort wird im Produktionsportal verwaltet.');
         if (!password_verify((string)($_POST['current_password'] ?? ''), $user['password_hash'])) throw new InvalidArgumentException('Das aktuelle Passwort ist falsch.');
