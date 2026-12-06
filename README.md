@@ -136,7 +136,7 @@ HTTPS und die PHP-Erweiterung cURL sind erforderlich.
 2. Als lokaler Administrator **System → Single Sign-on** über die öffentliche HTTPS-Adresse öffnen.
 3. Im Portal unter **System → Dienste koppeln** einen eigenen Dienst für Production Cloud anlegen.
    Die in Production Cloud angezeigte Rücksprungadresse exakt übernehmen
-   (bei Installation im Domain-Stamm: `https://deine-domain/portal-login.php`).
+   (bei Installation im Domain-Stamm: `https://deine-domain/portal-login`).
 4. Portal-Adresse, Dienst-ID und den neuen Kopplungsschlüssel eintragen und SSO aktivieren.
    Den Dienstschlüssel des Stromplaners nicht wiederverwenden: dessen Rücksprungadresse ist anders.
 5. Gewünschte Konten im Portal für diesen Dienst freigeben. Bei Bedarf vor der ersten Anmeldung
@@ -159,4 +159,4 @@ Datenbank. Sie werden weder in öffentliche Einstellungen noch ins Repository ü
 Produktionen, Dateien und lokale Konten bleiben unverändert. Lokale Anmeldung bleibt für vorhandene
 Konten verfügbar; Logout beendet die lokale Sitzung, nicht die zentrale Portal-Sitzung.
 
-Die SSO-Rücksprungadresse ist die echte Datei `portal-login.php`, ohne URL-Parameter und ohne erforderliche Rewrite-Regeln. Wurde zuvor `index.php?page=portal-login` verwendet, den Dienst im Portal auf die neue angezeigte Adresse ändern.
+Die SSO-Rücksprungadresse lautet `/portal-login`, passend zur automatischen Adresse des Portals. Apache leitet sie mit der mitgelieferten `public/.htaccess` intern an `portal-login.php` weiter; Code und State bleiben erhalten. Beim Update auch die versteckte `.htaccess` übertragen. `mod_rewrite` und die Freigabe von Rewrite-Regeln für diesen Ordner sind erforderlich. Die Datei `portal-login.php` bleibt als technischer Einstieg erhalten; im Portal ist keine Endung `.php` einzutragen. Bei Nginx eine entsprechende interne Weiterleitung von `/portal-login` auf `/portal-login.php` einrichten; bei Unterverzeichnissen den Installationspfad berücksichtigen.
