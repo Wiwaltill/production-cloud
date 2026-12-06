@@ -25,7 +25,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith('/assets/')) {
       const name = url.pathname.slice('/assets/'.length);
       if (name.includes('..')) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, {'Content-Type': name.endsWith('.css') ? 'text/css' : 'text/javascript'});
+      res.writeHead(200, {'Content-Type': name.endsWith('.css') ? 'text/css' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript'});
       if (name==='app.css' && (req.headers.referer || '').includes('css=off')) { res.end('/* Simulated stale/missing application stylesheet */'); return; }
       res.end(await readFile(new URL(name, assets))); return;
     }
@@ -87,6 +87,8 @@ try {
       }
     }
     if(page!=='install'){
+      assert.equal(await evaluate(`Array.from(document.querySelectorAll('svg')).every(svg=>svg.classList.contains('bi')&&svg.getAttribute('viewBox')==='0 0 16 16'&&svg.getAttribute('fill')==='currentColor'&&!svg.hasAttribute('stroke'))`),true,page+' uses original Bootstrap SVGs throughout');
+
       const headerColor=await evaluate(`document.querySelector('.pc-header') ? getComputedStyle(document.querySelector('.pc-header')).backgroundColor : null`);
       for(const mode of ['dark','light']){
         await evaluate(`document.querySelector('[data-theme="${mode}"]').click()`);
@@ -133,6 +135,10 @@ try {
       await evaluate(`const picker=document.querySelector('[data-brand-color]:last-child');picker.querySelector('details').open=true;const hue=picker.querySelector('[data-color-channel=h]');hue.value=120;hue.dispatchEvent(new Event('input',{bubbles:true}));`);
       assert.notEqual(await evaluate(`document.querySelector('[name=header_color]').value`),'#0D6EFD','HSL slider updates submitted hex color');
       assert.ok(await evaluate(`document.querySelector('[data-color-contrast]').textContent.includes('Links auf Weiß')`),'Contrast hints accompany primary color');
+      assert.ok(await evaluate(`Boolean(document.querySelector('[data-color-contrast] .bi-exclamation-triangle'))`),'Contrast warning uses Bootstrap icon');
+      assert.ok(await evaluate(`Boolean(document.querySelector('[data-color-reset] .bi-arrow-counterclockwise'))`),'Reset uses Bootstrap icon');
+      await evaluate(`(async()=>{for(const name of ['chevron-left','chevron-right','check-lg','exclamation-triangle']){const img=new Image();img.src='/assets/vendor/bootstrap-icons/'+name+'.svg';await img.decode();}})()`);
+
       for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
     }
     if(page==='job'){
@@ -142,6 +148,8 @@ try {
       await evaluate(`document.querySelector('[data-photo-preview]').click()`);await delay(100);
       assert.equal(await evaluate(`document.querySelector('.photo-gallery').classList.contains('show')`),true,'Bootstrap photo modal opens');
       assert.ok(await evaluate(`document.querySelector('.photo-gallery-image').getBoundingClientRect().height > 100`),'Photo modal has a usable image surface');
+
+      assert.ok(await evaluate(`document.querySelector('[data-gallery-next] .bi-chevron-right')!==null && getComputedStyle(document.querySelector('[data-gallery-next] .pc-symbol')).maskImage.includes('bootstrap-icons/chevron-right.svg')`),'Gallery arrows use Bootstrap icon assets');
       const first=await evaluate(`document.querySelector('[data-gallery-caption]').textContent`);
       await evaluate(`document.querySelector('[data-gallery-next]').click()`);
       assert.notEqual(await evaluate(`document.querySelector('[data-gallery-caption]').textContent`),first,'Photo navigation remains functional');
