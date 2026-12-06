@@ -80,9 +80,9 @@ function production_values(array $existing = []): array {
     return [text_input('title', 200, true), text_input('customer'), text_input('location'), text_input('contact', 255), $start, $end, choice('status', STATUSES), text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : ($existing['rider'] ?? '')];
 }
 function settings(): array {
-    $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#4769ed', 'logo' => ''];
+    $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#0d6efd', 'logo' => ''];
     foreach (all("SELECT * FROM settings WHERE setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!' AND setting_key NOT LIKE ? ESCAPE '!'", ['user!_avatar!_%', 'document!_version!_%', 'remember!_%', 'password!_reset!_%', 'job!_template!_%']) as $row) $s[$row['setting_key']] = $row['setting_value'];
-    if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#4769ed';
+    if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $s['accent'])) $s['accent'] = '#0d6efd';
     return $s;
 }
 function setting_write(string $key, string $value): void { query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$key, $value]); }
@@ -145,3 +145,20 @@ require_once __DIR__ . '/file-deletion.php';
 require_once __DIR__ . '/remember.php';
 
 require_once __DIR__ . '/password-reset.php';
+
+function bootstrap_status(string $status): string {
+    return match ($status) { 'planning' => 'text-bg-warning', 'confirmed' => 'text-bg-primary', 'running' => 'text-bg-success', 'completed' => 'text-bg-info', default => 'text-bg-secondary' };
+}
+function bootstrap_theme(string $accent): string {
+    if (!preg_match('/^#[a-fA-F0-9]{6}$/D', $accent)) $accent = '#0d6efd';
+    $rgb = array_map('hexdec', str_split(substr($accent, 1), 2));
+    $luminance = array_sum(array_map(function ($value, $weight) { $s = $value / 255; return ($s <= .04045 ? $s / 12.92 : pow(($s + .055) / 1.055, 2.4)) * $weight; }, $rgb, [.2126, .7152, .0722]));
+    $text = $luminance > .179 ? '#000000' : '#ffffff';
+    $hover = '#' . implode('', array_map(fn($v) => str_pad(dechex((int)round($v * .85)), 2, '0', STR_PAD_LEFT), $rgb));
+    $hoverRgb = array_map(fn($v) => (int)round($v * .85), $rgb);
+    $hoverLuminance = array_sum(array_map(function ($v, $w) { $s = $v / 255; return ($s <= .04045 ? $s / 12.92 : pow(($s + .055) / 1.055, 2.4)) * $w; }, $hoverRgb, [.2126, .7152, .0722]));
+    $hoverText = $hoverLuminance > .179 ? '#000000' : '#ffffff';
+    $channels = implode(',', $rgb);
+    return ':root{--bs-primary:' . $accent . ';--bs-primary-rgb:' . $channels . ';--bs-link-color:' . $accent . ';--bs-link-color-rgb:' . $channels . ';--bs-link-hover-color:' . $hover . ';--bs-link-hover-color-rgb:' . implode(',', $hoverRgb) . ';}'
+        . '.btn-primary{--bs-btn-bg:' . $accent . ';--bs-btn-border-color:' . $accent . ';--bs-btn-color:' . $text . ';--bs-btn-hover-bg:' . $hover . ';--bs-btn-hover-border-color:' . $hover . ';--bs-btn-hover-color:' . $hoverText . ';--bs-btn-active-bg:' . $hover . ';--bs-btn-active-border-color:' . $hover . ';--bs-btn-active-color:' . $hoverText . ';--bs-btn-disabled-bg:' . $accent . ';--bs-btn-disabled-border-color:' . $accent . ';--bs-btn-disabled-color:' . $text . ';--bs-btn-focus-shadow-rgb:' . $channels . ';}';
+}

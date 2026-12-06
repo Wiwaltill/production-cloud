@@ -149,7 +149,7 @@ export function applyUploadedDocuments(section, result, createCard = html => {
   }
   if (result.count === 0 && !list.querySelector('article.document')) {
     const empty = section.ownerDocument.createElement('div');
-    empty.className = 'file-empty'; empty.textContent = 'Noch keine Dateien in diesem Bereich.'; list.append(empty);
+    empty.className = 'file-empty col-12 text-center text-body-secondary py-4'; empty.textContent = 'Noch keine Dateien in diesem Bereich.'; list.append(empty);
   }
   section.querySelector('[data-document-count]').textContent = String(result.count);
   return cards.map(({card}) => card);

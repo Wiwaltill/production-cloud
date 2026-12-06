@@ -60,7 +60,7 @@ export function bindJobCreation(doc, {send = postJob, apply = applyJobResult, Bo
     feedback.hidden = false; feedback.textContent = 'Unterjob vorgemerkt …';
     // Queue snapshots in click order so late responses cannot restore stale UI.
     queue = queue.then(async () => {
-      feedback.classList.remove('error'); feedback.textContent = 'Unterjob wird angelegt …';
+      feedback.classList.remove('alert-danger'); feedback.classList.add('alert-info'); feedback.textContent = 'Unterjob wird angelegt …';
       let confirmed = false;
       try {
         const result = await send(formEndpoint(form), body);
@@ -69,7 +69,7 @@ export function bindJobCreation(doc, {send = postJob, apply = applyJobResult, Bo
         if (!quick) form.reset();
         feedback.textContent = result.message;
       } catch (error) {
-        feedback.classList.add('error');
+        feedback.classList.remove('alert-info'); feedback.classList.add('alert-danger');
         feedback.textContent = confirmed ? 'Unterjob gespeichert. Die Anzeige konnte nicht aktualisiert werden. Bitte die Seite neu laden.' : error.message;
       } finally {
         controls.forEach(([control, disabled]) => { control.disabled = disabled; });

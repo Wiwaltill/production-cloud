@@ -9,7 +9,7 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 header('Cache-Control: no-store');
-header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 $renderBuffer = false;
 $jsonUpload = async_upload_request();
 try {
@@ -71,13 +71,13 @@ try {
         stream_file($path, 'Logo', $mime ?: 'application/octet-stream', true);
     }
     if ($page === 'theme') {
-        header('Content-Type: text/css; charset=utf-8'); echo ':root{--accent:' . settings()['accent'] . '}'; exit;
+        header('Content-Type: text/css; charset=utf-8'); echo bootstrap_theme(settings()['accent']); exit;
     }
     // Buffer HTML until access checks/rendering succeed, so errors retain their HTTP status.
     ob_start(); $renderBuffer = true;
     render_header($user, $page);
-    if ($error) echo '<div class="notice error" role="alert">' . e($error) . '</div>';
-    if (isset($_SESSION['flash'])) { echo '<div class="notice" role="status">' . e($_SESSION['flash']) . '</div>'; unset($_SESSION['flash']); }
+    if ($error) echo '<div class="alert alert-danger" role="alert">' . e($error) . '</div>';
+    if (isset($_SESSION['flash'])) { echo '<div class="alert alert-info" role="status">' . e($_SESSION['flash']) . '</div>'; unset($_SESSION['flash']); }
     switch ($page) {
         case 'dashboard': render_dashboard($user); break;
         case 'production': render_production($user); break;
