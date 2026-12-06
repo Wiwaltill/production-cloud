@@ -48,7 +48,9 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         verify(str_contains($r['body'],'target="_blank" rel="noopener noreferrer"') && str_contains($r['body'],'bi-grid-3x3-gap-fill'),'Services menu uses Stromplaner icon and safe new tabs');
 
         $menu=$request('/index.php',null,null,false,$https);
-        verify(str_contains($menu['body'],'erneute Portal-Anmeldung erforderlich')&&str_contains($menu['body'],'name="action" value="portal_services_login"'),'Missing service credentials are explained with a direct reauthentication control');
+        verify(!str_contains($menu['body'],'name="action" value="portal_services_login"')&&!str_contains($menu['body'],'Dienste aktualisieren'),'Services dropdown remains navigation-only');
+        $serviceSettings=$request('/index.php?page=settings',null,null,false,$https);
+        verify(str_contains($serviceSettings['body'],'Dienste-Verbindung')&&str_contains($serviceSettings['body'],'erneute Portal-Anmeldung erforderlich')&&str_contains($serviceSettings['body'],'name="action" value="portal_services_login"'),'Service recovery lives in SSO settings instead of the header menu');
         $savedCookies=$cookies;$cookies=[];
         $local=$request('/index.php?page=login&local=1',null,null,false,$https);$localCsrf=$token($local['body']);
         $request('/index.php',['action'=>'login','csrf'=>$localCsrf,'email'=>'user0@example.invalid','password'=>'test-password-only'],null,false,$https);

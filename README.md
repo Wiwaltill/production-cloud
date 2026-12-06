@@ -184,4 +184,8 @@ Die SSO-Rücksprungadresse lautet `/portal-login`, passend zur automatischen Adr
 Das feste Production-Cloud-Logo ist eine lokale SVG-Gestaltung mit der Cloud-Form aus Bootstrap Icons
 (Version und MIT-Lizenz unter `public/assets/vendor/bootstrap-icons/`). Es enthält keine individuellen Firmendaten.
 
-Das Dienste-Menü unterscheidet eine bestätigte leere Liste von fehlenden/abgelaufenen Dienste-Zugangsdaten und Abruffehlern. „Dienste aktualisieren“ lädt die Freigaben neu; bei fehlendem Zugang bietet „Erneut über Portal anmelden“ einen frischen SSO-Durchlauf an. Es werden ausschließlich vom Portal bestätigte Dienste für diese Kopplung angezeigt. HTTP-Fehler der Dienste-API werden im Menü erklärt, statt still nur den Portal-Link anzuzeigen.
+Das Dienste-Menü enthält ausschließlich das Portal und die bestätigten freigegebenen Dienste.
+Die Liste wird automatisch aktualisiert. Verbindungsstatus und Wiederherstellung stehen unter
+**System → Single Sign-on → Dienste-Verbindung**. Dort lassen sich Dienste erneut abrufen oder
+bei fehlenden Zugangsdaten eine neue Portal-Anmeldung starten. Abruffehler bleiben sichtbar,
+ohne das Navigationsmenü mit Bedien- oder Diagnoseeinträgen zu erweitern.
