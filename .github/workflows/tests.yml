@@ -38,19 +38,23 @@ jobs:
           --health-retries=20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: File uploads and photo swipe gestures
         run: node --test tests/*.test.mjs
       - name: Real browser form targets and six-photo upload requests
         run: node tests/browser-forms.mjs
       - name: Syntax, validation, MariaDB and actual HTTP uploads
         run: |
+          mkdir -p "$RUNNER_TEMP/production-cloud-ui"
           docker run --rm --network host \
-            -v "$GITHUB_WORKSPACE:/app" -w /app \
+            -v "$GITHUB_WORKSPACE:/app" -v "$RUNNER_TEMP/production-cloud-ui:/ui-fixtures" -w /app \
             -e TEST_MYSQL_DSN='mysql:host=127.0.0.1;dbname=production_cloud_test;charset=utf8mb4' \
             -e TEST_MYSQL_USER=production_cloud \
             -e TEST_MYSQL_PASSWORD=test-password-only \
             -e TEST_INSTALL_MYSQL_DSN='mysql:host=127.0.0.1;port=3307;dbname=production_cloud_install_test;charset=utf8mb4' \
-            -e TEST_HTTP=1 \
+            -e TEST_HTTP=1 -e TEST_UI_OUTPUT=/ui-fixtures \
             php:8.2-cli sh -ec '
               docker-php-ext-install pdo_mysql
               find app public bin tests -name "*.php" -exec php -l {} \;
@@ -58,4 +62,7 @@ jobs:
               php tests/installer.php
               php tests/integration.php
               php tests/installer-http.php
+              php tests/ui-installer-fixture.php
             '
+      - name: Bootstrap pages navigation and photo modal in a real browser
+        run: node tests/browser-bootstrap.mjs "$RUNNER_TEMP/production-cloud-ui"

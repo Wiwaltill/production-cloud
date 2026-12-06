@@ -66,7 +66,7 @@ try {
     verify(str_contains($html, 'Keine passenden Produktionen'), 'Search treats percent as literal');
     $_GET = ['id' => 1, 'job' => 1]; ob_start(); render_production($admin); $html = ob_get_clean();
     verify(str_contains($html, 'Traverse 2 m') && str_contains($html, 'dach.vwx'), 'Job renders material list and versioned files');
-    preg_match('/<details\b[^>]*class="upload-box"[^>]*>/', $html, $uploadTag);
+    preg_match('/<details\b[^>]*class="[^"]*\bupload-box\b[^"]*"[^>]*>/', $html, $uploadTag);
     verify(isset($uploadTag[0]) && !preg_match('/\sopen(?:[=\s>])/', $uploadTag[0]) && str_contains($uploadTag[0], 'data-auto-upload-zone'), 'Common upload area starts collapsed and accepts direct drops');
     verify(!str_contains($html, 'Rider-PDF hinzufügen') && !str_contains($html, 'rider-upload-hint') && str_contains($html, '<option value="rider">'), 'Riders use ordinary document category without a separate upload slot');
     $_GET['upload'] = 'rider'; ob_start(); render_production($admin); $legacyUploadHtml = ob_get_clean();
@@ -90,6 +90,7 @@ try {
         verify(hash_file('sha256', PRODUCTION_CLOUD_CONFIG) === $configHash && hash_file('sha256', storage_path($key)) === $blobHash, 'Existing configuration and upload bytes remain unchanged');
     }
     if ($mysql && getenv('TEST_HTTP') === '1') { require __DIR__ . '/http.php'; run_http_checks($testDirectory . '/config.php'); }
+    if (getenv('TEST_UI_OUTPUT')) { require __DIR__ . '/ui-fixtures.php'; render_ui_fixtures(getenv('TEST_UI_OUTPUT'), $admin, $freelancer); }
     echo "\n$count integration checks passed (" . ($mysql ? 'MariaDB' : 'SQLite portable fixture; MariaDB-specific locking/upserts require separate MariaDB run') . ").\n";
 } finally {
     foreach (scandir($testDirectory) as $name) if ($name !== '.' && $name !== '..') unlink($testDirectory . '/' . $name);

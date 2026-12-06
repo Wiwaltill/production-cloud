@@ -109,3 +109,16 @@ Versandkonfiguration und gehashte Rücksetz-Tokens liegen in der bestehenden Dat
 Bei mehreren ausgewählten Dateien sendet die WebApp jede Datei in einer eigenen Anfrage und zeigt bestätigte Dateien sofort an. Dadurch wird die Auswahl nicht gemeinsam an `post_max_size` oder dem Gesamtlimit einer Webserver-Anfrage gemessen. Die Grenzen für eine einzelne Datei gelten weiterhin. Ohne JavaScript wird das Formular als gemeinsame Anfrage übertragen.
 
 Bei einem Fehler stoppt die Warteschlange. Bereits bestätigte Dateien bleiben gespeichert; die Dateiauswahl enthält nur die nicht bestätigte Datei und die noch nicht gestarteten Dateien. Unbestätigte Anfragen werden nicht automatisch wiederholt, da bei einem Verbindungsabbruch eine Speicherung bereits stattgefunden haben kann. Vor einem erneuten Versuch die Dateiliste prüfen. Nicht auswertbare Serverantworten nennen ihren HTTP-Status; bei HTTP 500 das PHP-/Serverprotokoll, bei HTTP 403 die Hosting-Sicherheitsregeln und bei HTTP 413 das Webserver-Uploadlimit prüfen.
+
+## Update auf die Bootstrap-Oberfläche
+
+Alle aktuellen Programmdateien hochladen, insbesondere `app/views.php`,
+`app/core.php`, `public/index.php`, `public/install.php` und **den vollständigen
+Ordner `public/assets/` einschließlich `vendor/bootstrap/`**. Die alte
+`public/assets/install.css` wird nicht mehr verwendet und kann entfernt werden.
+Danach den Browser einmal mit geleertem Cache neu laden.
+
+Die Bootstrap-Dateien werden vom eigenen Server geladen. PHP und MariaDB bleiben
+unverändert die Laufzeit; Node.js, npm, Composer oder ein CDN werden auf Hetzner
+nicht benötigt. Vorhandene private Konfiguration, Datenbank und Uploads behalten.
+Keine Neuinstallation und keine Schemaänderung erforderlich.

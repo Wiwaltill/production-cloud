@@ -23,6 +23,17 @@ Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produk
 
 Personalplanung, Kalender, Inventarverwaltung, Aufgaben, Angebote, Rechnungen, externe Integrationen und Internationalisierung sind nicht Teil dieser Version.
 
+## Oberfläche
+
+Die WebApp verwendet Bootstrap 5.3.9 mit Standard-Navigation, Cards, Formularen,
+Tabellen, Alerts und einem Vollbild-Modal für Fotos. Bootstrap einschließlich
+Lizenz wird lokal aus `public/assets/vendor/bootstrap/` ausgeliefert; es gibt
+keine CDN-Abhängigkeit und keinen Buildschritt auf Hetzner. Die kleine `app.css`
+ergänzt ausschließlich Mediengrößen, Drag-and-Drop, Druckausgabe und native
+Fallbacks. Logo, getrennte App-/Firmennamen und individuelle Akzentfarbe bleiben
+pro Instanz erhalten. Hintergrundaktionen, Foto-Wischen und Zwei-Finger-Zoom
+bleiben verfügbar.
+
 ## Voraussetzungen
 
 - PHP **8.2 oder neuer**, Erweiterungen `pdo_mysql`, `fileinfo`, `session` und die üblichen Standard-Erweiterungen.
