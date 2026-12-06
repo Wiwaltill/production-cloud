@@ -1,15 +1,14 @@
 /* Bootstrap provides all component styling. These rules cover app-specific
    media dimensions, native fallbacks, drag feedback and print behavior only. */
 [hidden] { display: none !important; }
-.icon { width: 1.15em; height: 1.15em; flex-shrink: 0; vertical-align: -.15em; }
+.icon { width: 1em; height: 1em; flex-shrink: 0; vertical-align: -.15em; }
 .brand-logo { width: auto; height: 2.25rem; max-width: 7.5rem; max-height: 2.25rem; object-fit: contain; }
 .pc-header > .container-xxl { max-width: 1440px; }
 .pc-header .navbar-brand { font-weight: 750; min-width: 0; max-width: calc(100% - 5rem); }
 .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-header .nav-link { white-space: nowrap; }
 .pc-header .navbar-toggler { color: inherit; }
-.pc-header .navbar-toggler-icon { background-image: none; display: inline-flex; align-items: center; justify-content: center; }
-.pc-header .navbar-toggler-icon::before { content: '☰'; font-size: 1.4rem; }
+.pc-header .navbar-toggler .icon { width: 1.5em; height: 1.5em; }
 @media (min-width: 1200px) { .pc-header .navbar-brand { max-width: 30%; } }
 .avatar { width: 2rem; height: 2rem; }
 .avatar-large { width: 6rem; height: 6rem; }
@@ -45,7 +44,6 @@ details[open] > summary { margin-bottom: 1rem; }
 .brand-picker { min-width: 0; }
 .brand-picker summary { display: flex; align-items: center; gap: .6rem; list-style: none; }
 .brand-picker summary::-webkit-details-marker { display: none; }
-.brand-picker summary::after { content: '⌄'; margin-left: auto; }
 .brand-color-chip { width: 1.5rem; height: 1.5rem; border: 1px solid #8888; border-radius: .4rem; flex: none; }
 .brand-picker-panel { border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: 1rem; margin-top: .5rem; background: var(--bs-body-bg); }
 .brand-color-swatches { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -62,3 +60,10 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
   --bs-card-border-radius: 1rem;
   box-shadow: var(--bs-box-shadow-sm);
 }
+
+/* JavaScript-created symbols use the same local SVG sources as PHP-rendered icons. */
+.pc-symbol { display: inline-block; width: 1em; height: 1em; flex-shrink: 0; vertical-align: -.15em; background-color: currentColor; mask-position: center; mask-size: contain; mask-repeat: no-repeat; }
+.pc-symbol.bi-chevron-left { mask-image: url('vendor/bootstrap-icons/chevron-left.svg'); }
+.pc-symbol.bi-chevron-right { mask-image: url('vendor/bootstrap-icons/chevron-right.svg'); }
+.pc-symbol.bi-check-lg { mask-image: url('vendor/bootstrap-icons/check-lg.svg'); }
+.pc-symbol.bi-exclamation-triangle { mask-image: url('vendor/bootstrap-icons/exclamation-triangle.svg'); }
