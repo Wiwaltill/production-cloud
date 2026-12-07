@@ -168,6 +168,20 @@ try {
       for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
     }
     if(page==='job'){
+      assert.equal(await evaluate(`document.querySelectorAll('.job-workspace aside > details[open]').length`),0,'Notes and materials start compact');
+      await evaluate(`document.querySelector('[href="#job-materials"]').click()`);
+      assert.equal(await evaluate(`document.querySelector('#job-materials').open`),true,'Mobile material shortcut opens the requested panel without reloading');
+      await evaluate(`document.querySelector('#job-materials').open=false;window.scrollTo(0,0)`);
+      assert.ok(await evaluate(`document.querySelector('[data-documents]').getBoundingClientRect().top < 650`),'Files are reachable without scrolling through notes or materials on mobile');
+      await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
+      assert.ok(await evaluate(`Math.abs(document.querySelector('[data-documents]').getBoundingClientRect().top-document.querySelector('.job-workspace aside').getBoundingClientRect().top)<2`),'Desktop files and details align side by side');
+      await evaluate(`window.dispatchEvent(new Event('beforeprint'))`);
+      assert.equal(await evaluate(`document.querySelectorAll('.job-workspace aside > details:not([open])').length`),0,'Printing includes collapsed notes and materials');
+      await evaluate(`window.dispatchEvent(new Event('afterprint'))`);
+      assert.equal(await evaluate(`document.querySelectorAll('.job-workspace aside > details[open]').length`),0,'Printing restores collapsed view');
+      await send('Emulation.setDeviceMetricsOverride',{width:320,height:1000,deviceScaleFactor:1,mobile:false});
+    }
+    if(page==='job'){
       await evaluate(`document.querySelector('.navbar-toggler').click()`);await delay(400);
       assert.equal(await evaluate(`document.querySelector('#mainNavbar').classList.contains('show')`),true,'Mobile Bootstrap navigation opens');
       await evaluate(`document.querySelector('.navbar-toggler').click()`);await delay(400);
