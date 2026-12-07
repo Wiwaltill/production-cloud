@@ -107,7 +107,7 @@ try {
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pc-header')).position`),'sticky','Crewdispo header stays at the top');
       assert.ok(await evaluate(`document.querySelector('.pc-header .nav-link svg') !== null`),'Header navigation includes icons');
       assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=settings"] span').textContent`),'System','Header labels instance settings as System');
-      for(const symbol of ['collection-fill','archive-fill','person-fill-gear','gear-fill','box-arrow-right','circle-half','sun-fill','moon-stars-fill'])assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header svg.bi-${symbol}'))`),'Filled Bootstrap header icon: '+symbol);
+      for(const symbol of ['collection','archive','person-gear','gear','box-arrow-right','circle-half','sun','moon-stars'])assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header svg.bi-${symbol}'))`),'Original Bootstrap header icon: '+symbol);
 
       assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Abmelden"]').form.querySelector('[name=action]').value`),'logout','Header keeps the protected logout form');
       assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=account"] span:last-child').textContent`),'Profil','Profile remains directly accessible');
@@ -131,7 +131,7 @@ try {
       if(await evaluate(`Boolean(document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]'))`)){
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
         await click('.pc-header button[aria-label="Produktionsportal und Dienste"]');
-        assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-lightning-charge-fill'))`),'Services popup shows mapped Stromplaner icon');
+        assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-lightning-charge'))`),'Services popup shows mapped Stromplaner icon');
         assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]').closest('.dropdown').querySelectorAll('form,button.dropdown-item,[role=status]').length`),0,'Services menu contains navigation links without refresh controls or diagnostics');
         assert.equal(await evaluate(`[...document.querySelectorAll('.pc-header .dropdown-menu.show a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer'))`),true,'Portal services open safely in new tabs');
         await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
@@ -170,6 +170,7 @@ try {
 
       for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
     }
+    if(page==='production')assert.ok(await evaluate(`Boolean(document.querySelector('[data-production-archive] .bi-archive-fill'))`),'Content keeps the filled archive icon');
     if(['production','job','dashboard'].includes(page)){
       const spacing=await evaluate(`[...document.querySelectorAll('.production-meta-item')].map(item=>{const icon=item.querySelector('svg').getBoundingClientRect(),text=item.querySelector('span').getBoundingClientRect();return text.left-icon.right;})`);
       assert.ok(spacing.length>=2,'Production metadata includes date and location');
