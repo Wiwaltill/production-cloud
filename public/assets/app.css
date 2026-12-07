@@ -78,3 +78,6 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 }
 
 .job-workspace [id], .job-workspace [data-documents] { scroll-margin-top: 5rem; }
+
+.production-meta-item { min-width: 0; max-width: 100%; }
+.production-meta-item > .icon { margin-top: .25em; }

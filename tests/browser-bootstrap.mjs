@@ -167,6 +167,11 @@ try {
 
       for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
     }
+    if(['production','job','dashboard'].includes(page)){
+      const spacing=await evaluate(`[...document.querySelectorAll('.production-meta-item')].map(item=>{const icon=item.querySelector('svg').getBoundingClientRect(),text=item.querySelector('span').getBoundingClientRect();return text.left-icon.right;})`);
+      assert.ok(spacing.length>=2,'Production metadata includes date and location');
+      assert.ok(spacing.every(gap=>gap>=7),'Metadata text has a clear gap after each icon');
+    }
     if(page==='job'){
       assert.equal(await evaluate(`document.querySelectorAll('.job-workspace aside > details[open]').length`),0,'Notes and materials start compact');
       await evaluate(`document.querySelector('[href="#job-materials"]').click()`);
