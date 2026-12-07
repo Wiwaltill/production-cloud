@@ -85,3 +85,14 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 /* Flex gap also separates an SVG from a button's plain text node. */
 .btn:has(> .icon) { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; }
 .upload-box > summary > .icon { margin-inline-end: .5rem; }
+
+.production-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title status" "meta meta" "counts counts"; gap: .5rem 1rem; padding: 1rem 0; }
+.production-row-title { grid-area: title; min-width: 0; }
+.production-row-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: .25rem 1rem; min-width: 0; }
+.production-row-status { grid-area: status; align-self: start; }
+.production-row-counts { grid-area: counts; }
+@media (min-width: 992px) {
+  .production-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.6fr) 8rem 11rem; grid-template-areas: "title meta status counts"; align-items: center; gap: 1rem; }
+  .production-row-meta { display: grid; gap: .25rem; }
+  .production-row-status { align-self: center; justify-self: start; }
+}
