@@ -71,6 +71,13 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await delay(30);
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+width+'px');
     }
+    if(['dashboard','archive'].includes(page)){
+      const rows=await evaluate(`[...document.querySelectorAll('[data-production-list] .production-row')].map(row=>({top:row.getBoundingClientRect().top,height:row.getBoundingClientRect().height,href:row.getAttribute('href')}))`);
+      assert.ok(rows.length>0,'Overview renders linked production rows');
+      assert.ok(rows[0].top<600,'First production is reachable without a wall of statistics');
+      assert.ok(rows.every(row=>row.height<230&&row.href.includes('page=production')),'Mobile list stays compact and preserves production links');
+      assert.equal(await evaluate(`document.querySelectorAll('[data-production-stats] .card').length`),0,'Statistics do not occupy separate cards');
+    }
     if(['dashboard','login'].includes(page)){
       for(const width of [1280,320]){
         await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
