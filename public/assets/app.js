@@ -201,7 +201,7 @@ async function uploadDocumentForm(form) {
 let printJobPanels = [];
 window.addEventListener('beforeprint', () => {
   if (printJobPanels.length) return;
-  printJobPanels = [...document.querySelectorAll('.job-workspace aside > details:not([open])')];
+  printJobPanels = [...document.querySelectorAll('.job-workspace aside > details:not([open]), .production-workspace > div > details:not([open])')];
   printJobPanels.forEach(panel => { panel.open = true; });
 });
 window.addEventListener('afterprint', () => {
