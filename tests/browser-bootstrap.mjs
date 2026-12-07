@@ -87,6 +87,9 @@ try {
       }
     }
     if(page!=='install'){
+      const buttonSpacing=await evaluate(`[...document.querySelectorAll('.btn')].flatMap(button=>{const svg=button.querySelector(':scope > svg.icon');const text=[...button.childNodes].find(node=>node.nodeType===3&&node.textContent.trim());if(!svg||!text||!svg.getClientRects().length)return [];const range=document.createRange();range.selectNodeContents(text);const rect=range.getBoundingClientRect();return rect.width?[rect.left-svg.getBoundingClientRect().right]:[];})`);
+      assert.ok(buttonSpacing.every(gap=>gap>=7),page+' buttons separate icons and labels');
+
       assert.equal(await evaluate(`Array.from(document.querySelectorAll('svg')).every(svg=>svg.classList.contains('bi')&&svg.getAttribute('viewBox')==='0 0 16 16'&&svg.getAttribute('fill')==='currentColor'&&!svg.hasAttribute('stroke'))`),true,page+' uses original Bootstrap SVGs throughout');
 
       const headerColor=await evaluate(`document.querySelector('.pc-header') ? getComputedStyle(document.querySelector('.pc-header')).backgroundColor : null`);
@@ -104,7 +107,7 @@ try {
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pc-header')).position`),'sticky','Crewdispo header stays at the top');
       assert.ok(await evaluate(`document.querySelector('.pc-header .nav-link svg') !== null`),'Header navigation includes icons');
       assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=settings"] span').textContent`),'System','Header labels instance settings as System');
-      for(const symbol of ['collection','archive','person-gear','gear','box-arrow-right','circle-half','sun','moon-stars'])assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header svg.bi-${symbol}'))`),'CrewDispo Bootstrap icon: '+symbol);
+      for(const symbol of ['collection-fill','archive-fill','person-fill-gear','gear-fill','box-arrow-right','circle-half','sun-fill','moon-stars-fill'])assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header svg.bi-${symbol}'))`),'Filled Bootstrap header icon: '+symbol);
 
       assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Abmelden"]').form.querySelector('[name=action]').value`),'logout','Header keeps the protected logout form');
       assert.equal(await evaluate(`document.querySelector('.pc-header a[href*="page=account"] span:last-child').textContent`),'Profil','Profile remains directly accessible');
@@ -128,7 +131,7 @@ try {
       if(await evaluate(`Boolean(document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]'))`)){
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
         await click('.pc-header button[aria-label="Produktionsportal und Dienste"]');
-        assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-lightning-charge'))`),'Services popup shows mapped Stromplaner icon');
+        assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-lightning-charge-fill'))`),'Services popup shows mapped Stromplaner icon');
         assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]').closest('.dropdown').querySelectorAll('form,button.dropdown-item,[role=status]').length`),0,'Services menu contains navigation links without refresh controls or diagnostics');
         assert.equal(await evaluate(`[...document.querySelectorAll('.pc-header .dropdown-menu.show a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer'))`),true,'Portal services open safely in new tabs');
         await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
@@ -161,9 +164,9 @@ try {
       await evaluate(`const picker=document.querySelector('[data-brand-color]:last-child');picker.querySelector('details').open=true;const hue=picker.querySelector('[data-color-channel=h]');hue.value=120;hue.dispatchEvent(new Event('input',{bubbles:true}));`);
       assert.notEqual(await evaluate(`document.querySelector('[name=header_color]').value`),'#0D6EFD','HSL slider updates submitted hex color');
       assert.ok(await evaluate(`document.querySelector('[data-color-contrast]').textContent.includes('Links auf Weiß')`),'Contrast hints accompany primary color');
-      assert.ok(await evaluate(`Boolean(document.querySelector('[data-color-contrast] .bi-exclamation-triangle'))`),'Contrast warning uses Bootstrap icon');
+      assert.ok(await evaluate(`Boolean(document.querySelector('[data-color-contrast] .bi-exclamation-triangle-fill'))`),'Contrast warning uses Bootstrap icon');
       assert.ok(await evaluate(`Boolean(document.querySelector('[data-color-reset] .bi-arrow-counterclockwise'))`),'Reset uses Bootstrap icon');
-      await evaluate(`(async()=>{for(const name of ['chevron-left','chevron-right','check-lg','exclamation-triangle']){const img=new Image();img.src='/assets/vendor/bootstrap-icons/'+name+'.svg';await img.decode();}})()`);
+      await evaluate(`(async()=>{for(const name of ['chevron-left','chevron-right','check-lg','exclamation-triangle-fill']){const img=new Image();img.src='/assets/vendor/bootstrap-icons/'+name+'.svg';await img.decode();}})()`);
 
       for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
     }
