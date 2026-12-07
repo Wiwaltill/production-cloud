@@ -177,6 +177,16 @@ try {
 
       for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
     }
+    if(page==='production'){
+      assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),false,'Production details start collapsed');
+      assert.equal(await evaluate(`document.querySelector('.production-management').open`),false,'Production management starts collapsed');
+      assert.equal(await evaluate(`document.querySelector('.production-job-create').open`),false,'Job creation does not fill the overview when jobs exist');
+      assert.ok(await evaluate(`document.querySelector('[data-documents]').getBoundingClientRect().top<800`),'Production files follow compact job overview on mobile');
+      await evaluate(`window.dispatchEvent(new Event('beforeprint'))`);
+      assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),true,'Print includes collapsed production notes');
+      await evaluate(`window.dispatchEvent(new Event('afterprint'))`);
+      assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),false,'Print restores compact production view');
+    }
     if(page==='production')assert.ok(await evaluate(`Boolean(document.querySelector('[data-production-archive] .bi-archive-fill'))`),'Content keeps the filled archive icon');
     if(['production','job','dashboard'].includes(page)){
       const spacing=await evaluate(`[...document.querySelectorAll('.production-meta-item')].map(item=>{const icon=item.querySelector('svg').getBoundingClientRect(),text=item.querySelector('span').getBoundingClientRect();return text.left-icon.right;})`);
