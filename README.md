@@ -189,3 +189,5 @@ Die Liste wird automatisch aktualisiert. Verbindungsstatus und Wiederherstellung
 **System → Single Sign-on → Dienste-Verbindung**. Dort lassen sich Dienste erneut abrufen oder
 bei fehlenden Zugangsdaten eine neue Portal-Anmeldung starten. Abruffehler bleiben sichtbar,
 ohne das Navigationsmenü mit Bedien- oder Diagnoseeinträgen zu erweitern.
+
+Die Unterjob-Ansicht zeigt Dateien zuerst. Notizen, Bearbeitung und Materialliste sind platzsparend aufklappbar und stehen auf großen Bildschirmen neben den Dateien. Mobile Sprunglinks öffnen den gewünschten Bereich direkt; die Unterjob-Leiste scrollt horizontal. Notizen und Materialien werden beim Drucken auch aus zugeklappten Bereichen ausgegeben.
