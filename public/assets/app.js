@@ -15,6 +15,8 @@ document.addEventListener('click', event => {
   const button = event.target.closest('[data-confirm]');
   if (button && !window.confirm(button.dataset.confirm)) event.preventDefault();
   if (event.target.closest('[data-print]')) window.print();
+  const jump = event.target.closest('[data-job-jump]');
+  if (jump) { const panel = document.getElementById(jump.hash.slice(1)); if (panel?.tagName === 'DETAILS') panel.open = true; }
 });
 document.addEventListener('submit', event => {
   const form = event.target;
@@ -194,3 +196,15 @@ async function uploadDocumentForm(form) {
     zone.removeAttribute('aria-busy'); zone.querySelector('[data-drop-status]').textContent = '';
   }
 }
+
+// Include collapsed job notes and materials in printouts, then restore the view.
+let printJobPanels = [];
+window.addEventListener('beforeprint', () => {
+  if (printJobPanels.length) return;
+  printJobPanels = [...document.querySelectorAll('.job-workspace aside > details:not([open])')];
+  printJobPanels.forEach(panel => { panel.open = true; });
+});
+window.addEventListener('afterprint', () => {
+  printJobPanels.forEach(panel => { panel.open = false; });
+  printJobPanels = [];
+});
