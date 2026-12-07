@@ -16,7 +16,7 @@ export function bindBrandControls() {
     const results=[[primary?'Buttontext':'Headertext',ratio]];
     if(primary)results.push(['Links auf Weiß',contrast(hex,'#ffffff')],['Links auf Dunkelgrau',contrast(hex,'#212529')]);
     const box=picker.querySelector('[data-color-contrast]');box.replaceChildren();
-    results.forEach(([name,value])=>{const row=document.createElement('div');row.className=value>=4.5?'text-body-secondary':'text-warning-emphasis';const symbol=document.createElement('span');symbol.className='pc-symbol bi '+(value>=4.5?'bi-check-lg':'bi-exclamation-triangle');symbol.setAttribute('aria-hidden','true');row.append(symbol,document.createTextNode(' '+name+': '+value.toFixed(2).replace('.',',')+':1 – '+(value>=4.5?'gut lesbar':'geringer Kontrast')));box.append(row);});
+    results.forEach(([name,value])=>{const row=document.createElement('div');row.className=value>=4.5?'text-body-secondary':'text-warning-emphasis';const symbol=document.createElement('span');symbol.className='pc-symbol bi '+(value>=4.5?'bi-check-lg':'bi-exclamation-triangle-fill');symbol.setAttribute('aria-hidden','true');row.append(symbol,document.createTextNode(' '+name+': '+value.toFixed(2).replace('.',',')+':1 – '+(value>=4.5?'gut lesbar':'geringer Kontrast')));box.append(row);});
     if(results.some(([,value])=>value<4.5)){const hint=document.createElement('div');hint.className='text-body-secondary';hint.textContent='Richtwert: 4,5:1 für normalen Text. Wähle bei Bedarf eine andere Farbe; Speichern bleibt möglich.';box.append(hint);}
   }
   function syncPicker(picker,sliders=true){
