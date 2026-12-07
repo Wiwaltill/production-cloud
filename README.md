@@ -191,3 +191,5 @@ bei fehlenden Zugangsdaten eine neue Portal-Anmeldung starten. Abruffehler bleib
 ohne das Navigationsmenü mit Bedien- oder Diagnoseeinträgen zu erweitern.
 
 Die Unterjob-Ansicht zeigt Dateien zuerst. Notizen, Bearbeitung und Materialliste sind platzsparend aufklappbar und stehen auf großen Bildschirmen neben den Dateien. Mobile Sprunglinks öffnen den gewünschten Bereich direkt; die Unterjob-Leiste scrollt horizontal. Notizen und Materialien werden beim Drucken auch aus zugeklappten Bereichen ausgegeben.
+
+Die Produktionsübersicht und das Archiv verwenden eine kompakte, responsive Liste statt großer Projektkarten. Name, Kunde, Zeitraum, Ort, Status und Umfang sind gemeinsam sichtbar; Suche, Statusfilter, Zugriffsrechte und Seitennavigation bleiben erhalten. Die Statistik wird platzsparend als Zusammenfassung angezeigt.
