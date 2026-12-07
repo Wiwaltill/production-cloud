@@ -181,7 +181,7 @@ try {
       assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),false,'Production details start collapsed');
       assert.equal(await evaluate(`document.querySelector('.production-management').open`),false,'Production management starts collapsed');
       assert.equal(await evaluate(`document.querySelector('.production-job-create').open`),false,'Job creation does not fill the overview when jobs exist');
-      assert.ok(await evaluate(`document.querySelector('[data-documents]').getBoundingClientRect().top<800`),'Production files follow compact job overview on mobile');
+      assert.ok(await evaluate(`(()=>{const gap=document.querySelector('[data-documents]').getBoundingClientRect().top-document.querySelector('.production-workspace').getBoundingClientRect().bottom;return gap>=0&&gap<=24;})()`),'Production files follow the job overview without excess spacing on mobile');
       await evaluate(`window.dispatchEvent(new Event('beforeprint'))`);
       assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),true,'Print includes collapsed production notes');
       await evaluate(`window.dispatchEvent(new Event('afterprint'))`);
