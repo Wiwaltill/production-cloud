@@ -7,6 +7,7 @@
 .pc-header .navbar-brand { font-weight: 750; min-width: 0; max-width: calc(100% - 5rem); }
 .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-header .nav-link { white-space: nowrap; }
+.pc-header .nav-link.active, .pc-header .nav-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 .pc-header .navbar-toggler { color: inherit; }
 .pc-header .navbar-toggler .icon { width: 1.5em; height: 1.5em; }
 @media (min-width: 1200px) { .pc-header .navbar-brand { max-width: 30%; } }
