@@ -2,6 +2,13 @@
 declare(strict_types=1);
 
 function run_inline_edit_checks(callable $request, callable $token): void {
+    $today=production_today();$yesterday=(new DateTimeImmutable($today))->modify('-1 day')->format('Y-m-d');
+    query('INSERT INTO productions (title, status, start_date, end_date, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, 1)', ['Automatic status','planning',$today,$today,'Notes retained','']);$autoId=(int)db()->lastInsertId();
+    $r=$request('/index.php?page=production&id='.$autoId);$autoCsrf=$token($r['body']);
+    verify(one('SELECT status FROM productions WHERE id = ?',[$autoId])['status']==='running' && str_contains($r['body'],'In Durchführung'),'Opening a dated production automatically persists running status');
+    $r=$request('/index.php?page=production&id='.$autoId,['action'=>'production_update','csrf'=>$autoCsrf,'production_id'=>$autoId,'title'=>'Automatic status','status'=>'planning','start_date'=>$yesterday,'end_date'=>$yesterday,'notes'=>'Notes retained'],null,true);
+    verify($r['status']===200 && ($r['json']['fields']['status']??'')==='completed' && one('SELECT status FROM productions WHERE id = ?',[$autoId])['status']==='completed','Background details save immediately returns canonical completed status');
+    query('DELETE FROM productions WHERE id = ?',[$autoId]);
     $before = one('SELECT * FROM productions WHERE id = 2');
     $r = $request('/index.php?page=production&id=2'); $csrf = $token($r['body']);
     verify(str_contains($r['body'], 'data-inline-save') && str_contains($r['body'], 'data-production-summary'), 'Production details render background-save form and independent display');

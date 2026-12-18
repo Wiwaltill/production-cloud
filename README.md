@@ -209,3 +209,9 @@ Modelle werden erst beim Öffnen über die geschützte Downloadroute geladen und
 Lokal mitgelieferte Viewer-Bibliotheken: Three.js 0.170.0 (MIT, `public/assets/vendor/three/LICENSE`) und fflate 0.8.2 (MIT, `public/assets/vendor/fflate/LICENSE`). Die Three.js-Addon-Imports sind auf die lokale Moduldatei angepasst. MVR-Struktur nach [MVR 1.6](https://github.com/mvrdevelopment/spec/blob/main/mvr-spec.md).
 
 GDTF-Geometrien folgen der [GDTF-1.2-Struktur](https://gdtf-development.com/help/developers/gdtf_1_2/file-format-definition/index.html). Die Darstellung zeigt die gespeicherte Grundstellung; dynamische Pan-/Tilt-Steuerung und Lichtsimulation sind nicht enthalten.
+
+### Automatischer Produktionsstatus
+
+Produktionen in Planung oder mit Bestätigung wechseln ab dem Beginn zu **In Durchführung**; ab dem Tag nach dem eingetragenen Ende zu **Abgeschlossen**. Der Endtag zählt vollständig zur Durchführung. Ohne Enddatum wird nicht automatisch abgeschlossen; ohne Beginn erfolgt kein automatischer Start. Bereits abgeschlossene und archivierte Produktionen bleiben unverändert. Die Datumsgrenzen gelten in `Europe/Berlin`, einschließlich Sommerzeit.
+
+Die Status werden beim Öffnen der Produktionsübersicht oder einer Produktion automatisch in der Datenbank aktualisiert, auch für bestehende Installationen. Speichern und Duplizieren berücksichtigen die Termine sofort. Keine Datenbankmigration nötig. Für eine tägliche Aktualisierung ohne Seitenaufruf kann zusätzlich `php /pfad/production-cloud/bin/update-status.php` per Server-Cronjob ausgeführt werden.

@@ -103,4 +103,24 @@ $_POST = ['discipline' => $customDiscipline['id']]; check(new_job_values([], [$c
 $invalid = $disciplineInput; $invalid['discipline_active'] = []; $invalid['discipline_id'] = array_column($records, 'id'); $invalid['discipline_name'] = array_column($records, 'name'); rejects(fn() => validate_disciplines($invalid, $records), 'At least one active discipline required');
 $invalid = $disciplineInput; array_shift($invalid['discipline_id']); array_shift($invalid['discipline_name']); rejects(fn() => validate_disciplines($invalid, $records), 'Existing discipline identifiers cannot be discarded');
 $invalid = $disciplineInput; $invalid['discipline_name'][1] = $invalid['discipline_name'][0]; rejects(fn() => validate_disciplines($invalid, $records), 'Duplicate discipline names rejected');
+
+check(production_today(new DateTimeImmutable('2026-12-17T23:30:00Z')) === '2026-12-18', 'Status date uses Berlin midnight, independently of server timezone');
+check(production_today(new DateTimeImmutable('2026-07-01T22:30:00Z')) === '2026-07-02', 'Status date observes Berlin daylight saving time');
+foreach ([
+    ['planning','2026-12-19','2026-12-20','planning'],
+    ['confirmed','2026-12-19','2026-12-20','confirmed'],
+    ['planning','2026-12-18','2026-12-18','running'],
+    ['confirmed','2026-12-17','2026-12-18','running'],
+    ['running','2026-12-17','2026-12-18','running'],
+    ['planning','2026-12-16','2026-12-17','completed'],
+    ['confirmed','2026-12-16','2026-12-17','completed'],
+    ['running','2026-12-16','2026-12-17','completed'],
+    ['planning','2026-12-17',null,'running'],
+    ['planning',null,null,'planning'],
+    ['planning',null,'2026-12-18','planning'],
+    ['planning',null,'2026-12-17','completed'],
+    ['completed','2026-12-19','2026-12-20','completed'],
+    ['archived','2026-12-17','2026-12-17','archived'],
+] as [$status,$start,$end,$expected]) check(dated_production_status($status,$start,$end,'2026-12-18') === $expected, 'Date-driven status: '.implode(' / ',[$status,$start??'no start',$end??'no end',$expected]));
+
 echo "\n$count checks passed.\n";

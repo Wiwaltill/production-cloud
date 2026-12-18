@@ -91,3 +91,9 @@ test('Background saves queue in order, keep failed drafts, and reset only succes
   assert.equal(failed.field.value, 'unsaved'); assert.equal(failed.resets, 0);
   assert.equal(added.resets, 1); assert.equal(failed.field.disabled, false);
 });
+
+test('Automatic production status updates the existing status selector after saving',()=>{
+ const status={value:'planning'};
+ applyEditResult({}, {querySelector:selector=>selector==='[name="status"]'?status:null,closest:()=>null}, {patches:[],fields:{status:'running'}});
+ assert.equal(status.value,'running');
+});
