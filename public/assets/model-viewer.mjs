@@ -29,7 +29,7 @@ async function open(button) {
     const url=new URL(button.dataset.modelUrl,location.href);
     if(url.origin!==location.origin) throw new Error('Ungültige Modelladresse.');
     const [{loadModel},THREE,{OrbitControls},response]=await Promise.all([
-      import('./model-loader.mjs'),import('./vendor/three/three.module.js'),import('./vendor/three/controls/OrbitControls.js'),fetch(url,{credentials:'same-origin',signal})
+      import('./model-loader.mjs?v=4884ea16a213'),import('./vendor/three/three.module.js'),import('./vendor/three/controls/OrbitControls.js'),fetch(url,{credentials:'same-origin',signal})
     ]);
     if(!response.ok) throw new Error('Das Modell konnte nicht geladen werden. Bitte Anmeldung und Zugriff prüfen.');
     if(Number(response.headers.get('content-length'))>104857600) throw new Error('Das Modell ist für die Vorschau zu groß (maximal 100 MB).');
