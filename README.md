@@ -195,3 +195,15 @@ Die Unterjob-Ansicht zeigt Dateien zuerst. Notizen, Bearbeitung und Materiallist
 Die Produktionsübersicht und das Archiv verwenden eine kompakte, responsive Liste statt großer Projektkarten. Name, Kunde, Zeitraum, Ort, Status und Umfang sind gemeinsam sichtbar; Suche, Statusfilter, Zugriffsrechte und Seitennavigation bleiben erhalten. Die Statistik wird platzsparend als Zusammenfassung angezeigt.
 
 Die Übersicht innerhalb einer Produktion zeigt Unterjobs ohne gestreckte Leerkarten. Details/Notizen und Unterjob-Anlage lassen sich aufklappen; Dateien folgen direkt darunter. Duplizieren, Archivieren, Löschen und Freelancer-Freigaben liegen im zugeklappten Bereich „Verwaltung & Freigaben“. Die asynchrone Bearbeitung bleibt erhalten; zugeklappte Produktionsnotizen werden beim Drucken mit ausgegeben.
+
+### Integrierte 3D-Vorschau
+
+MVR- und GLB-Dateien können im Dateibereich über **3D ansehen** direkt geöffnet werden. Ziehen dreht das Modell, Mausrad oder Zwei-Finger-Pinch zoomt; mit zwei Fingern lässt sich die Ansicht verschieben. Die Vorschau öffnet bildschirmfüllend, mit zusätzlichem Browser-Vollbild (sofern unterstützt) und „Ansicht zurücksetzen“.
+
+Für Vectorworks zuerst die `.vwx`-Originaldatei und einen passenden `.mvr`- oder `.glb`-Export hochladen. Bei der Originaldatei unter **Details & Versionen → 3D-Vorschau zuordnen** den Export derselben Produktion wählen. Die Zuordnung wird ohne Seitenwechsel gespeichert und verwendet stets die neueste Exportversion. Beim Duplizieren mit Dateien werden auch die Verknüpfungen auf die Kopien übertragen. Bestehende Installationen brauchen keine Schemaänderung; Konfiguration und Uploads bleiben erhalten.
+
+Die Vorschau verarbeitet GLB 2.0 sowie MVR-Szenen mit GLB/glTF- und älterer 3DS-Geometrie, Ebenen, Gruppen und Symbolinstanzen. MVR-Koordinaten und Einheiten werden übernommen. Scheinwerfer, die nur eine GDTF-Definition und keine exportierte Geometrie besitzen, erscheinen als klar gekennzeichnete orange Platzhalter. Dies ist eine geometrische Vorschau, keine DMX-/Lichtsimulation. Draco-, Meshopt- und KTX2-komprimierte Exporte werden mit Hinweis abgewiesen; bitte ohne diese Kompression exportieren.
+
+Modelle werden erst beim Öffnen über die geschützte Downloadroute geladen und lokal im Browser verarbeitet. Keine externen Modell-/Textur-URLs, Cloud-Konvertierung oder zusätzlichen Serverdienste. Auf Mobilgeräten hängt die Modellgröße von verfügbarem Speicher und WebGL ab. Grenzen: 100 MB Datei, MVR maximal 256 MB entpackt / 5000 Dateien / 20000 Szenenknoten. Texturen müssen im GLB eingebettet bzw. im MVR enthalten sein.
+
+Lokal mitgelieferte Viewer-Bibliotheken: Three.js 0.170.0 (MIT, `public/assets/vendor/three/LICENSE`) und fflate 0.8.2 (MIT, `public/assets/vendor/fflate/LICENSE`). Die Three.js-Addon-Imports sind auf die lokale Moduldatei angepasst. MVR-Struktur nach [MVR 1.6](https://github.com/mvrdevelopment/spec/blob/main/mvr-spec.md).
