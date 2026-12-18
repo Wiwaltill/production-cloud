@@ -38,6 +38,7 @@ try {
     capture_instance_url($user);
     if ($user) portal_refresh();
     $page = defined('PRODUCTION_CLOUD_PORTAL_CALLBACK') ? 'portal-login' : (string)($_GET['page'] ?? 'dashboard');
+    if ($page === 'place-search') place_search_route($user);
     if ($page === 'portal-login') { header('Referrer-Policy: no-referrer'); if ($user) redirect(); portal_login_route(); }
     if ($page === 'reset' && (isset($_GET['user']) || isset($_GET['token']))) {
         unset($_SESSION['password_reset_claim']);

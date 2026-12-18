@@ -185,3 +185,5 @@ require_once __DIR__ . '/portal-sso.php';
 require_once __DIR__ . '/model-preview.php';
 
 require_once __DIR__ . '/production-status.php';
+
+require_once __DIR__ . '/place-search.php';

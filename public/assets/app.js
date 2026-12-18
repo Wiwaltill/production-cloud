@@ -1,3 +1,4 @@
+import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=096d7d39c979';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
 import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
@@ -10,6 +11,7 @@ document.documentElement.classList.add('js');
 bindJobCreation(document);
 bindInlineEditing(document);
 bindBrandControls();
+bindPlaceSearch(document);
 
 // Core actions remain usable without JavaScript.
 document.addEventListener('click', event => {
