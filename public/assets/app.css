@@ -110,3 +110,5 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 
 .place-results { z-index: 1020; max-height: 18rem; overflow-y: auto; overflow-wrap: anywhere; }
 .place-results [aria-selected="true"] { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
+
+.production-location-link { min-width: 0; }
