@@ -47,7 +47,7 @@ function duplicate_production_unlocked(array $p, array $user): int {
     if ($start && $end && $end < $start) throw new InvalidArgumentException('Das Enddatum muss nach dem Startdatum liegen.');
     db()->beginTransaction();
     try {
-        query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$title, $p['customer'], $p['location'], $p['contact'], $start, $end, 'planning', $p['notes'], $p['rider'], $user['id']]);
+        query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$title, $p['customer'], $p['location'], $p['contact'], $start, $end, dated_production_status('planning', $start, $end), $p['notes'], $p['rider'], $user['id']]);
         $newId = (int)db()->lastInsertId(); $mapping = [];
         foreach (all('SELECT * FROM jobs WHERE production_id = ?', [$p['id']]) as $j) {
             query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$newId, $j['title'], $j['discipline'], $j['notes'], $j['rider']]);
@@ -352,6 +352,7 @@ function inline_edit_response(string $action, array $p, ?array $j, array $user, 
     $j = $j ? job((int)$j['id'], (int)$p['id']) : null;
     $patches = []; $fields = []; $material = null;
     if ($action === 'production_update') {
+        $fields['status'] = $p['status'];
         $patches[] = edit_fragment('production-heading', fn() => render_production_heading($p));
         $patches[] = edit_fragment('production-summary', fn() => render_production_summary($p));
         $patches[] = edit_fragment('production-archive', fn() => render_production_archive($p));

@@ -47,6 +47,7 @@ try {
         // Strip the secret from subsequent URLs, forms and referrers. GET never consumes it.
         redirect(['page' => 'reset']);
     }
+    if ($user && in_array($page, ['dashboard', 'production'], true)) sync_production_statuses();
     $error = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new InvalidArgumentException('Die Anfrage überschreitet das PHP-Uploadlimit. Bitte kleinere Datei wählen oder post_max_size erhöhen.');

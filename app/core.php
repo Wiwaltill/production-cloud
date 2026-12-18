@@ -85,7 +85,7 @@ function valid_date(string $value): ?string {
 function production_values(array $existing = []): array {
     $start = valid_date((string)($_POST['start_date'] ?? '')); $end = valid_date((string)($_POST['end_date'] ?? ''));
     if ($start && $end && $end < $start) throw new InvalidArgumentException('Das Enddatum muss nach dem Startdatum liegen.');
-    return [text_input('title', 200, true), text_input('customer'), text_input('location'), text_input('contact', 255), $start, $end, choice('status', STATUSES), text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : ($existing['rider'] ?? '')];
+    return [text_input('title', 200, true), text_input('customer'), text_input('location'), text_input('contact', 255), $start, $end, dated_production_status(choice('status', STATUSES), $start, $end), text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : ($existing['rider'] ?? '')];
 }
 function settings(): array {
     $s = ['app_name' => 'Production Cloud', 'company_name' => '', 'accent' => '#0d6efd', 'logo' => ''];
@@ -183,3 +183,5 @@ function brand_ink(string $color): string {
 require_once __DIR__ . '/portal-sso.php';
 
 require_once __DIR__ . '/model-preview.php';
+
+require_once __DIR__ . '/production-status.php';

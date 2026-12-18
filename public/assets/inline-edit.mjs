@@ -48,9 +48,9 @@ export function applyEditResult(doc, form, result, materialSection = form.closes
     section.querySelector('[data-material-table]').hidden = count === 0;
     section.querySelector('[data-material-empty]').hidden = count > 0;
   }
-  if (typeof result.fields?.title === 'string') {
-    const title = form.querySelector('[name="title"]');
-    if (title) title.value = result.fields.title;
+  for (const name of ['title', 'status']) if (typeof result.fields?.[name] === 'string') {
+    const field = form.querySelector(`[name="${name}"]`);
+    if (field) field.value = result.fields[name];
   }
 }
 export function bindInlineEditing(doc, {send = postEdit, apply = applyEditResult, Body = globalThis.FormData} = {}) {

@@ -1,6 +1,6 @@
 import './model-viewer.mjs?v=096d7d39c979';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
-import {bindInlineEditing} from './inline-edit.mjs';
+import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs';
