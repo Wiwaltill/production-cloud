@@ -296,7 +296,7 @@ function handle_action(?array $user): void {
         case 'model_preview':
             $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ?', [(int)($_POST['document_id'] ?? 0), $p['id']]);
             if (!$d || (int)($d['job_id'] ?? 0) !== (int)($j['id'] ?? 0)) fail(404, 'Dokument gehört nicht zu diesem Bereich.');
-            save_model_preview($d, (int)($_POST['preview_id'] ?? 0));
+            with_file_reference_lock(fn() => save_model_preview($d, (int)($_POST['preview_id'] ?? 0)));
             if (async_upload_request()) document_change_response($p, $j, $user, [(int)$d['id']], [], '3D-Vorschau zugeordnet.');
             break;
         case 'document_update':
