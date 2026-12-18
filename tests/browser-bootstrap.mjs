@@ -72,7 +72,7 @@ try {
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+width+'px');
     }
     if(['dashboard','archive'].includes(page)){
-      const rows=await evaluate(`[...document.querySelectorAll('[data-production-list] .production-row')].map(row=>({top:row.getBoundingClientRect().top,height:row.getBoundingClientRect().height,href:row.getAttribute('href')}))`);
+      const rows=await evaluate(`[...document.querySelectorAll('[data-production-list] .production-row')].map(row=>({top:row.getBoundingClientRect().top,height:row.getBoundingClientRect().height,href:row.querySelector('.production-row-title a').getAttribute('href')}))`);
       assert.ok(rows.length>0,'Overview renders linked production rows');
       assert.ok(rows[0].top<600,'First production is reachable without a wall of statistics');
       assert.ok(rows.every(row=>row.height<230&&row.href.includes('page=production')),'Mobile list stays compact and preserves production links');
@@ -188,6 +188,12 @@ try {
       assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),false,'Print restores compact production view');
     }
     if(page==='production')assert.ok(await evaluate(`Boolean(document.querySelector('[data-production-archive] .bi-archive-fill'))`),'Content keeps the filled archive icon');
+    if(['production','job','dashboard','archive'].includes(page)){
+      const links=await evaluate(`[...document.querySelectorAll('.production-location-link')].map(link=>{link.scrollIntoView({block:'center'});const url=new URL(link.href),r=link.getBoundingClientRect();return {origin:url.origin,path:url.pathname,api:url.searchParams.get('api'),destination:url.searchParams.get('destination'),navigate:url.searchParams.get('dir_action'),label:link.textContent.trim(),target:link.target,rel:link.rel,clickable:document.elementFromPoint(r.left+Math.min(r.width/2,20),r.top+Math.min(r.height/2,8))?.closest('a')===link};})`);
+      assert.ok(links.length>0,'Saved venues expose a Maps route');
+      for(const link of links){assert.equal(link.origin,'https://www.google.com');assert.equal(link.path,'/maps/dir/');assert.equal(link.api,'1');assert.equal(link.navigate,'navigate');assert.equal(link.destination,link.label);assert.equal(link.target,'_blank');assert.ok(link.rel.includes('noopener'));assert.ok(link.clickable,'Map link remains clickable above production row link');}
+      assert.equal(await evaluate(`document.querySelectorAll('a a').length`),0,'Production and navigation links are separate anchors');
+    }
     if(['production','job','dashboard'].includes(page)){
       const spacing=await evaluate(`[...document.querySelectorAll('.production-meta-item')].map(item=>{const icon=item.querySelector('svg').getBoundingClientRect(),text=item.querySelector('span').getBoundingClientRect();return text.left-icon.right;})`);
       assert.ok(spacing.length>=2,'Production metadata includes date and location');
