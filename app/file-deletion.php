@@ -49,6 +49,7 @@ function delete_document_upload(array $p, ?array $j, int $documentId, ?int $vers
                 query('DELETE FROM file_versions WHERE document_id = ?', [$documentId]);
                 query('DELETE FROM documents WHERE id = ?', [$documentId]);
                 query('DELETE FROM settings WHERE setting_key = ?', ['document_version_' . $documentId]);
+                query('DELETE FROM settings WHERE setting_key = ? OR (setting_key LIKE ? AND setting_value = ?)', ['model_preview_' . $documentId, 'model_preview_%', (string)$documentId]);
             }
             db()->commit();
         } catch (Throwable $error) { if (db()->inTransaction()) db()->rollBack(); throw $error; }
@@ -75,6 +76,7 @@ function delete_production_scope(array $p, ?array $j): bool {
                 foreach (all('SELECT storage_key FROM file_versions WHERE document_id = ?', [$document['id']]) as $version) $keys[] = $version['storage_key'];
                 query('DELETE FROM file_versions WHERE document_id = ?', [$document['id']]);
                 query('DELETE FROM settings WHERE setting_key = ?', ['document_version_' . $document['id']]);
+                query('DELETE FROM settings WHERE setting_key = ? OR (setting_key LIKE ? AND setting_value = ?)', ['model_preview_' . $document['id'], 'model_preview_%', (string)$document['id']]);
             }
             query('DELETE FROM documents WHERE ' . $where, $params);
             $jobs = $j ? [$j] : all('SELECT id FROM jobs WHERE production_id = ?', [$p['id']]);

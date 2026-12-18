@@ -102,3 +102,8 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .production-workspace .job-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .production-job-create > [data-job-quick] { margin-top: .5rem !important; padding-top: .5rem !important; }
 .production-management > .row { margin-top: .25rem; }
+
+.model-stage { min-height: 12rem; background: #202830; }
+.model-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.model-viewer:fullscreen { background: var(--bs-body-bg); }
+.model-viewer .modal-header .btn { flex-shrink: 0; }

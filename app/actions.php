@@ -57,14 +57,19 @@ function duplicate_production_unlocked(array $p, array $user): int {
             query('INSERT INTO materials (job_id, name, quantity, unit, note) SELECT ?, name, quantity, unit, note FROM materials WHERE job_id = ?', [$newJob, $j['id']]);
         }
         if (isset($_POST['include_files'])) {
+            $documentMapping = [];
             foreach (all('SELECT * FROM documents WHERE production_id = ?', [$p['id']]) as $d) {
                 // Copy current versions only. Physical immutable blobs can safely be shared.
                 $v = one('SELECT * FROM file_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', [$d['id']]);
                 if (!$v) continue;
                 query('INSERT INTO documents (production_id, job_id, title, category) VALUES (?, ?, ?, ?)', [$newId, $d['job_id'] ? $mapping[$d['job_id']] : null, $d['title'], $d['category']]);
-                $docId = (int)db()->lastInsertId();
+                $docId = (int)db()->lastInsertId(); $documentMapping[(int)$d['id']] = $docId;
                 query('INSERT INTO file_versions (document_id, version, original_name, storage_key, mime, size, sha256, note, uploaded_by) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)', [$docId, $v['original_name'], $v['storage_key'], $v['mime'], $v['size'], $v['sha256'], 'Aus Vorlage übernommen', $user['id']]);
             }
+        }
+        if (isset($documentMapping)) foreach ($documentMapping as $old => $new) {
+            $linked = (int)(one('SELECT setting_value FROM settings WHERE setting_key = ?', ['model_preview_' . $old])['setting_value'] ?? 0);
+            if (isset($documentMapping[$linked])) setting_write('model_preview_' . $new, (string)$documentMapping[$linked]);
         }
         db()->commit(); return $newId;
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
@@ -287,6 +292,12 @@ function handle_action(?array $user): void {
             if (!one('SELECT id FROM materials WHERE id = ? AND job_id = ?', [$materialId, $j['id']])) fail(404, 'Materialposition gehört nicht zu diesem Unterjob.');
             query('DELETE FROM materials WHERE id = ? AND job_id = ?', [$materialId, $j['id']]);
             if (async_upload_request()) inline_edit_response($action, $p, $j, $user, $materialId);
+            break;
+        case 'model_preview':
+            $d = one('SELECT * FROM documents WHERE id = ? AND production_id = ?', [(int)($_POST['document_id'] ?? 0), $p['id']]);
+            if (!$d || (int)($d['job_id'] ?? 0) !== (int)($j['id'] ?? 0)) fail(404, 'Dokument gehört nicht zu diesem Bereich.');
+            save_model_preview($d, (int)($_POST['preview_id'] ?? 0));
+            if (async_upload_request()) document_change_response($p, $j, $user, [(int)$d['id']], [], '3D-Vorschau zugeordnet.');
             break;
         case 'document_update':
             $id = (int)($_POST['document_id'] ?? 0);

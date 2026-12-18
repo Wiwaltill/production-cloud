@@ -1,6 +1,6 @@
 {
   "extensions": {
-    "drawing": [".vwx", ".dwg", ".dxf", ".mvr"],
+    "drawing": [".vwx", ".dwg", ".dxf", ".mvr", ".glb"],
     "wireless": [".shw"],
     "console": [".show.gz", ".show", ".snap", ".scn"]
   },

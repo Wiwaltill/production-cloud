@@ -181,3 +181,5 @@ function brand_ink(string $color): string {
 }
 
 require_once __DIR__ . '/portal-sso.php';
+
+require_once __DIR__ . '/model-preview.php';

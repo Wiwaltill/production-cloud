@@ -1,3 +1,4 @@
+import './model-viewer.mjs';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
 import {bindInlineEditing} from './inline-edit.mjs';
 import {bindJobCreation} from './job-tools.mjs';
