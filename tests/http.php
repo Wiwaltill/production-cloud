@@ -57,6 +57,7 @@ function run_http_checks(string $configPath): void {
             return ['status' => (int)$status[1], 'body' => $result, 'headers' => $responseHeaders, 'json' => $async ? json_decode($result, true) : null];
         };
         $token = function (string $html): string { if (!preg_match('/name="csrf" value="([a-f0-9]+)"/', $html, $m)) throw new RuntimeException('Missing CSRF token.'); return $m[1]; };
+        $places = $request('/index.php?page=place-search&q=Berlin'); verify($places['status'] === 401 && json_decode($places['body'], true)['ok'] === false, 'Place search requires authentication and returns JSON');
         $r = $request('/index.php'); verify($r['status'] === 200 && str_contains($r['body'], 'Willkommen zurück'), 'HTTP login renders'); $csrf = $token($r['body']);
         $anonymousUpload = $request('/index.php', ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1], null, true);
         verify($anonymousUpload['status'] === 401 && $anonymousUpload['json']['ok'] === false, 'Background upload without login returns JSON authentication error');
@@ -64,6 +65,7 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php', ['action' => 'login', 'csrf' => 'invalid', 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 403, 'HTTP login rejects missing CSRF');
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'wrong']); verify($r['status'] === 422, 'HTTP invalid login rejected');
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 303, 'HTTP valid login redirects');
+        $places = $request('/index.php?page=place-search&q=ab'); verify($places['status'] === 422 && json_decode($places['body'], true)['ok'] === false, 'Place search validates queries before any external request');
         $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
         require_once __DIR__ . '/portal-http.php'; run_portal_http_checks($request, $token, $cookies);
         require_once __DIR__ . '/remember-http.php';

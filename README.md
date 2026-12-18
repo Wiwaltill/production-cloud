@@ -215,3 +215,9 @@ GDTF-Geometrien folgen der [GDTF-1.2-Struktur](https://gdtf-development.com/help
 Produktionen in Planung oder mit Bestätigung wechseln ab dem Beginn zu **In Durchführung**; ab dem Tag nach dem eingetragenen Ende zu **Abgeschlossen**. Der Endtag zählt vollständig zur Durchführung. Ohne Enddatum wird nicht automatisch abgeschlossen; ohne Beginn erfolgt kein automatischer Start. Bereits abgeschlossene und archivierte Produktionen bleiben unverändert. Die Datumsgrenzen gelten in `Europe/Berlin`, einschließlich Sommerzeit.
 
 Die Status werden beim Öffnen der Produktionsübersicht oder einer Produktion automatisch in der Datenbank aktualisiert, auch für bestehende Installationen. Speichern und Duplizieren berücksichtigen die Termine sofort. Keine Datenbankmigration nötig. Für eine tägliche Aktualisierung ohne Seitenaufruf kann zusätzlich `php /pfad/production-cloud/bin/update-status.php` per Server-Cronjob ausgeführt werden.
+
+### Ortssuche wie in CrewDispo
+
+Beim Anlegen und Bearbeiten von Produktionen schlägt das Feld **Veranstaltungsort** ab drei Zeichen Orte, Veranstaltungsstätten und Adressen über Photon/OpenStreetMap vor. Auswahl per Klick oder Pfeiltasten und Enter; freier Text bleibt möglich. Die Auswahl wird im bestehenden Ortsfeld gespeichert und funktioniert mit dem asynchronen Speichern. Bereits eingetragene Orte bleiben erhalten; keine Datenbankmigration nötig.
+
+Die Suche verwendet dieselbe standardmäßige Photon/OpenStreetMap-Suche wie CrewDispo, ohne Google-API-Schlüssel. Suchtexte werden erst nach einer kurzen Eingabepause über den eigenen Server an Photon übertragen, maximal sechs Treffer. Die Vorschlagsliste nennt OpenStreetMap als Quelle. Der Server benötigt ausgehendes HTTPS sowie PHP-cURL oder `allow_url_fopen`. Fällt die Suche aus, lässt sich der Veranstaltungsort weiterhin manuell eingeben. Zugänglich für angemeldete Mitarbeiter und Administratoren; begrenzt auf 45 Suchanfragen pro Minute und Sitzung.

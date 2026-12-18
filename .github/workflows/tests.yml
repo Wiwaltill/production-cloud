@@ -45,6 +45,8 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Real browser form targets and six-photo upload requests
         run: node tests/browser-forms.mjs
+      - name: Place suggestions and asynchronous production location saves
+        run: node tests/browser-places.mjs
       - name: Integrated GLB and MVR viewer with touch gestures
         run: node tests/browser-model.mjs
       - name: Extensionless portal callback on real Apache

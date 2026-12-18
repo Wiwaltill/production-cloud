@@ -123,4 +123,11 @@ foreach ([
     ['archived','2026-12-17','2026-12-17','archived'],
 ] as [$status,$start,$end,$expected]) check(dated_production_status($status,$start,$end,'2026-12-18') === $expected, 'Date-driven status: '.implode(' / ',[$status,$start??'no start',$end??'no end',$expected]));
 
+check(place_search_query('  Burg Baesweiler  ') === 'Burg Baesweiler', 'Place queries trim whitespace');
+foreach (['ab', str_repeat('a',201), ['invalid']] as $query) rejects(fn()=>place_search_query($query),'Invalid place query rejected before contacting upstream');
+$places=place_search_results(['features'=>[['properties'=>['name'=>'Burg Baesweiler','street'=>'Burgstraße','housenumber'=>'16','postcode'=>'52499','city'=>'Baesweiler','country'=>'Deutschland']],['properties'=>[]],['properties'=>['name'=>'Burg Baesweiler','street'=>'Burgstraße','housenumber'=>'16','postcode'=>'52499','city'=>'Baesweiler','country'=>'Deutschland']]]]);
+check(count($places)===1 && $places[0]['label']==='Burg Baesweiler, Burgstraße 16, 52499 Baesweiler, Deutschland','Place suggestions combine venue and complete address without duplicates');
+$long=place_search_results(['features'=>[['properties'=>['name'=>str_repeat('Ä',150)]]]]);
+check(strlen($long[0]['label'])<=200 && preg_match('//u',$long[0]['label'])===1,'Long place labels fit existing UTF-8 byte limit');
+rejects(fn()=>place_search_query("\xff\xff\xff"),'Invalid UTF-8 place query rejected');
 echo "\n$count checks passed.\n";
