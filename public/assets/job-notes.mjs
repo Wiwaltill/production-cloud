@@ -6,7 +6,7 @@ export function applyNoteResult(board,result){
  let card;
  if(result.html!==null){const template=board.ownerDocument.createElement('template');template.innerHTML=result.html.trim();card=template.content.firstElementChild;if(template.content.children.length!==1||!card.matches('article[data-note-id]')||Number(card.dataset.noteId)!==result.id)throw new Error('Ungültiger Notizzettel.');}
  const list=board.querySelector('[data-notes-list]'),current=list.querySelector(`[data-note-id="${result.id}"]`);
- if(card){if(current)current.replaceWith(card);else list.append(card);}else current?.remove();
+ if(card){if(current)current.replaceWith(card);else list.insertBefore(card,list.querySelector('[data-note-new]'));}else current?.remove();
  board.querySelector('[data-notes-count]').textContent=String(result.count);board.querySelector('[data-notes-empty]').hidden=result.count>0;
 }
 export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globalThis.FormData}={}){
@@ -58,21 +58,27 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   const button=card.querySelector('[data-note-edit]');button.setAttribute('aria-expanded',String(editing));
   if(editing)editor.querySelector('[name="note_body"]').focus();else button.focus({preventScroll:true});
  }
+ function newCard(board,visible){
+  const draft=board.querySelector('[data-note-new]');if(draft.querySelector('form').dataset.busy)return;
+  draft.hidden=!visible;board.querySelector('[data-note-open="new"]').setAttribute('aria-expanded',String(visible));
+  board.querySelector('[data-notes-empty]').hidden=visible||Number(board.querySelector('[data-notes-count]').textContent)>0;
+  if(visible){draft.scrollIntoView({block:'nearest',behavior:'instant'});draft.querySelector('[name="note_body"]').focus();}
+  else board.querySelector('[data-note-open="new"]').focus({preventScroll:true});
+ }
  doc.addEventListener('click',event=>{
   const edit=event.target.closest('[data-note-edit]'),cancel=event.target.closest('[data-note-cancel]');
   if(edit||cancel){const card=(edit||cancel).closest('article');editCard(card,Boolean(edit)&&card.querySelector('[data-note-editor]').hidden);return;}
-  const open=event.target.closest('[data-note-open]'),close=event.target.closest('[data-note-close]');
-  if(close){if(!close.closest('dialog').querySelector('form')?.dataset.busy)close.closest('dialog')?.close();return;}
-  if(!open)return;
-  const board=open.closest('[data-job-notes]');board.querySelector('[data-note-new]').showModal();
+  const open=event.target.closest('[data-note-open="new"]'),close=event.target.closest('[data-note-new-cancel]');
+  if(open||close)newCard((open||close).closest('[data-job-notes]'),Boolean(open));
  });
  doc.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&event.target.closest('[data-note-new]')){event.preventDefault();newCard(event.target.closest('[data-job-notes]'),false);return;}
   if(event.key==='Escape'&&event.target.closest('[data-note-editor]')){event.preventDefault();editCard(event.target.closest('article'),false);}
  });
  doc.addEventListener('keydown',event=>{
   const handle=event.target.closest('[data-note-drag]');if(!handle||handle.disabled||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
   const board=handle.closest('[data-job-notes]'),state=stateFor(board);if(!state.sortable||state.pending||state.dragging)return;
-  event.preventDefault();const list=board.querySelector('[data-notes-list]'),previous=ids(list),card=handle.closest('article[data-note-id]'),cards=[...list.children],index=cards.indexOf(card),delta=['ArrowUp','ArrowLeft'].includes(event.key)?-1:1,sibling=cards[index+delta];if(!sibling)return;
+  event.preventDefault();const list=board.querySelector('[data-notes-list]'),previous=ids(list),card=handle.closest('article[data-note-id]'),cards=[...list.children].filter(card=>card.matches('article[data-note-id]')),index=cards.indexOf(card),delta=['ArrowUp','ArrowLeft'].includes(event.key)?-1:1,sibling=cards[index+delta];if(!sibling)return;
   list.insertBefore(card,delta>0?sibling.nextSibling:sibling);handle.focus({preventScroll:true});card.scrollIntoView({block:'nearest',behavior:'instant'});saveOrder(board,ids(list),previous);
  });
  doc.addEventListener('submit',event=>{
@@ -82,7 +88,7 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   form.dataset.busy='1';form.setAttribute('aria-busy','true');controls.forEach(([control])=>{control.disabled=true;});error.hidden=true;
   const work=async()=>{
    feedback(board,'Wird gespeichert …');
-   try{const result=await send(endpoint,body);apply(board,result);if(form.closest('[data-note-editor]'))board.querySelector(`article[data-note-id="${Number(body.get('note_id'))}"] [data-note-edit]`)?.focus({preventScroll:true});form.closest('dialog')?.close();feedback(board,result.message||'Notizzettel gespeichert.');if(creating){form.reset();const details=form.closest('details');if(details)details.open=false;}}
+   try{const result=await send(endpoint,body);apply(board,result);if(form.closest('[data-note-editor]'))board.querySelector(`article[data-note-id="${Number(body.get('note_id'))}"] [data-note-edit]`)?.focus({preventScroll:true});feedback(board,result.message||'Notizzettel gespeichert.');if(creating){form.reset();form.closest('[data-note-new]').hidden=true;board.querySelector('[data-note-open="new"]').setAttribute('aria-expanded','false');board.querySelector('[data-note-open="new"]').focus({preventScroll:true});}}
    catch(failure){error.textContent=failure.message;error.hidden=false;feedback(board,failure.message,true);}
    finally{delete form.dataset.busy;form.removeAttribute('aria-busy');controls.forEach(([control,disabled])=>{control.disabled=disabled;});}
   };
