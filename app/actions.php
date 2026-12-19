@@ -303,7 +303,10 @@ function handle_action(?array $user): void {
         case 'job_note_delete':
             $scope=$j??production_note_scope($p);
             $id=(int)($_POST['note_id']??0);
-            if($action==='job_note_save')$id=note_scope_call($scope,'note_save',$id,text_input('note_title',120),text_input('note_body',200000,true),(int)($_POST['revision']??0),isset($_POST['note_color'])?text_input('note_color',20):null);
+            if($action==='job_note_save'){
+                $title=text_input('note_title',120);$body=text_input('note_body',200000,true);$color=isset($_POST['note_color'])?text_input('note_color',20):null;
+                $id=(!$id&&isset($_POST['note_create_key']))?create_scoped_note($scope,text_input('note_create_key',32,true),$title,$body,$color):note_scope_call($scope,'note_save',$id,$title,$body,(int)($_POST['revision']??0),$color);
+            }
             else note_scope_call($scope,'note_delete',$id,(int)($_POST['revision']??0));
             if(async_upload_request())job_note_response($scope,$user,$id,$action==='job_note_delete');
             break;
@@ -410,7 +413,7 @@ function inline_edit_response(string $action, array $p, ?array $j, array $user, 
 }
 
 function job_note_response(array $j,array $user,int $id,bool $deleted): never {
-    $html=null;
-    if(!$deleted){ob_start();render_job_note(note_scope_call($j,'note_find',$id),$j,$user);$html=ob_get_clean();}
-    json_response(['ok'=>true,'id'=>$id,'html'=>$html,'count'=>count(note_scope_call($j,'notes')),'message'=>$deleted?'Notizzettel gelöscht.':'Notizzettel gespeichert.']);
+    $html=null;$note=null;
+    if(!$deleted){$row=note_scope_call($j,'note_find',$id);$note=['id'=>(int)$row['id'],'title'=>$row['title'],'body'=>$row['body'],'revision'=>(int)$row['revision']];ob_start();render_job_note($row,$j,$user);$html=ob_get_clean();}
+    json_response(['ok'=>true,'id'=>$id,'html'=>$html,'note'=>$note,'count'=>count(note_scope_call($j,'notes')),'message'=>$deleted?'Notizzettel gelöscht.':'Notizzettel gespeichert.']);
 }

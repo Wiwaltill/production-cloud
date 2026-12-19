@@ -116,3 +116,17 @@ function note_scope_call(array $scope,string $operation,mixed ...$args): mixed {
     $function=match($operation){'note_save'=>'save_'.$prefix.'_note','note_delete'=>'delete_'.$prefix.'_note','note_color_change'=>'change_'.$prefix.'_note_color','notes_reorder'=>'reorder_'.$prefix.'_notes',default=>$prefix.'_'.$operation};
     return $function($scope,...$args);
 }
+
+// Retrying a creation after a lost response must return the original note, not insert again.
+function create_scoped_note(array $scope,string $key,string $title,string $body,?string $color): int {
+    if(!preg_match('/^[a-f0-9]{32}$/D',$key))throw new InvalidArgumentException('Ungültiger Notiz-Entwurf.');
+    $prefix=!empty($scope['_production_notes'])?'production':'job';$migrate='migrate_'.$prefix.'_notes';$lock=$prefix.'_notes_lock';
+    $migrate($scope);db()->beginTransaction();
+    try{
+        $lock((int)$scope['id']);$setting=$prefix.'_note_creations_'.$scope['id'];
+        $keys=json_decode(one('SELECT setting_value FROM settings WHERE setting_key = ?',[$setting])['setting_value']??'{}',true);if(!is_array($keys))$keys=[];
+        if(isset($keys[$key])){$id=(int)$keys[$key];note_scope_call($scope,'note_find',$id);}
+        else{$id=note_scope_call($scope,'note_save',0,$title,$body,0,$color);$keys[$key]=$id;setting_write($setting,json_encode($keys,JSON_THROW_ON_ERROR));}
+        db()->commit();return $id;
+    }catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
+}

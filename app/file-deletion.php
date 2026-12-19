@@ -86,10 +86,11 @@ function delete_production_scope(array $p, ?array $j): bool {
                 query('DELETE FROM settings WHERE setting_key = ?', ['job_notes_migrated_' . $job['id']]);
                 query('DELETE FROM settings WHERE setting_key = ?', ['job_note_order_' . $job['id']]);
                 query('DELETE FROM settings WHERE setting_key = ?', ['job_note_colors_' . $job['id']]);
+                query('DELETE FROM settings WHERE setting_key = ?', ['job_note_creations_' . $job['id']]);
             }
             if ($j) query('DELETE FROM jobs WHERE id = ? AND production_id = ?', [$j['id'], $p['id']]);
             else {
-                foreach(['production_notes_migrated_','production_note_order_','production_note_colors_'] as $prefix)query('DELETE FROM settings WHERE setting_key = ?',[$prefix.$p['id']]);
+                foreach(['production_notes_migrated_','production_note_order_','production_note_colors_','production_note_creations_'] as $prefix)query('DELETE FROM settings WHERE setting_key = ?',[$prefix.$p['id']]);
                 query('DELETE FROM jobs WHERE production_id = ?', [$p['id']]);
                 query('DELETE FROM production_access WHERE production_id = ?', [$p['id']]);
                 query('DELETE FROM productions WHERE id = ?', [$p['id']]);
