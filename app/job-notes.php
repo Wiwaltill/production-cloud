@@ -107,3 +107,12 @@ function change_job_note_color(array $j,int $id,string $color): void {
         set_job_note_color($j,$id,$color);db()->commit();
     }catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
 }
+
+// A rendering scope carries the parent identity; it is never accepted from request data.
+function production_note_scope(array $p): array { $p['_production_notes']=true;$p['production_id']=$p['id'];return $p; }
+function note_scope_call(array $scope,string $operation,mixed ...$args): mixed {
+    $prefix=!empty($scope['_production_notes'])?'production':'job';
+    if($operation==='note_find'){foreach(note_scope_call($scope,'notes') as $note)if((int)$note['id']===$args[0])return $note;fail(404,'Notizzettel nicht gefunden.');}
+    $function=match($operation){'note_save'=>'save_'.$prefix.'_note','note_delete'=>'delete_'.$prefix.'_note','note_color_change'=>'change_'.$prefix.'_note_color','notes_reorder'=>'reorder_'.$prefix.'_notes',default=>$prefix.'_'.$operation};
+    return $function($scope,...$args);
+}

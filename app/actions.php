@@ -45,11 +45,14 @@ function duplicate_production_unlocked(array $p, array $user): int {
     $start = valid_date((string)($_POST['start_date'] ?? ''));
     $end = valid_date((string)($_POST['end_date'] ?? ''));
     if ($start && $end && $end < $start) throw new InvalidArgumentException('Das Enddatum muss nach dem Startdatum liegen.');
-    ensure_job_notes_schema();
+    ensure_job_notes_schema();ensure_production_notes_schema();
     db()->beginTransaction();
     try {
         query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$title, $p['customer'], $p['location'], $p['contact'], $start, $end, dated_production_status('planning', $start, $end), $p['notes'], $p['rider'], $user['id']]);
         $newId = (int)db()->lastInsertId(); $mapping = [];
+        migrate_production_notes($p);
+        foreach(ordered_production_notes($p) as $note){query('INSERT INTO production_notes (production_id,title,body,legacy_field) VALUES (?, ?, ?, ?)',[$newId,$note['title'],$note['body'],$note['legacy_field']]);set_production_note_color(['id'=>$newId],(int)db()->lastInsertId(),production_note_color($p,(int)$note['id']));}
+        setting_write('production_notes_migrated_'.$newId,'1');
         foreach (all('SELECT * FROM jobs WHERE production_id = ?', [$p['id']]) as $j) {
             query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$newId, $j['title'], $j['discipline'], $j['notes'], $j['rider']]);
             $newJob = (int)db()->lastInsertId(); $mapping[$j['id']] = $newJob;
@@ -262,8 +265,10 @@ function handle_action(?array $user): void {
             flash(($action === 'job_delete' ? 'Unterjob' : 'Produktion') . ' endgültig gelöscht.' . ($cleaned ? '' : ' Einzelne Dateien konnten nicht bereinigt werden; bitte Serverprotokoll prüfen.'));
             redirect($action === 'job_delete' ? ['page' => 'production', 'id' => $p['id']] : []);
         case 'production_update':
-            $values = production_values($p); $values[] = $p['id'];
-            query('UPDATE productions SET title = ?, customer = ?, location = ?, contact = ?, start_date = ?, end_date = ?, status = ?, notes = ?, rider = ? WHERE id = ?', $values);
+            production_values($p);
+            migrate_production_notes($p);db()->beginTransaction();
+            try{$current=production_notes_lock((int)$p['id']);$values=production_values($current);$values[]=$p['id'];update_legacy_production_notes($current,$_POST);query('UPDATE productions SET title = ?, customer = ?, location = ?, contact = ?, start_date = ?, end_date = ?, status = ?, notes = ?, rider = ? WHERE id = ?', $values);db()->commit();}
+            catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
             if (async_upload_request()) inline_edit_response($action, $p, $j, $user);
             break;
         case 'archive': query("UPDATE productions SET status = ? WHERE id = ?", [$p['status'] === 'archived' ? 'planning' : 'archived', $p['id']]); break;
@@ -284,23 +289,23 @@ function handle_action(?array $user): void {
             if (async_upload_request()) inline_edit_response($action, $p, $j, $user);
             break;
         case 'job_note_color':
-            if(!$j)fail(404,'Unterjob fehlt.');
+            $scope=$j??production_note_scope($p);
             $id=(int)($_POST['note_id']??0);$color=text_input('note_color',20,true);
-            change_job_note_color($j,$id,$color);
+            note_scope_call($scope,'note_color_change',$id,$color);
             if(async_upload_request())json_response(['ok'=>true,'id'=>$id,'color'=>$color,'message'=>'Farbe gespeichert.']);
             break;
         case 'job_note_reorder':
-            if(!$j)fail(404,'Unterjob fehlt.');
-            $order=reorder_job_notes($j,$_POST['note_order']??[],$_POST['previous_order']??[]);
+            $scope=$j??production_note_scope($p);
+            $order=note_scope_call($scope,'notes_reorder',$_POST['note_order']??[],$_POST['previous_order']??[]);
             if(async_upload_request())json_response(['ok'=>true,'order'=>$order,'message'=>'Reihenfolge gespeichert.']);
             break;
         case 'job_note_save':
         case 'job_note_delete':
-            if(!$j)fail(404,'Unterjob fehlt.');
+            $scope=$j??production_note_scope($p);
             $id=(int)($_POST['note_id']??0);
-            if($action==='job_note_save')$id=save_job_note($j,$id,text_input('note_title',120),text_input('note_body',200000,true),(int)($_POST['revision']??0),isset($_POST['note_color'])?text_input('note_color',20):null);
-            else delete_job_note($j,$id,(int)($_POST['revision']??0));
-            if(async_upload_request())job_note_response($j,$user,$id,$action==='job_note_delete');
+            if($action==='job_note_save')$id=note_scope_call($scope,'note_save',$id,text_input('note_title',120),text_input('note_body',200000,true),(int)($_POST['revision']??0),isset($_POST['note_color'])?text_input('note_color',20):null);
+            else note_scope_call($scope,'note_delete',$id,(int)($_POST['revision']??0));
+            if(async_upload_request())job_note_response($scope,$user,$id,$action==='job_note_delete');
             break;
         case 'material_save':
             if (!$j) fail(404, 'Unterjob fehlt.');
@@ -406,6 +411,6 @@ function inline_edit_response(string $action, array $p, ?array $j, array $user, 
 
 function job_note_response(array $j,array $user,int $id,bool $deleted): never {
     $html=null;
-    if(!$deleted){ob_start();render_job_note(one('SELECT * FROM job_notes WHERE id = ? AND job_id = ?',[$id,$j['id']]),$j,$user);$html=ob_get_clean();}
-    json_response(['ok'=>true,'id'=>$id,'html'=>$html,'count'=>(int)one('SELECT COUNT(*) n FROM job_notes WHERE job_id = ?',[$j['id']])['n'],'message'=>$deleted?'Notizzettel gelöscht.':'Notizzettel gespeichert.']);
+    if(!$deleted){ob_start();render_job_note(note_scope_call($j,'note_find',$id),$j,$user);$html=ob_get_clean();}
+    json_response(['ok'=>true,'id'=>$id,'html'=>$html,'count'=>count(note_scope_call($j,'notes')),'message'=>$deleted?'Notizzettel gelöscht.':'Notizzettel gespeichert.']);
 }
