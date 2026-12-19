@@ -184,9 +184,11 @@ try {
       assert.equal(await evaluate(`document.querySelector('[data-note-new]').querySelectorAll('details').length`),0,'New note has no nested disclosure');
       await click('[data-note-new] [data-note-close]');
       assert.equal(await evaluate(`document.querySelector('[data-note-new]').open`),false,'Dialog closes without losing the compact overview');
-      if(await evaluate(`Boolean(document.querySelector('[data-note-open="edit"]'))`)){
-        await click('[data-note-open="edit"]');assert.equal(await evaluate(`document.querySelector('article dialog').open`),true,'Edit opens directly');
-        await click('article dialog [data-note-close]');
+      if(await evaluate(`Boolean(document.querySelector('[data-note-edit]'))`)){
+        await click('[data-note-edit]');assert.equal(await evaluate(`document.querySelector('article [data-note-editor]').hidden`),false,'Edit opens directly inline');
+        await click('article [data-note-cancel]');
+        assert.equal(await evaluate(`document.querySelector('article [data-note-editor]').hidden`),true,'Cancel exits inline editing');
+        assert.equal(await evaluate(`document.querySelector('[data-note-edit] .bi-pencil-fill')!==null && document.querySelector('[data-confirm] .bi-trash-fill')!==null`),true,'Compact filled edit and delete icons are present');
         assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-note-color-form]').parentElement).display`),'none','Palette starts hidden');
         await click('[data-note-palette]');assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-note-color-form]').parentElement).display`),'block','Palette opens from a compact button');
         await click('[data-note-palette]');
