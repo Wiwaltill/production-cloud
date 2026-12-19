@@ -200,11 +200,12 @@ try {
       assert.ok(spacing.every(gap=>gap>=7),'Metadata text has a clear gap after each icon');
     }
     if(page==='job'){
-      assert.equal(await evaluate(`document.querySelectorAll('.job-workspace aside > details[open]').length`),0,'Notes and materials start compact');
+      assert.equal(await evaluate(`document.querySelectorAll('.job-workspace aside > details[open]').length`),0,'Editing and materials start compact');
+      assert.ok(await evaluate(`document.querySelector('[data-job-summary] .job-note')?.getBoundingClientRect().top < document.querySelector('.job-workspace').getBoundingClientRect().top`),'Saved notes stay pinned above files and details');
       await evaluate(`document.querySelector('[href="#job-materials"]').click()`);
       assert.equal(await evaluate(`document.querySelector('#job-materials').open`),true,'Mobile material shortcut opens the requested panel without reloading');
       await evaluate(`document.querySelector('#job-materials').open=false;window.scrollTo(0,0)`);
-      assert.ok(await evaluate(`document.querySelector('[data-documents]').getBoundingClientRect().top < 650`),'Files are reachable without scrolling through notes or materials on mobile');
+      assert.ok(await evaluate(`document.querySelector('[data-documents]').getBoundingClientRect().top-document.querySelector('.job-workspace').getBoundingClientRect().top < 80`),'Files are reachable without scrolling through notes or materials on mobile');
       await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
       assert.ok(await evaluate(`Math.abs(document.querySelector('[data-documents]').getBoundingClientRect().top-document.querySelector('.job-workspace aside').getBoundingClientRect().top)<2`),'Desktop files and details align side by side');
       await evaluate(`window.dispatchEvent(new Event('beforeprint'))`);

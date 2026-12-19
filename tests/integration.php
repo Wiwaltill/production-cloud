@@ -90,6 +90,8 @@ try {
     ob_start(); render_production_location(''); $mapHtml=ob_get_clean(); verify(!str_contains($mapHtml,'href=') && str_contains($mapHtml,'Ort noch offen'), 'Missing venues do not create empty Maps links');
     foreach (PORTAL_SERVICE_ICONS as $name => $glyph) verify(str_contains(portal_service_icon($name), 'bi-' . $glyph . '"'), 'Portal service icon retains exact glyph: ' . $name);
     verify(str_contains(portal_service_icon('../../unknown'), 'bi-globe"') && str_contains(header_icon('users'),'bi-person-gear"'), 'Unknown service icon falls back safely without changing header navigation');
+    foreach(['pdf','docx','xlsx','xls'] as $format){ob_start();render_read_preview(['id'=>1,'original_name'=>'sample.'.$format,'mime'=>'application/octet-stream'],'Document');$readerHtml=ob_get_clean();verify(str_contains($readerHtml,'data-read-preview="'.$format.'"') && !str_contains($readerHtml,'target="_blank"'),'Protected in-app reading link for '.$format);}
+    ob_start();render_job_summary(['notes'=>'Pinned <note>','rider'=>'']);$noteHtml=ob_get_clean();verify(str_contains($noteHtml,'job-note')&&str_contains($noteHtml,'Pinned &lt;note&gt;')&&!str_contains($noteHtml,'<details'),'Pinned notes are visible and safely escaped');
     require __DIR__ . '/production-status.php'; run_production_status_checks();
     if ($mysql) { require __DIR__ . '/model-preview.php'; run_model_preview_checks($admin, $key); }
     if ($mysql) { require __DIR__ . '/portal-sso.php'; run_portal_account_checks(); }
