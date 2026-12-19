@@ -35,9 +35,12 @@ function run_inline_edit_checks(callable $request, callable $token): void {
     verify($r['status'] === 200 && $r['json']['fields']['title'] === 'Licht' && str_contains($html, 'Updated notes') && str_contains($html, 'data-job-tabs') && str_contains($html, 'aria-current="page"'), 'Background job save refreshes canonical name notes and selected navigation tab');
     $r = $request('/index.php?page=production&id=1', array_replace($jobForm, ['production_id' => 1]), null, true);
     verify($r['status'] === 404 && $r['json']['ok'] === false, 'Background job save rejects another production scope');
-    $noteForm=['action'=>'job_note_save','csrf'=>$csrf,'production_id'=>2,'job_id'=>$jobId,'note_title'=>'Separate','note_body'=>'Independent text','note_color'=>'green'];
+    $noteForm=['action'=>'job_note_save','csrf'=>$csrf,'production_id'=>2,'job_id'=>$jobId,'note_title'=>'Separate','note_body'=>'Independent text','note_color'=>'green','note_create_key'=>str_repeat('c',32)];
     $r=$request('/index.php?page=production&id=2&job='.$jobId,$noteForm,null,true);$noteId=$r['json']['id']??0;
     verify($r['status']===200 && $noteId>0 && str_contains($r['json']['html'],'note-color-green') && str_contains($r['json']['html'],'Independent text'),'Background note creation returns an independent card');
+    $noteCount=count(job_notes(job($jobId,2)));
+    $repeat=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['note_body'=>'Retry payload']),null,true);verify($repeat['status']===200&&$repeat['json']['id']===$noteId&&$repeat['json']['note']['body']==='Independent text'&&count(job_notes(job($jobId,2)))===$noteCount,'Creation retry returns the original note without duplication or overwriting');
+    $invalid=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['note_create_key'=>'invalid']),null,true);verify($invalid['status']===422,'Creation rejects invalid draft identifiers');
     $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['note_id'=>$noteId,'revision'=>1,'note_body'=>'Edited independently']),null,true);verify($r['status']===200&&str_contains($r['json']['html'],'Edited independently'),'Background note editing updates only the selected note');
     $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['note_id'=>$noteId,'revision'=>1]),null,true);verify($r['status']===409&&$r['json']['ok']===false,'Stale note edit returns conflict without overwriting newer text');
     $r=$request('/index.php?page=production&id=1&job=1',array_replace($noteForm,['production_id'=>1,'job_id'=>1,'action'=>'job_note_delete','note_id'=>$noteId,'revision'=>2]),null,true);verify($r['status']===404,'Note requests reject other job scopes');

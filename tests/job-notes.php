@@ -13,6 +13,9 @@ function run_job_note_checks(array $admin): void {
     delete_job_note($j,(int)$legacy[0]['id'],1);verify(one('SELECT notes FROM jobs WHERE id = ?',[$j['id']])['notes']==='' && count(job_notes($j))===3,'Deleted imported note does not return on subsequent reads');
     change_job_note_color($j,$a,'green');verify(job_note_color($j,$a)==='green' && (int)one('SELECT revision FROM job_notes WHERE id = ?',[$a])['revision']===2,'Direct color change preserves content revisions');
     denied(fn()=>change_job_note_color($other,$a,'red'),404,'Direct color changes cannot cross job boundaries');
+    $creation=create_scoped_note($j,str_repeat('d',32),'Created once','Body','blue');$noteCount=count(job_notes($j));
+    verify(create_scoped_note($j,str_repeat('d',32),'Retry','Changed','red')===$creation&&count(job_notes($j))===$noteCount&&one('SELECT body FROM job_notes WHERE id = ?',[$creation])['body']==='Body','Retried job-note creation returns the original without overwriting');
+    delete_job_note($j,$creation,1);denied(fn()=>create_scoped_note($j,str_repeat('d',32),'Retry','Body','blue'),404,'Deleted notes cannot be recreated through old retry keys');
     $before=array_map('intval',array_column(job_notes($j),'id'));$sorted=array_reverse($before);
     reorder_job_notes($j,$sorted,$before);verify(array_map('intval',array_column(job_notes($j),'id'))===$sorted,'Saved note order survives subsequent reads');
     verify((int)one('SELECT revision FROM job_notes WHERE id = ?',[$a])['revision']===2,'Sorting does not invalidate content-edit revisions');
@@ -37,6 +40,8 @@ function run_production_note_checks(array $admin): void {
     save_production_note($p,$a,'Updated','Updated body',1);change_production_note_color($p,$a,'blue');
     verify(production_note_color($p,$a)==='blue' && (int)one('SELECT revision FROM production_notes WHERE id = ?',[$a])['revision']===2,'Production colors preserve text revisions');
     denied(fn()=>save_production_note($p,$a,'Stale','Stale',1),409,'Production notes reject stale edits');
+    $creation=create_scoped_note(production_note_scope($p),str_repeat('d',32),'Created once','Body','blue');$noteCount=count(production_notes($p));
+    verify(create_scoped_note(production_note_scope($p),str_repeat('d',32),'Retry','Changed','red')===$creation&&count(production_notes($p))===$noteCount,'Production creation retries are idempotent');delete_production_note($p,$creation,1);
     $before=array_map('intval',array_column(production_notes($p),'id'));$sorted=array_reverse($before);reorder_production_notes($p,$sorted,$before);
     verify(array_map('intval',array_column(production_notes($p),'id'))===$sorted,'Production note ordering persists');
     delete_production_note($p,(int)$legacy[0]['id'],1);verify(count(production_notes($p))===3 && one('SELECT notes FROM productions WHERE id = ?',[$id])['notes']==='','Deleted migrated production note never reappears');
@@ -45,7 +50,7 @@ function run_production_note_checks(array $admin): void {
     foreach($source as $index=>$note)verify(production_note_color($p,(int)$note['id'])===production_note_color($cp,(int)$copied[$index]['id']),'Production copy retains note colors');
     denied(fn()=>change_production_note_color($cp,$a,'red'),404,'Production note color updates cannot cross production scopes');
     ob_start();render_job_summary(production_note_scope($p),$admin);$html=ob_get_clean();verify(str_contains($html,'data-production-note-board')&&str_contains($html,'data-note-new')&&!str_contains($html,'<dialog')&&!str_contains($html,'<details')&&!str_contains($html,'name="job_id"'),'Production board uses inline creation and production-only forms');
-    ob_start();render_job_summary(production_note_scope($p),['role'=>'freelancer']);$html=ob_get_clean();verify(!str_contains($html,'data-note-open')&&!str_contains($html,'data-note-color-form'),'Freelancers read production notes without edit controls');
+    ob_start();render_job_summary(production_note_scope($p),['role'=>'freelancer']);$html=ob_get_clean();verify(!str_contains($html,'data-note-open')&&!str_contains($html,'data-note-color-form')&&!str_contains($html,'contenteditable='),'Freelancers read production notes without edit controls');
     delete_production_scope($p,null);verify(!one('SELECT id FROM production_notes WHERE production_id = ?',[$id])&&!one('SELECT setting_key FROM settings WHERE setting_key = ?',['production_note_colors_'.$id]),'Production deletion cleans its notes and colors');
     verify(count(production_notes($cp))===3,'Deleting source leaves copied production notes intact');delete_production_scope($cp,null);
 }
