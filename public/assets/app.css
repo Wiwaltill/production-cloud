@@ -161,11 +161,13 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .note-action .icon { width: 1rem; height: 1rem; }
 .note-action:hover { background: rgb(127 127 127 / .15); }
 .note-action:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-@media print { [data-note-display] { display: block !important; } }
 
 .note-title { flex: 1 1 10rem; font-size: 1.25rem; font-weight: 600; line-height: 1.4; padding-top: .35rem; min-width: 0; }
 .note-actions { flex: 0 0 auto; }
-.note-title-input { font-size: 1.125rem; font-weight: 600; }
-.note-text-input { min-height: 3.25rem; max-height: 16rem; resize: vertical; overflow-y: auto; }
-@media (max-width: 575.98px) { .note-title-input, .note-text-input { font-size: 1rem; } }
 @media print { [data-note-title] { display: block !important; } }
+
+[data-note-field] { cursor: text; min-height: 1.5em; }
+[data-note-field]:empty::before { content: attr(data-placeholder); opacity: .6; pointer-events: none; }
+[data-note-field]:focus { outline: 1px dashed currentColor; outline-offset: 3px; border-radius: 2px; }
+.note-heading .note-title { align-self: flex-start; }
+@media print { [data-note-field]:empty::before { content: none; } [data-note-field]:focus { outline: 0; } }
