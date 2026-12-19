@@ -45,6 +45,7 @@ function duplicate_production_unlocked(array $p, array $user): int {
     $start = valid_date((string)($_POST['start_date'] ?? ''));
     $end = valid_date((string)($_POST['end_date'] ?? ''));
     if ($start && $end && $end < $start) throw new InvalidArgumentException('Das Enddatum muss nach dem Startdatum liegen.');
+    ensure_job_notes_schema();
     db()->beginTransaction();
     try {
         query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$title, $p['customer'], $p['location'], $p['contact'], $start, $end, dated_production_status('planning', $start, $end), $p['notes'], $p['rider'], $user['id']]);
@@ -52,6 +53,9 @@ function duplicate_production_unlocked(array $p, array $user): int {
         foreach (all('SELECT * FROM jobs WHERE production_id = ?', [$p['id']]) as $j) {
             query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$newId, $j['title'], $j['discipline'], $j['notes'], $j['rider']]);
             $newJob = (int)db()->lastInsertId(); $mapping[$j['id']] = $newJob;
+            migrate_job_notes($j);
+            query('INSERT INTO job_notes (job_id,title,body,legacy_field) SELECT ?, title,body,legacy_field FROM job_notes WHERE job_id = ?',[$newJob,$j['id']]);
+            setting_write('job_notes_migrated_'.$newJob,'1');
             $source = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['job_template_' . $j['id']]);
             if ($source) setting_write('job_template_' . $newJob, $source['setting_value']);
             query('INSERT INTO materials (job_id, name, quantity, unit, note) SELECT ?, name, quantity, unit, note FROM materials WHERE job_id = ?', [$newJob, $j['id']]);
@@ -272,8 +276,20 @@ function handle_action(?array $user): void {
         case 'job_update':
             if (!$j) fail(404, 'Unterjob fehlt.');
             $discipline = choice('discipline', job_discipline_options($j['discipline']));
-            query('UPDATE jobs SET title = ?, discipline = ?, notes = ?, rider = ? WHERE id = ?', [text_input('title') ?: discipline_label($discipline), $discipline, text_input('notes', 200000), array_key_exists('rider', $_POST) ? text_input('rider', 200000) : $j['rider'], $j['id']]);
+            $title=text_input('title') ?: discipline_label($discipline);
+            foreach(['notes','rider'] as $field)if(array_key_exists($field,$_POST))text_input($field,200000);
+            migrate_job_notes($j);db()->beginTransaction();
+            try{update_legacy_job_notes($j,$_POST);query('UPDATE jobs SET title = ?, discipline = ? WHERE id = ?', [$title,$discipline,$j['id']]);db()->commit();}
+            catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
             if (async_upload_request()) inline_edit_response($action, $p, $j, $user);
+            break;
+        case 'job_note_save':
+        case 'job_note_delete':
+            if(!$j)fail(404,'Unterjob fehlt.');
+            $id=(int)($_POST['note_id']??0);
+            if($action==='job_note_save')$id=save_job_note($j,$id,text_input('note_title',120),text_input('note_body',200000,true),(int)($_POST['revision']??0));
+            else delete_job_note($j,$id,(int)($_POST['revision']??0));
+            if(async_upload_request())job_note_response($j,$user,$id,$action==='job_note_delete');
             break;
         case 'material_save':
             if (!$j) fail(404, 'Unterjob fehlt.');
@@ -360,7 +376,7 @@ function inline_edit_response(string $action, array $p, ?array $j, array $user, 
     } elseif ($action === 'job_update') {
         $jobs = all('SELECT * FROM jobs WHERE production_id = ? ORDER BY id', [$p['id']]);
         $patches[] = edit_fragment('job-heading', fn() => render_job_heading($j));
-        $patches[] = edit_fragment('job-summary', fn() => render_job_summary($j));
+        if(array_key_exists('notes',$_POST)||array_key_exists('rider',$_POST))$patches[] = edit_fragment('job-summary', fn() => render_job_summary($j,$user));
         $patches[] = edit_fragment('job-tabs', fn() => render_job_tabs($p, $jobs, $j));
         $patches[] = edit_fragment('scope-delete', fn() => render_scope_delete($p, $j));
         $fields['title'] = $j['title'];
@@ -375,4 +391,10 @@ function inline_edit_response(string $action, array $p, ?array $j, array $user, 
     }
     json_response(['ok' => true, 'message' => $action === 'material_delete' ? 'Materialposition entfernt.' : 'Änderungen gespeichert.',
         'patches' => $patches, 'fields' => $fields, 'material' => $material]);
+}
+
+function job_note_response(array $j,array $user,int $id,bool $deleted): never {
+    $html=null;
+    if(!$deleted){ob_start();render_job_note(one('SELECT * FROM job_notes WHERE id = ? AND job_id = ?',[$id,$j['id']]),$j,$user);$html=ob_get_clean();}
+    json_response(['ok'=>true,'id'=>$id,'html'=>$html,'count'=>(int)one('SELECT COUNT(*) n FROM job_notes WHERE job_id = ?',[$j['id']])['n'],'message'=>$deleted?'Notizzettel gelöscht.':'Notizzettel gespeichert.']);
 }
