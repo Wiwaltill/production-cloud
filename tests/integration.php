@@ -88,6 +88,8 @@ try {
     ob_start(); render_new(); $placeHtml=ob_get_clean(); verify(str_contains($placeHtml,'data-place-search') && str_contains($placeHtml,'name="location"') && str_contains($placeHtml,'page=place-search'), 'Production form retains original location field with integrated place search');
     ob_start(); render_production_location('Heidgasse 2, 52457 Aldenhoven, Deutschland'); $mapHtml=ob_get_clean(); verify(str_contains($mapHtml,'destination=Heidgasse%202%2C%2052457%20Aldenhoven%2C%20Deutschland') && str_contains($mapHtml,'dir_action=navigate'), 'Saved location links to correctly encoded Google Maps navigation');
     ob_start(); render_production_location(''); $mapHtml=ob_get_clean(); verify(!str_contains($mapHtml,'href=') && str_contains($mapHtml,'Ort noch offen'), 'Missing venues do not create empty Maps links');
+    foreach (PORTAL_SERVICE_ICONS as $name => $glyph) verify(str_contains(portal_service_icon($name), 'bi-' . $glyph . '"'), 'Portal service icon retains exact glyph: ' . $name);
+    verify(str_contains(portal_service_icon('../../unknown'), 'bi-globe"') && str_contains(header_icon('users'),'bi-person-gear"'), 'Unknown service icon falls back safely without changing header navigation');
     require __DIR__ . '/production-status.php'; run_production_status_checks();
     if ($mysql) { require __DIR__ . '/model-preview.php'; run_model_preview_checks($admin, $key); }
     if ($mysql) { require __DIR__ . '/portal-sso.php'; run_portal_account_checks(); }

@@ -138,7 +138,7 @@ try {
       if(await evaluate(`Boolean(document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]'))`)){
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
         await click('.pc-header button[aria-label="Produktionsportal und Dienste"]');
-        assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-lightning-charge'))`),'Services popup shows mapped Stromplaner icon');
+        for(const glyph of ['lightning-charge-fill','people-fill','plug-fill','music-note-beamed'])assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-${glyph}'))`),'Services popup preserves portal glyph: '+glyph);
         assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]').closest('.dropdown').querySelectorAll('form,button.dropdown-item,[role=status]').length`),0,'Services menu contains navigation links without refresh controls or diagnostics');
         assert.equal(await evaluate(`[...document.querySelectorAll('.pc-header .dropdown-menu.show a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer'))`),true,'Portal services open safely in new tabs');
         await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
