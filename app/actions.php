@@ -54,7 +54,7 @@ function duplicate_production_unlocked(array $p, array $user): int {
             query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$newId, $j['title'], $j['discipline'], $j['notes'], $j['rider']]);
             $newJob = (int)db()->lastInsertId(); $mapping[$j['id']] = $newJob;
             migrate_job_notes($j);
-            foreach(ordered_job_notes($j) as $note)query('INSERT INTO job_notes (job_id,title,body,legacy_field) VALUES (?, ?, ?, ?)',[$newJob,$note['title'],$note['body'],$note['legacy_field']]);
+            foreach(ordered_job_notes($j) as $note){query('INSERT INTO job_notes (job_id,title,body,legacy_field) VALUES (?, ?, ?, ?)',[$newJob,$note['title'],$note['body'],$note['legacy_field']]);set_job_note_color(['id'=>$newJob],(int)db()->lastInsertId(),job_note_color($j,(int)$note['id']));}
             setting_write('job_notes_migrated_'.$newJob,'1');
             $source = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['job_template_' . $j['id']]);
             if ($source) setting_write('job_template_' . $newJob, $source['setting_value']);
@@ -292,7 +292,7 @@ function handle_action(?array $user): void {
         case 'job_note_delete':
             if(!$j)fail(404,'Unterjob fehlt.');
             $id=(int)($_POST['note_id']??0);
-            if($action==='job_note_save')$id=save_job_note($j,$id,text_input('note_title',120),text_input('note_body',200000,true),(int)($_POST['revision']??0));
+            if($action==='job_note_save')$id=save_job_note($j,$id,text_input('note_title',120),text_input('note_body',200000,true),(int)($_POST['revision']??0),isset($_POST['note_color'])?text_input('note_color',20):null);
             else delete_job_note($j,$id,(int)($_POST['revision']??0));
             if(async_upload_request())job_note_response($j,$user,$id,$action==='job_note_delete');
             break;

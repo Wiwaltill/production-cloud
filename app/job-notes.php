@@ -25,7 +25,8 @@ function migrate_job_notes(array $j): void {
     }catch(Throwable $error){if($own&&db()->inTransaction())db()->rollBack();throw $error;}
 }
 function job_notes(array $j): array {migrate_job_notes($j);return ordered_job_notes($j);}
-function save_job_note(array $j, int $id, string $title, string $body, int $revision=0): int {
+function save_job_note(array $j, int $id, string $title, string $body, int $revision=0, ?string $color=null): int {
+    if($color!==null&&!array_key_exists($color,JOB_NOTE_COLORS))throw new InvalidArgumentException('Ungültige Notizzettelfarbe.');
     if(trim($body)===''||strlen($body)>200000||strlen($title)>120)throw new InvalidArgumentException('Bitte einen Notiztext eingeben (maximal 200.000 Bytes, Titel maximal 120 Bytes).');
     migrate_job_notes($j);$own=!db()->inTransaction();if($own)db()->beginTransaction();
     try{
@@ -36,6 +37,7 @@ function save_job_note(array $j, int $id, string $title, string $body, int $revi
             query('UPDATE job_notes SET title = ?, body = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND job_id = ?',[$title,$body,$id,$j['id']]);
             if(in_array($note['legacy_field'],['notes','rider'],true))query('UPDATE jobs SET '.$note['legacy_field'].' = ? WHERE id = ?',[$body,$j['id']]);
         }else{query('INSERT INTO job_notes (job_id,title,body) VALUES (?, ?, ?)',[$j['id'],$title,$body]);$id=(int)db()->lastInsertId();}
+        if($color!==null)set_job_note_color($j,$id,$color);
         if($own)db()->commit();return $id;
     }catch(Throwable $error){if($own&&db()->inTransaction())db()->rollBack();throw $error;}
 }
@@ -45,6 +47,7 @@ function delete_job_note(array $j,int $id,int $revision): void {
         job_notes_lock((int)$j['id']);$note=one('SELECT * FROM job_notes WHERE id = ? AND job_id = ?',[$id,$j['id']]);if(!$note)fail(404,'Notizzettel gehört nicht zu diesem Unterjob oder wurde gelöscht.');
         if((int)$note['revision']!==$revision)fail(409,'Dieser Notizzettel wurde zwischenzeitlich geändert. Bitte vor dem Löschen die Seite neu laden.');
         query('DELETE FROM job_notes WHERE id = ? AND job_id = ?',[$id,$j['id']]);
+        $colors=job_note_colors($j);unset($colors[$id]);setting_write('job_note_colors_'.$j['id'],json_encode($colors,JSON_THROW_ON_ERROR));
         if(in_array($note['legacy_field'],['notes','rider'],true))query('UPDATE jobs SET '.$note['legacy_field']." = '' WHERE id = ?",[$j['id']]);
         if($own)db()->commit();
     }catch(Throwable $error){if($own&&db()->inTransaction())db()->rollBack();throw $error;}
@@ -81,4 +84,16 @@ function reorder_job_notes(array $j,mixed $order,mixed $previous): array {
         if($previous!==$current||$actual!==$expected)fail(409,'Die Notizzettel wurden zwischenzeitlich verändert. Bitte die Seite neu laden, bevor du erneut sortierst.');
         setting_write('job_note_order_'.$j['id'],json_encode($order,JSON_THROW_ON_ERROR));db()->commit();return $order;
     }catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
+}
+
+const JOB_NOTE_COLORS = ['yellow'=>'Gelb','blue'=>'Blau','green'=>'Grün','red'=>'Rot','purple'=>'Lila','gray'=>'Grau'];
+function job_note_colors(array $j): array {
+    $colors=json_decode(one('SELECT setting_value FROM settings WHERE setting_key = ?', ['job_note_colors_'.$j['id']])['setting_value']??'{}',true);
+    return is_array($colors)?$colors:[];
+}
+function job_note_color(array $j,int $id): string {
+    $color=job_note_colors($j)[$id]??'yellow';return is_string($color)&&isset(JOB_NOTE_COLORS[$color])?$color:'yellow';
+}
+function set_job_note_color(array $j,int $id,string $color): void {
+    $colors=job_note_colors($j);$colors[$id]=$color;setting_write('job_note_colors_'.$j['id'],json_encode($colors,JSON_THROW_ON_ERROR));
 }

@@ -136,3 +136,10 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .note-drag-handle:active { cursor: grabbing; }
 .note-sort-ghost { opacity: .35; }
 .note-sort-fallback { opacity: .9; pointer-events: none; z-index: 2000 !important; }
+
+.job-note.note-color-blue { background: var(--bs-primary-bg-subtle); border-color: var(--bs-primary-border-subtle); color: var(--bs-primary-text-emphasis); }
+.job-note.note-color-green { background: var(--bs-success-bg-subtle); border-color: var(--bs-success-border-subtle); color: var(--bs-success-text-emphasis); }
+.job-note.note-color-red { background: var(--bs-danger-bg-subtle); border-color: var(--bs-danger-border-subtle); color: var(--bs-danger-text-emphasis); }
+.job-note.note-color-gray { background: var(--bs-secondary-bg-subtle); border-color: var(--bs-secondary-border-subtle); color: var(--bs-secondary-text-emphasis); }
+ .job-note.note-color-purple { background: #e8ddff; border-color: #bda0ef; color: #432874; }
+[data-bs-theme="dark"] .job-note.note-color-purple { background: #302047; border-color: #735295; color: #dfc5ff; }
