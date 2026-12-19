@@ -47,6 +47,8 @@ jobs:
         run: node tests/browser-forms.mjs
       - name: Place suggestions and asynchronous production location saves
         run: node tests/browser-places.mjs
+      - name: Independent job note editing and confirmed deletion
+        run: node tests/browser-notes.mjs
       - name: Local PDF Word and Excel reading previews
         run: node tests/browser-documents.mjs
       - name: Integrated GLB and MVR viewer with touch gestures

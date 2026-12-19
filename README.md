@@ -239,3 +239,9 @@ Vorschaugrenzen für Browser und Mobilgeräte: 50 MB Datei, Office-Archive maxim
 Die bisherige 20-Dateien-Grenze der App ist entfernt. Die Browserauswahl und Drag-and-Drop nehmen größere Stapel an und übertragen jede Datei weiterhin einzeln mit Fortschritt und Bestätigung. Das bestehende Größenlimit je Datei bleibt erhalten. Ohne JavaScript gelten zusätzlich die Mehrfachupload-Grenzen des PHP-Servers.
 
 Nichtleere Jobnotizen erscheinen automatisch als gelber Notizzettel oben im Unterjob, einschließlich vorhandener Notizen. Änderungen beim asynchronen Speichern werden dort sofort übernommen. Längere Notizen scrollen innerhalb des Zettels; im Ausdruck wird der ganze Text ausgegeben. Bearbeitung und Materialliste bleiben separat aufklappbar.
+
+### Mehrere Notizzettel pro Unterjob
+
+Oberhalb der Dateien können mehrere einzelne Notizzettel mit optionalem Titel angelegt werden. Jeder Zettel hat eigene Aktionen zum Bearbeiten und Löschen; das Löschen fragt nach Bestätigung. Speichern und Entfernen erfolgen ohne Neuladen und verändern keine offenen Entwürfe anderer Zettel. Gleichzeitige Änderungen desselben Zettels werden erkannt und überschreiben neuere Texte nicht unbemerkt. Freelancer können die Notizen lesen.
+
+Beim ersten Zugriff wird die zusätzliche Tabelle `job_notes` automatisch angelegt. Bestehende Jobnotizen und weitere technische Notizen werden einmalig als eigenständige Zettel übernommen; die bisherigen Textspalten bleiben zunächst als Sicherung erhalten und werden bei Bearbeitung bzw. Löschung des jeweiligen importierten Zettels mitgeführt. Die Datenbankverbindung benötigt dafür wie beim Installer das Recht zum Anlegen von Tabellen. Kein Zurücksetzen der Installation nötig. Beim Duplizieren werden sämtliche Zettel als unabhängige Kopien übernommen, auch ohne Dateiübernahme. Beim Löschen eines Unterjobs oder einer Produktion werden ausschließlich die zugehörigen Zettel entfernt.

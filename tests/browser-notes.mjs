@@ -1,0 +1,57 @@
+import {createServer} from 'node:http';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+const notes=new Map([[1,{body:'First note',revision:1}],[2,{body:'Second note',revision:1}]]);let next=2;const requests=[];
+const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+function form(id,action,body=''){return '<form method="post" data-job-note-form><input type="hidden" name="action" value="'+action+'"><input type="hidden" name="csrf" value="csrf-test">'+(id?'<input type="hidden" name="note_id" value="'+id+'"><input type="hidden" name="revision" value="'+notes.get(id).revision+'">':'')+'<p data-note-error hidden></p>'+(action==='job_note_save'?'<input class="form-control" name="note_title"><textarea class="form-control" name="note_body">'+escape(body)+'</textarea><button class="btn btn-primary">Save</button>':'<button class="btn btn-outline-danger" data-confirm="Delete note?">Delete</button>')+'</form>';}
+function card(id){return '<article class="col job-note-col" data-note-id="'+id+'"><section class="card card-body job-note"><div class="job-note-body">'+escape(notes.get(id).body)+'</div><details><summary>Edit</summary>'+form(id,'job_note_save',notes.get(id).body)+'</details>'+form(id,'job_note_delete')+'</section></article>';}
+const server=createServer(async(req,res)=>{try{
+ const url=new URL(req.url,'http://localhost');
+ if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
+ if(url.pathname==='/init.mjs'){res.setHeader('Content-Type','text/javascript');res.end(`import {bindJobNotes} from '/assets/job-notes.mjs';window.allowDelete=false;window.confirm=()=>window.allowDelete;document.addEventListener('click',event=>{const button=event.target.closest('[data-confirm]');if(button&&!window.confirm(button.dataset.confirm))event.preventDefault();});bindJobNotes(document);window.ready=true;`);return;}
+ if(req.method==='POST'){
+   let body='';for await(const chunk of req)body+=chunk;requests.push(body);const fields=Object.fromEntries([...body.matchAll(/name="([^"\r\n]+)"\r\n\r\n([\s\S]*?)\r\n--/g)].map(match=>[match[1],match[2]]));let id=Number(fields.note_id)||++next;const deleting=fields.action==='job_note_delete';if(deleting)notes.delete(id);else notes.set(id,{body:fields.note_body,revision:(notes.get(id)?.revision||0)+1});res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,id,html:deleting?null:card(id),count:notes.size,message:'Saved'}));return;
+ }
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script type="module" src="/init.mjs"></script><main class="container"><div data-job-notes><span data-notes-count>2</span><p data-notes-empty hidden>Empty</p><p data-notes-feedback hidden></p><div class="row row-cols-1 row-cols-lg-2 g-3" data-notes-list>'+[...notes.keys()].map(card).join('')+'</div><details id="create" open><summary>New note</summary>'+form(0,'job_note_save')+'</details></div></main>');
+ }catch(error){res.statusCode=500;res.end(error.message);}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const profile=await mkdtemp(join(tmpdir(),'pc-bootstrap-browser-'));
+const chrome=process.env.CHROME_BIN || (process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
+const child=spawn(chrome,['--headless','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking','--no-first-run','--disable-sync','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+let ws;const timer=setTimeout(()=>child.kill('SIGKILL'),60000);
+try {
+  let port;
+  for(let i=0;i<100;i++){try{const candidate=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0].trim();if(/^[0-9]+$/.test(candidate)){port=candidate;break;}}catch{}await delay(100);}
+  assert.ok(port,'Chrome remote debugging started');
+  const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+  ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
+  await new Promise(r=>ws.addEventListener('open',r,{once:true}));
+  let id=0;const pending=new Map(),errors=[];
+  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);});
+  const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+  const evaluate=async(expression)=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
+  const click=async selector=>{
+    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
+    assert.ok(point.width>0&&point.height>0,'Clicked control is visible: '+selector);
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+  };
+  await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
+  await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?page=production&id=7&job=3`});
+  for(let i=0;i<100;i++){if(await evaluate('Boolean(window.ready)'))break;await delay(30);}
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:900,deviceScaleFactor:1,mobile:true});
+  await evaluate(`(()=>{const card=document.querySelector('[data-note-id="2"]');card.querySelector('details').open=true;card.querySelector('textarea').value='Unsubmitted draft';document.querySelector('#create textarea').value='Third note';})()`);
+  await click('#create button');for(let i=0;i<100;i++){if(await evaluate(`document.querySelectorAll('[data-note-id]').length===3`))break;await delay(30);}
+  assert.equal(await evaluate(`document.querySelector('[data-note-id="2"] textarea').value`),'Unsubmitted draft','Creating preserves another open draft');
+  await evaluate(`(()=>{const card=document.querySelector('[data-note-id="1"]');card.querySelector('details').open=true;card.querySelector('textarea').value='Edited first';})()`);await click('[data-note-id="1"] details button');await delay(200);
+  assert.equal(await evaluate(`document.querySelector('[data-note-id="1"] .job-note-body').textContent`),'Edited first','Only edited card gets updated');
+  assert.equal(await evaluate(`document.querySelector('[data-note-id="2"] textarea').value`),'Unsubmitted draft');
+  const before=requests.length;await click('[data-note-id="1"] form:not(details form) [data-confirm]');await delay(100);assert.equal(requests.length,before,'Cancelling confirmation sends no delete');
+  await evaluate('window.allowDelete=true');await click('[data-note-id="1"] [data-confirm]');await delay(200);assert.equal(await evaluate(`document.querySelector('[data-note-id="1"]')===null`),true,'Confirmed deletion removes only selected note');
+  assert.equal(await evaluate(`document.querySelector('[data-note-id="2"] textarea').value`),'Unsubmitted draft');assert.equal(await evaluate(`document.querySelector('[data-notes-count]').textContent`),'2');assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false,'Note editors fit mobile width');
+  assert.equal(await evaluate('location.search'),'?page=production&id=7&job=3','Note actions do not reload or navigate');assert.deepEqual(errors,[]);console.log('PASS independent notes: create / edit / confirmed delete preserve other drafts without page reload.');
+} finally {clearTimeout(timer);ws?.close();child.kill();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
