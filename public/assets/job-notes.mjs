@@ -52,17 +52,21 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
    }catch(error){feedback(board,error.message,true);}
   });
  });
+ function fitText(field){
+  if(!field)return;field.style.height='auto';field.style.height=(field.scrollHeight+field.offsetHeight-field.clientHeight)+'px';
+ }
+ doc.addEventListener('input',event=>{if(event.target.matches('[data-note-autogrow]'))fitText(event.target);});
  function editCard(card,editing){
   const editor=card.querySelector('[data-note-editor]');if(editor.querySelector('form').dataset.busy)return;
-  editor.hidden=!editing;card.querySelector('[data-note-display]').hidden=editing;
+  editor.hidden=!editing;card.querySelector('[data-note-display]').hidden=editing;const title=card.querySelector('[data-note-title]');if(title)title.hidden=editing;
   const button=card.querySelector('[data-note-edit]');button.setAttribute('aria-expanded',String(editing));
-  if(editing)editor.querySelector('[name="note_body"]').focus();else button.focus({preventScroll:true});
+  if(editing){fitText(editor.querySelector('[data-note-autogrow]'));editor.querySelector('[name="note_body"]').focus();}else button.focus({preventScroll:true});
  }
  function newCard(board,visible){
   const draft=board.querySelector('[data-note-new]');if(draft.querySelector('form').dataset.busy)return;
   draft.hidden=!visible;board.querySelector('[data-note-open="new"]').setAttribute('aria-expanded',String(visible));
   board.querySelector('[data-notes-empty]').hidden=visible||Number(board.querySelector('[data-notes-count]').textContent)>0;
-  if(visible){draft.scrollIntoView({block:'nearest',behavior:'instant'});draft.querySelector('[name="note_body"]').focus();}
+  if(visible){fitText(draft.querySelector('[data-note-autogrow]'));draft.scrollIntoView({block:'nearest',behavior:'instant'});draft.querySelector('[name="note_body"]').focus();}
   else board.querySelector('[data-note-open="new"]').focus({preventScroll:true});
  }
  doc.addEventListener('click',event=>{
