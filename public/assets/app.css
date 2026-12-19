@@ -155,3 +155,7 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .note-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .note-toolbar form { margin: 0; }
 @media print { .note-dialog { display: none !important; } }
+
+.note-palette-toggle { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; padding: 0; background: transparent; color: inherit; }
+.note-palette-toggle:hover, .note-palette-toggle[aria-expanded="true"] { background: rgb(127 127 127 / .15); }
+.note-palette-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
