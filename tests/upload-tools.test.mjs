@@ -21,10 +21,8 @@ test('Version upload rejects dropping multiple files and preserves old selection
   assert.throws(() => setDroppedFiles(input, [{name: 'a'}, {name: 'b'}], Transfer), /genau eine/);
   assert.equal(input.files[0].name, 'existing.pdf');
 });
-test('Batch limit prevents silently dropping excess files', () => {
-  const input = {multiple: true, files: []};
-  assert.throws(() => setDroppedFiles(input, Array.from({length: 21}, (_, i) => ({name: String(i)})), Transfer), /20 Dateien/);
-  assert.deepEqual(input.files, []);
+test('Large dropped selections are accepted without a 20-file cap', () => {
+ const input = {multiple: true};const files=Array.from({length:75},(_,i)=>({name:String(i)}));setDroppedFiles(input,files,Transfer);assert.equal(input.files.length,75);
 });
 test('Browser without DataTransfer gets native picker fallback', () => {
   assert.throws(() => setDroppedFiles({multiple: true}, [{name: 'test.pdf'}], null), /auswählen/);
@@ -69,11 +67,8 @@ test('Repeated drop while upload is starting does not create duplicates', () => 
   assert.equal(state.submissions, 1);
   assert.equal(input.files[0].name, 'first.pdf');
 });
-test('Invalid dropped batch does not trigger a request', () => {
-  const {zone, state} = documentZone();
-  assert.throws(() => submitDroppedDocuments(zone, Array.from({length: 21}, (_, i) => ({name: String(i)})), Transfer), /20 Dateien/);
-  assert.equal(state.submissions, 0);
-  assert.equal(zone.dataset.uploading, undefined);
+test('Empty dropped selection does not trigger a request', () => {
+ const {zone,state}=documentZone();assert.throws(()=>submitDroppedDocuments(zone,[],Transfer),/Datei auswählen/);assert.equal(state.submissions,0);
 });
 test('Invalid form opens manual controls instead of submitting', () => {
   const {zone, state} = documentZone({valid: false});

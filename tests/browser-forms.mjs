@@ -19,12 +19,12 @@ try {
  if (!(form.action instanceof HTMLInputElement)) throw new Error('Named control shadow was not reproduced');
  if (formEndpoint(form) !== location.href) throw new Error('Wrong endpoint');
  const transfer = new DataTransfer();
- for (let i=0;i<6;i++) transfer.items.add(new File(['photo'], 'photo_'+i+'.jpg', {type:'image/jpeg'}));
+ for (let i=0;i<35;i++) transfer.items.add(new File(['photo'], 'photo_'+i+'.jpg', {type:'image/jpeg'}));
  form.querySelector('input[type=file]').files = transfer.files;
  let acknowledgements = 0;
  await uploadSelectionInBackground(form, () => {}, {onSaved: () => acknowledgements++});
- if (acknowledgements !== 6) throw new Error('Missing acknowledgements');
- output.textContent = 'PASS: real form action shadow and six XHR upload targets';
+ if (acknowledgements !== 35) throw new Error('Missing acknowledgements');
+ output.textContent = 'PASS: real form action shadow and 35 XHR upload targets';
 } catch (error) { output.textContent = 'FAIL: ' + error.message; }
 </script></body></html>`;
 const server = createServer(async (request, response) => {
@@ -52,13 +52,13 @@ try {
   try {
     const code = await new Promise((resolve, reject) => { child.on('error', reject); child.on('exit', resolve); });
     assert.equal(code, 0, errors);
-    assert.match(output, /<pre id="result">PASS: real form action shadow and six XHR upload targets<\/pre>/);
-    assert.equal(received.length, 6);
+    assert.match(output, /<pre id="result">PASS: real form action shadow and 35 XHR upload targets<\/pre>/);
+    assert.equal(received.length, 35);
     for (const request of received) {
       assert.equal(request.url, endpoint);
       assert.equal((request.body.match(/filename="photo_/g) || []).length, 1);
       assert.match(request.body, /name="csrf"\r\n\r\nbrowser-test/);
     }
-    console.log('PASS: real Chromium DOM reproduces action shadow; six uploads target the correct PHP URL.');
+    console.log('PASS: real Chromium DOM reproduces action shadow; 35 uploads target the correct PHP URL.');
   } finally { clearTimeout(timer); }
 } finally { await new Promise(resolve => server.close(resolve)); await rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 100}); }

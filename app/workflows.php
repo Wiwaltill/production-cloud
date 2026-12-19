@@ -130,7 +130,7 @@ function document_uploads_received(): array {
     $file = $_FILES['file'] ?? null;
     if (!$file || !is_array($file) || !is_array($file['name'] ?? null)) return [upload_received()];
     $indices = array_keys($file['name']);
-    if (count($indices) < 1 || count($indices) > 20) throw new InvalidArgumentException('Bitte zwischen einer und 20 Dateien auswählen.');
+    if (count($indices) < 1) throw new InvalidArgumentException('Bitte mindestens eine Datei auswählen.');
     foreach (['tmp_name', 'error', 'size'] as $key) if (!is_array($file[$key] ?? null) || array_keys($file[$key]) !== $indices) throw new InvalidArgumentException('Ungültiger Mehrfachupload.');
     $files = [];
     foreach ($indices as $i) $files[] = validate_received_upload(['name' => $file['name'][$i], 'tmp_name' => $file['tmp_name'][$i], 'error' => $file['error'][$i], 'size' => $file['size'][$i]]);
