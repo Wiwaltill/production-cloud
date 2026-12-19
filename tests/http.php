@@ -203,7 +203,9 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php?page=production&id=1&job=1', $batch, [['name' => 'good.pdf', 'content' => $pdf], ['name' => 'empty.pdf', 'content' => '']]);
         verify($r['status'] === 422 && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $beforeBatch, 'Invalid batch file leaves no partial document records');
         $r = $request('/index.php?page=production&id=1&job=1', $batch + ['document_id' => $rider['id']], $parts); verify($r['status'] === 422, 'Version upload refuses multiple files');
-        $r = $request('/index.php?page=production&id=1&job=1', $batch, array_fill(0, 21, ['name' => 'many.pdf', 'content' => $pdf])); verify($r['status'] === 422 && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $beforeBatch, 'Server rejects oversized file batches without partial uploads');
+        $lastBatchId=(int)one('SELECT MAX(id) n FROM documents')['n'];
+        $r = $request('/index.php?page=production&id=1&job=1', $batch, array_fill(0, 21, ['name' => 'many.pdf', 'content' => $pdf])); verify($r['status'] === 303 && (int)one('SELECT COUNT(*) n FROM documents')['n'] === $beforeBatch+21, 'Server accepts batches above the former twenty-file limit');
+        foreach(all('SELECT id FROM documents WHERE id > ?',[$lastBatchId]) as $extra) delete_document_upload(['id'=>1],['id'=>1],(int)$extra['id'],null);
         $r = $request('/index.php?page=production&id=1&job=1', $batch, ['name' => 'Background_Rider.pdf', 'content' => $pdf], true);
         verify($r['status'] === 200 && $r['json']['ok'] === true && count($r['json']['documents']) === 1 && str_contains(implode(' ', $r['headers']), 'application/json'), 'Background upload succeeds with JSON instead of redirect or full page');
         $asyncDocument = $r['json']['documents'][0];
