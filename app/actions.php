@@ -54,7 +54,7 @@ function duplicate_production_unlocked(array $p, array $user): int {
             query('INSERT INTO jobs (production_id, title, discipline, notes, rider) VALUES (?, ?, ?, ?, ?)', [$newId, $j['title'], $j['discipline'], $j['notes'], $j['rider']]);
             $newJob = (int)db()->lastInsertId(); $mapping[$j['id']] = $newJob;
             migrate_job_notes($j);
-            query('INSERT INTO job_notes (job_id,title,body,legacy_field) SELECT ?, title,body,legacy_field FROM job_notes WHERE job_id = ?',[$newJob,$j['id']]);
+            foreach(ordered_job_notes($j) as $note)query('INSERT INTO job_notes (job_id,title,body,legacy_field) VALUES (?, ?, ?, ?)',[$newJob,$note['title'],$note['body'],$note['legacy_field']]);
             setting_write('job_notes_migrated_'.$newJob,'1');
             $source = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['job_template_' . $j['id']]);
             if ($source) setting_write('job_template_' . $newJob, $source['setting_value']);
@@ -282,6 +282,11 @@ function handle_action(?array $user): void {
             try{update_legacy_job_notes($j,$_POST);query('UPDATE jobs SET title = ?, discipline = ? WHERE id = ?', [$title,$discipline,$j['id']]);db()->commit();}
             catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
             if (async_upload_request()) inline_edit_response($action, $p, $j, $user);
+            break;
+        case 'job_note_reorder':
+            if(!$j)fail(404,'Unterjob fehlt.');
+            $order=reorder_job_notes($j,$_POST['note_order']??[],$_POST['previous_order']??[]);
+            if(async_upload_request())json_response(['ok'=>true,'order'=>$order,'message'=>'Reihenfolge gespeichert.']);
             break;
         case 'job_note_save':
         case 'job_note_delete':

@@ -24,7 +24,7 @@ function migrate_job_notes(array $j): void {
         if($own)db()->commit();
     }catch(Throwable $error){if($own&&db()->inTransaction())db()->rollBack();throw $error;}
 }
-function job_notes(array $j): array {migrate_job_notes($j);return all('SELECT * FROM job_notes WHERE job_id = ? ORDER BY id',[$j['id']]);}
+function job_notes(array $j): array {migrate_job_notes($j);return ordered_job_notes($j);}
 function save_job_note(array $j, int $id, string $title, string $body, int $revision=0): int {
     if(trim($body)===''||strlen($body)>200000||strlen($title)>120)throw new InvalidArgumentException('Bitte einen Notiztext eingeben (maximal 200.000 Bytes, Titel maximal 120 Bytes).');
     migrate_job_notes($j);$own=!db()->inTransaction();if($own)db()->beginTransaction();
@@ -58,4 +58,27 @@ function update_legacy_job_notes(array $j,array $input): void {
         if($note)save_job_note($j,(int)$note['id'],$note['title'],$body,(int)$note['revision']);
         else{ $id=save_job_note($j,0,$title,$body);query('UPDATE job_notes SET legacy_field = ? WHERE id = ?',[$field,$id]);query('UPDATE jobs SET '.$field.' = ? WHERE id = ?',[$body,$j['id']]); }
     }
+}
+
+function ordered_job_notes(array $j): array {
+    $notes=all('SELECT * FROM job_notes WHERE job_id = ? ORDER BY id',[$j['id']]);
+    $saved=json_decode(one('SELECT setting_value FROM settings WHERE setting_key = ?', ['job_note_order_'.$j['id']])['setting_value']??'[]',true);
+    if(!is_array($saved)||!array_is_list($saved))return $notes;
+    $byId=[];foreach($notes as $note)$byId[(int)$note['id']]=$note;
+    $ordered=[];foreach($saved as $id)if(is_int($id)&&isset($byId[$id])){$ordered[]=$byId[$id];unset($byId[$id]);}
+    return array_merge($ordered,array_values($byId));
+}
+function reorder_job_notes(array $j,mixed $order,mixed $previous): array {
+    $parse=static function(mixed $values): array {
+        if(!is_array($values)||!array_is_list($values))throw new InvalidArgumentException('Ungültige Notizzettel-Reihenfolge.');
+        $ids=[];foreach($values as $value){if((!is_string($value)&&!is_int($value))||!preg_match('/^[1-9][0-9]{0,18}$/D',(string)$value))throw new InvalidArgumentException('Ungültiger Notizzettel.');$ids[]=(int)$value;}
+        if(count(array_unique($ids))!==count($ids))throw new InvalidArgumentException('Ein Notizzettel ist mehrfach enthalten.');return $ids;
+    };
+    $order=$parse($order);$previous=$parse($previous);migrate_job_notes($j);db()->beginTransaction();
+    try{
+        job_notes_lock((int)$j['id']);$current=array_map('intval',array_column(ordered_job_notes($j),'id'));
+        $expected=$current;$actual=$order;sort($expected);sort($actual);
+        if($previous!==$current||$actual!==$expected)fail(409,'Die Notizzettel wurden zwischenzeitlich verändert. Bitte die Seite neu laden, bevor du erneut sortierst.');
+        setting_write('job_note_order_'.$j['id'],json_encode($order,JSON_THROW_ON_ERROR));db()->commit();return $order;
+    }catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
 }

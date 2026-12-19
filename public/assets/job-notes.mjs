@@ -1,3 +1,4 @@
+import Sortable from './vendor/sortablejs/Sortable.mjs';
 import {formEndpoint} from './form-tools.mjs';
 import {postEdit} from './inline-edit.mjs';
 export function applyNoteResult(board,result){
@@ -9,10 +10,38 @@ export function applyNoteResult(board,result){
  board.querySelector('[data-notes-count]').textContent=String(result.count);board.querySelector('[data-notes-empty]').hidden=result.count>0;
 }
 export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globalThis.FormData}={}){
- const queues=new WeakMap();
+ const states=new WeakMap();
+ const stateFor=board=>{if(!states.has(board))states.set(board,{pending:0,queue:Promise.resolve(),dragging:false});return states.get(board);};
+ const feedback=(board,message)=>{const node=board.querySelector('[data-notes-feedback]');node.hidden=false;node.textContent=message;};
+ const refresh=board=>{const state=stateFor(board);state.sortable?.option('disabled',state.pending>0);board.querySelectorAll('[data-note-drag]').forEach(handle=>{handle.disabled=state.pending>0;});};
+ const enqueue=(board,work)=>{const state=stateFor(board);state.pending++;refresh(board);state.queue=state.queue.then(work,work).finally(()=>{state.pending--;refresh(board);});};
+ const ids=list=>[...list.children].filter(card=>card.matches('article[data-note-id]')).map(card=>Number(card.dataset.noteId));
+ function saveOrder(board,order,previous){
+  if(order.join(',')===previous.join(','))return;
+  const form=board.querySelector('[data-note-order-form]'),body=new Body(form),list=board.querySelector('[data-notes-list]');
+  order.forEach(id=>body.append('note_order[]',String(id)));previous.forEach(id=>body.append('previous_order[]',String(id)));
+  enqueue(board,async()=>{
+   feedback(board,'Reihenfolge wird gespeichert …');
+   try{const result=await send(formEndpoint(form),body);if(!Array.isArray(result.order)||result.order.join(',')!==order.join(','))throw new Error('Die Reihenfolge konnte nicht bestätigt werden.');feedback(board,result.message||'Reihenfolge gespeichert.');}
+   catch(error){for(const id of previous){const card=list.querySelector(`[data-note-id="${id}"]`);if(card)list.append(card);}feedback(board,error.message);}
+  });
+ }
+ doc.querySelectorAll('[data-job-notes]').forEach(board=>{
+  if(!board.querySelector('[data-note-order-form]'))return;
+  const list=board.querySelector('[data-notes-list]'),state=stateFor(board);
+  state.sortable=new Sortable(list,{draggable:'article[data-note-id]',handle:'[data-note-drag]',dataIdAttr:'data-note-id',animation:150,forceFallback:true,fallbackOnBody:true,fallbackTolerance:4,ghostClass:'note-sort-ghost',fallbackClass:'note-sort-fallback',scroll:true,scrollSensitivity:60,scrollSpeed:12,
+   onChoose(){state.previous=ids(list);},onStart(){state.dragging=true;},onEnd(){state.dragging=false;saveOrder(board,ids(list),state.previous||ids(list));}
+  });
+ });
+ doc.addEventListener('keydown',event=>{
+  const handle=event.target.closest('[data-note-drag]');if(!handle||handle.disabled||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
+  const board=handle.closest('[data-job-notes]'),state=stateFor(board);if(!state.sortable||state.pending||state.dragging)return;
+  event.preventDefault();const list=board.querySelector('[data-notes-list]'),previous=ids(list),card=handle.closest('article[data-note-id]'),cards=[...list.children],index=cards.indexOf(card),delta=['ArrowUp','ArrowLeft'].includes(event.key)?-1:1,sibling=cards[index+delta];if(!sibling)return;
+  list.insertBefore(card,delta>0?sibling.nextSibling:sibling);handle.focus({preventScroll:true});card.scrollIntoView({block:'nearest',behavior:'instant'});saveOrder(board,ids(list),previous);
+ });
  doc.addEventListener('submit',event=>{
   const form=event.target;if(event.defaultPrevented||!form.matches('form[data-job-note-form]'))return;event.preventDefault();if(form.dataset.busy)return;
-  const board=form.closest('[data-job-notes]'),body=new Body(form),creating=!body.get('note_id'),endpoint=formEndpoint(form),error=form.querySelector('[data-note-error]');
+  const board=form.closest('[data-job-notes]');if(stateFor(board).dragging){feedback(board,'Bitte das Verschieben zuerst abschließen.');return;}const body=new Body(form),creating=!body.get('note_id'),endpoint=formEndpoint(form),error=form.querySelector('[data-note-error]');
   const controls=[...form.querySelectorAll('input,textarea,select,button')].map(control=>[control,control.disabled]);
   form.dataset.busy='1';form.setAttribute('aria-busy','true');controls.forEach(([control])=>{control.disabled=true;});error.hidden=true;
   const work=async()=>{
@@ -21,6 +50,6 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
    catch(failure){error.textContent=failure.message;error.hidden=false;feedback.textContent=failure.message;}
    finally{delete form.dataset.busy;form.removeAttribute('aria-busy');controls.forEach(([control,disabled])=>{control.disabled=disabled;});}
   };
-  const queued=(queues.get(board)||Promise.resolve()).then(work,work);queues.set(board,queued);
+  enqueue(board,work);
  });
 }

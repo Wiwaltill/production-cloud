@@ -131,3 +131,8 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .job-note { background: var(--bs-warning-bg-subtle); border-color: var(--bs-warning-border-subtle); color: var(--bs-warning-text-emphasis); }
 .job-note-body { max-height: 16rem; overflow: auto; }
 @media print { .job-note-body { max-height: none; overflow: visible; } }
+
+.note-drag-handle { cursor: grab; touch-action: none; user-select: none; min-width: 2.75rem; min-height: 2.75rem; }
+.note-drag-handle:active { cursor: grabbing; }
+.note-sort-ghost { opacity: .35; }
+.note-sort-fallback { opacity: .9; pointer-events: none; z-index: 2000 !important; }

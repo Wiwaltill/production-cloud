@@ -1,4 +1,4 @@
-import {bindJobNotes} from './job-notes.mjs?v=d914a216e468';
+import {bindJobNotes} from './job-notes.mjs?v=d411b0b2ce8d';
 import './document-reader.mjs?v=be0bd23900be';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=096d7d39c979';
