@@ -12,13 +12,14 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
  const queues=new WeakMap();
  doc.addEventListener('submit',event=>{
   const form=event.target;if(event.defaultPrevented||!form.matches('form[data-job-note-form]'))return;event.preventDefault();if(form.dataset.busy)return;
-  const board=form.closest('[data-job-notes]'),body=new Body(form),creating=!body.get('note_id'),endpoint=formEndpoint(form),button=form.querySelector('button'),error=form.querySelector('[data-note-error]');
-  form.dataset.busy='1';button.disabled=true;error.hidden=true;
+  const board=form.closest('[data-job-notes]'),body=new Body(form),creating=!body.get('note_id'),endpoint=formEndpoint(form),error=form.querySelector('[data-note-error]');
+  const controls=[...form.querySelectorAll('input,textarea,select,button')].map(control=>[control,control.disabled]);
+  form.dataset.busy='1';form.setAttribute('aria-busy','true');controls.forEach(([control])=>{control.disabled=true;});error.hidden=true;
   const work=async()=>{
    const feedback=board.querySelector('[data-notes-feedback]');feedback.hidden=false;feedback.textContent='Wird gespeichert …';
    try{const result=await send(endpoint,body);apply(board,result);feedback.textContent=result.message||'Notizzettel gespeichert.';if(creating){form.reset();form.closest('details').open=false;}}
    catch(failure){error.textContent=failure.message;error.hidden=false;feedback.textContent=failure.message;}
-   finally{delete form.dataset.busy;button.disabled=false;}
+   finally{delete form.dataset.busy;form.removeAttribute('aria-busy');controls.forEach(([control,disabled])=>{control.disabled=disabled;});}
   };
   const queued=(queues.get(board)||Promise.resolve()).then(work,work);queues.set(board,queued);
  });
