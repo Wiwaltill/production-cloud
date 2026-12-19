@@ -185,6 +185,7 @@ try {
       await click('[data-note-new] [data-note-new-cancel]');
       assert.equal(await evaluate(`document.querySelector('[data-note-new]').hidden`),true,'Cancel hides the inline draft');
       if(await evaluate(`Boolean(document.querySelector('[data-note-edit]'))`)){
+        assert.ok(await evaluate(`(()=>{const title=document.querySelector('[data-note-title]'),actions=document.querySelector('.note-actions');return parseFloat(getComputedStyle(title).fontSize)>=20 && title.getBoundingClientRect().top<=actions.getBoundingClientRect().top;})()`),'Large note title sits at the top');
         await click('[data-note-edit]');assert.equal(await evaluate(`document.querySelector('article [data-note-editor]').hidden`),false,'Edit opens directly inline');
         await click('article [data-note-cancel]');
         assert.equal(await evaluate(`document.querySelector('article [data-note-editor]').hidden`),true,'Cancel exits inline editing');
