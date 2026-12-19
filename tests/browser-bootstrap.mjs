@@ -182,14 +182,15 @@ try {
       await click('[data-note-open="new"]');
       assert.equal(await evaluate(`document.querySelector('[data-note-new]').hidden`),false,'New note opens inline in the grid');
       assert.equal(await evaluate(`document.querySelector('[data-note-new]').querySelectorAll('details').length`),0,'New note has no nested disclosure');
-      await evaluate(`window.confirm=()=>true`);await click('[data-note-new] [data-note-discard]');
+      await evaluate(`window.confirm=window.alert=()=>{throw Error('Unexpected native popup')}`);await click('[data-note-new] [data-note-discard]');
+      await click('[data-app-confirm-accept]');await delay(60);
       assert.equal(await evaluate(`document.querySelector('[data-note-new]').hidden`),true,'Discard hides the unsaved note');
-      if(await evaluate(`Boolean(document.querySelector('[data-note-edit]'))`)){
+      if(await evaluate(`Boolean(document.querySelector('[data-note-id] [data-note-field="body"]'))`)){
         assert.ok(await evaluate(`(()=>{const title=document.querySelector('[data-note-title]'),actions=document.querySelector('.note-actions');return parseFloat(getComputedStyle(title).fontSize)>=20 && title.getBoundingClientRect().top<=actions.getBoundingClientRect().top;})()`),'Large note title sits at the top');
         await click('[data-note-title]');assert.equal(await evaluate(`document.activeElement===document.querySelector('[data-note-title]')`),true,'Title is directly editable');
-        await click('[data-note-edit]');assert.equal(await evaluate(`document.activeElement===document.querySelector('article [data-note-field="body"]')`),true,'Pencil focuses the note text directly');
+        await click('article[data-note-id] [data-note-field="body"]');assert.equal(await evaluate(`document.activeElement===document.querySelector('article [data-note-field="body"]')`),true,'Note text is directly editable');
         assert.equal(await evaluate(`document.querySelectorAll('[data-note-card] textarea,[data-note-card] input:not([type="hidden"])').length`),0,'Notes contain no separate text fields');
-        assert.equal(await evaluate(`document.querySelector('[data-note-edit] .bi-pencil-fill')!==null && document.querySelector('[data-confirm] .bi-trash-fill')!==null`),true,'Compact filled edit and delete icons are present');
+        assert.equal(await evaluate(`document.querySelectorAll('[data-note-edit]').length===0 && Boolean(document.querySelector('.note-actions [data-confirm] .bi-trash-fill'))`),true,'Only the color picker and delete icon remain on the right');
         assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-note-color-form]').parentElement).display`),'none','Palette starts hidden');
         await click('[data-note-palette]');assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-note-color-form]').parentElement).display`),'block','Palette opens from a compact button');
         await click('[data-note-palette]');
