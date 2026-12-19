@@ -55,7 +55,7 @@ try {
   const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
   const evaluate=async(expression)=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
   const click=async selector=>{
-    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
+    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest',behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
     assert.ok(point.width>0&&point.height>0,'Clicked control is visible: '+selector);
     await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
@@ -177,6 +177,20 @@ try {
       await evaluate(`(async()=>{for(const name of ['chevron-left','chevron-right','check-lg','exclamation-triangle-fill']){const img=new Image();img.src='/assets/vendor/bootstrap-icons/'+name+'.svg';await img.decode();}})()`);
 
       for(const width of [390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Open color picker fits '+width+'px');}
+    }
+    if(['production','job'].includes(page)){
+      await click('[data-note-open="new"]');
+      assert.equal(await evaluate(`document.querySelector('[data-note-new]').open`),true,'New note opens directly in a dialog');
+      assert.equal(await evaluate(`document.querySelector('[data-note-new]').querySelectorAll('details').length`),0,'New note has no nested disclosure');
+      await click('[data-note-new] [data-note-close]');
+      assert.equal(await evaluate(`document.querySelector('[data-note-new]').open`),false,'Dialog closes without losing the compact overview');
+      if(await evaluate(`Boolean(document.querySelector('[data-note-open="edit"]'))`)){
+        await click('[data-note-open="edit"]');assert.equal(await evaluate(`document.querySelector('article dialog').open`),true,'Edit opens directly');
+        await click('article dialog [data-note-close]');
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-note-color-form]').parentElement).display`),'none','Palette starts hidden');
+        await click('[data-note-palette]');assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-note-color-form]').parentElement).display`),'block','Palette opens from a compact button');
+        await click('[data-note-palette]');
+      }
     }
     if(page==='production'){
       assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),false,'Production details start collapsed');

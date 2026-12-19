@@ -93,7 +93,7 @@ try {
     foreach(['pdf','docx','xlsx','xls'] as $format){ob_start();render_read_preview(['id'=>1,'original_name'=>'sample.'.$format,'mime'=>'application/octet-stream'],'Document');$readerHtml=ob_get_clean();verify(str_contains($readerHtml,'data-read-preview="'.$format.'"') && !str_contains($readerHtml,'target="_blank"'),'Protected in-app reading link for '.$format);}
     ob_start();render_job_note(['id'=>999,'title'=>'Test','body'=>'Pinned <note>','revision'=>1],['id'=>1,'production_id'=>1],['role'=>'freelancer']);$noteHtml=ob_get_clean();verify(str_contains($noteHtml,'job-note')&&str_contains($noteHtml,'Pinned &lt;note&gt;')&&!str_contains($noteHtml,'<details'),'Pinned notes are visible and safely escaped');
     require __DIR__ . '/production-status.php'; run_production_status_checks();
-    if ($mysql) { require __DIR__ . '/job-notes.php'; run_job_note_checks($admin); }
+    if ($mysql) { require __DIR__ . '/job-notes.php'; run_job_note_checks($admin); run_production_note_checks($admin); }
     if ($mysql) { require __DIR__ . '/model-preview.php'; run_model_preview_checks($admin, $key); }
     if ($mysql) { require __DIR__ . '/portal-sso.php'; run_portal_account_checks(); }
     if ($mysql) {
