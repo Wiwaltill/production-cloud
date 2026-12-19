@@ -35,6 +35,10 @@ function run_inline_edit_checks(callable $request, callable $token): void {
     $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['note_id'=>$noteId,'revision'=>1]),null,true);verify($r['status']===409&&$r['json']['ok']===false,'Stale note edit returns conflict without overwriting newer text');
     $r=$request('/index.php?page=production&id=1&job=1',array_replace($noteForm,['production_id'=>1,'job_id'=>1,'action'=>'job_note_delete','note_id'=>$noteId,'revision'=>2]),null,true);verify($r['status']===404,'Note requests reject other job scopes');
     $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['csrf'=>'invalid','action'=>'job_note_delete','note_id'=>$noteId,'revision'=>2]),null,true);verify($r['status']===403,'Note deletion requires a valid CSRF token');
+    $colorForm=['action'=>'job_note_color','csrf'=>$csrf,'production_id'=>2,'job_id'=>$jobId,'note_id'=>$noteId,'note_color'=>'purple'];
+    $r=$request('/index.php?page=production&id=2&job='.$jobId,$colorForm,null,true);verify($r['status']===200&&$r['json']['color']==='purple'&&(int)$r['json']['id']===$noteId,'Direct color save returns only selected color and ID');
+    $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($colorForm,['csrf'=>'invalid']),null,true);verify($r['status']===403,'Direct color changes require CSRF');
+    $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($colorForm,['note_color'=>'invalid']),null,true);verify($r['status']===422,'Direct color changes reject invalid colors');
     $previous=array_map('intval',array_column(job_notes(job($jobId,2)),'id'));$order=array_reverse($previous);
     $sortForm=['action'=>'job_note_reorder','csrf'=>$csrf,'production_id'=>2,'job_id'=>$jobId,'note_order'=>$order,'previous_order'=>$previous];
     $r=$request('/index.php?page=production&id=2&job='.$jobId,$sortForm,null,true);verify($r['status']===200&&$r['json']['order']===$order,'Background note reordering persists without replacing note contents');

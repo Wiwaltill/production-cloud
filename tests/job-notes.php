@@ -11,6 +11,8 @@ function run_job_note_checks(array $admin): void {
     denied(fn()=>save_job_note($j,$a,'Stale','Stale overwrite',1),409,'Concurrent changes cannot silently overwrite a note');
     denied(fn()=>delete_job_note($other,$a,2),404,'Note deletion cannot cross job boundaries');
     delete_job_note($j,(int)$legacy[0]['id'],1);verify(one('SELECT notes FROM jobs WHERE id = ?',[$j['id']])['notes']==='' && count(job_notes($j))===3,'Deleted imported note does not return on subsequent reads');
+    change_job_note_color($j,$a,'green');verify(job_note_color($j,$a)==='green' && (int)one('SELECT revision FROM job_notes WHERE id = ?',[$a])['revision']===2,'Direct color change preserves content revisions');
+    denied(fn()=>change_job_note_color($other,$a,'red'),404,'Direct color changes cannot cross job boundaries');
     $before=array_map('intval',array_column(job_notes($j),'id'));$sorted=array_reverse($before);
     reorder_job_notes($j,$sorted,$before);verify(array_map('intval',array_column(job_notes($j),'id'))===$sorted,'Saved note order survives subsequent reads');
     verify((int)one('SELECT revision FROM job_notes WHERE id = ?',[$a])['revision']===2,'Sorting does not invalidate content-edit revisions');
