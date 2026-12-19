@@ -1,0 +1,79 @@
+import {fetchPreview} from './office-files.mjs?v=ceb746ebd585';
+let modal,active;
+function makeModal(){
+ if(modal)return modal;
+ modal=document.createElement('div');modal.className='modal fade document-reader';modal.tabIndex=-1;modal.setAttribute('aria-labelledby','document-reader-title');
+ modal.innerHTML=`<div class="modal-dialog modal-fullscreen"><div class="modal-content"><div class="modal-header gap-2 flex-wrap"><h2 class="modal-title h5 me-auto text-break" id="document-reader-title">Lesevorschau</h2><a class="btn btn-outline-secondary btn-sm" data-reader-download>Herunterladen</a><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div><div class="reading-toolbar border-bottom p-2 d-flex flex-wrap gap-2 align-items-center"><div data-reader-pdf hidden class="d-flex flex-wrap gap-2 align-items-center"><button class="btn btn-outline-secondary btn-sm" type="button" data-pdf-prev aria-label="Vorherige Seite">←</button><label class="small d-flex align-items-center gap-1 mb-0">Seite <input class="form-control form-control-sm" type="number" min="1" value="1" data-pdf-page></label><span class="small" data-pdf-count></span><button class="btn btn-outline-secondary btn-sm" type="button" data-pdf-next aria-label="Nächste Seite">→</button><button class="btn btn-outline-secondary btn-sm" type="button" data-pdf-minus aria-label="Verkleinern">−</button><button class="btn btn-outline-secondary btn-sm" type="button" data-pdf-plus aria-label="Vergrößern">+</button><button class="btn btn-outline-secondary btn-sm" type="button" data-pdf-fit>Einpassen</button><form class="d-flex gap-1" data-pdf-search><input class="form-control form-control-sm" type="search" placeholder="Im PDF suchen" aria-label="Im PDF suchen" maxlength="200"><button class="btn btn-outline-secondary btn-sm">Suchen</button></form></div><div data-reader-sheet hidden class="d-flex flex-wrap gap-2 align-items-center"><label class="small d-flex gap-2 align-items-center mb-0">Blatt <select class="form-select form-select-sm" data-sheet-select></select></label><button class="btn btn-outline-secondary btn-sm" type="button" data-sheet-prev>Zurück</button><span class="small" data-sheet-page></span><button class="btn btn-outline-secondary btn-sm" type="button" data-sheet-next>Weiter</button></div><span class="small" data-reader-info></span></div><p class="small px-3 py-2 mb-0 border-bottom" role="status" aria-live="polite" data-reader-status></p><div class="modal-body reading-stage p-3" data-reader-stage tabindex="0" aria-label="Dokumentinhalt"></div></div></div>`;
+ document.body.append(modal);
+ modal.addEventListener('hidden.bs.modal',()=>{active?.abort.abort();active?.cleanup.forEach(fn=>fn());active=null;modal.querySelector('[data-reader-stage]').replaceChildren();});return modal;
+}
+const el=selector=>modal.querySelector(selector);
+const status=text=>{el('[data-reader-status]').textContent=text;};
+async function readPdf(bytes,session){
+ const pdfjs=await import('./vendor/pdfjs/pdf.mjs');if(session.abort.signal.aborted)return;
+ pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
+ const loading=pdfjs.getDocument({data:bytes,cMapUrl:new URL('./vendor/pdfjs/cmaps/',import.meta.url).href,cMapPacked:true,standardFontDataUrl:new URL('./vendor/pdfjs/standard_fonts/',import.meta.url).href,iccUrl:new URL('./vendor/pdfjs/iccs/',import.meta.url).href,useWasm:false,disableFontFace:true,useSystemFonts:true,isEvalSupported:false,enableXfa:false,maxImageSize:16000000});
+ session.cleanup.push(()=>{loading.destroy().catch(()=>{});});
+ const pdf=await loading.promise;if(session.abort.signal.aborted)return;
+ if(pdf.numPages>2000)throw new Error('Das PDF ist für die Vorschau zu umfangreich (maximal 2000 Seiten).');
+ el('[data-reader-pdf]').hidden=false;el('[data-pdf-count]').textContent='von '+pdf.numPages;el('[data-pdf-page]').max=String(pdf.numPages);
+ const stage=el('[data-reader-stage]'),canvas=document.createElement('canvas');canvas.className='reading-pdf-canvas';canvas.setAttribute('aria-label','PDF-Seite');stage.replaceChildren(canvas);
+ let page=1,zoom=1,task,revision=0,searching=false;
+ async function render(){
+  const token=++revision;const prior=task;prior?.cancel();if(prior)await prior.promise.catch(()=>{});if(token!==revision||session.abort.signal.aborted)return;const current=await pdf.getPage(page);if(token!==revision||session.abort.signal.aborted)return;
+  const original=current.getViewport({scale:1}),fit=Math.min(1.7,Math.max(200,stage.clientWidth-32)/original.width),scale=fit*zoom;
+  const viewport=current.getViewport({scale});const ratio=Math.min(devicePixelRatio||1,2);
+  const resolution=Math.min(ratio,Math.sqrt(12000000/(viewport.width*viewport.height)));
+  canvas.width=Math.max(1,Math.floor(viewport.width*resolution));canvas.height=Math.max(1,Math.floor(viewport.height*resolution));canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px';
+  task=current.render({canvas,canvasContext:canvas.getContext('2d'),viewport,transform:resolution!==1?[resolution,0,0,resolution,0,0]:null});
+  try{await task.promise;}catch(error){if(error.name==='RenderingCancelledException')return;throw error;}
+  if(token!==revision||session.abort.signal.aborted)return;
+  el('[data-pdf-page]').value=String(page);el('[data-pdf-prev]').disabled=page===1;el('[data-pdf-next]').disabled=page===pdf.numPages;stage.scrollTo({top:0,left:0});status('Seite '+page+' von '+pdf.numPages+' · '+Math.round(zoom*100)+' %');
+ }
+ const run=()=>render().catch(error=>{if(!session.abort.signal.aborted)status('PDF-Seite konnte nicht angezeigt werden.');});
+ const listen=(selector,event,fn)=>el(selector).addEventListener(event,fn,{signal:session.abort.signal});
+ listen('[data-pdf-prev]','click',()=>{page=Math.max(1,page-1);run();});listen('[data-pdf-next]','click',()=>{page=Math.min(pdf.numPages,page+1);run();});
+ listen('[data-pdf-page]','change',()=>{page=Math.min(pdf.numPages,Math.max(1,Number(el('[data-pdf-page]').value)||1));run();});
+ listen('[data-pdf-minus]','click',()=>{zoom=Math.max(.5,zoom-.25);run();});listen('[data-pdf-plus]','click',()=>{zoom=Math.min(4,zoom+.25);run();});listen('[data-pdf-fit]','click',()=>{zoom=1;run();});
+ listen('[data-pdf-search]','submit',async event=>{
+  event.preventDefault();const query=event.target.querySelector('input').value.trim().toLocaleLowerCase('de');if(!query||searching)return;searching=true;const button=event.target.querySelector('button');button.disabled=true;
+  try{for(let offset=0;offset<pdf.numPages;offset++){if(session.abort.signal.aborted)return;const index=(page+offset)%pdf.numPages+1;status('Suche auf Seite '+index+' …');const text=await (await pdf.getPage(index)).getTextContent();if(text.items.map(item=>item.str||'').join(' ').toLocaleLowerCase('de').includes(query)){page=index;await render();status('Suchtext gefunden auf Seite '+page+'.');return;}}status('Kein Treffer im durchsuchbaren PDF-Text.');}
+  catch{if(!session.abort.signal.aborted)status('Der PDF-Text konnte nicht durchsucht werden.');}finally{searching=false;button.disabled=false;}
+ });
+ let resizeTimer,lastWidth=stage.clientWidth;const observer=new ResizeObserver(()=>{if(Math.abs(stage.clientWidth-lastWidth)<1)return;lastWidth=stage.clientWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(run,120);});observer.observe(stage);session.cleanup.push(()=>{clearTimeout(resizeTimer);observer.disconnect();task?.cancel();});await render();
+}
+async function readSpreadsheet(bytes,session){
+ const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=0fffb98a56a6',import.meta.url),{type:'module'});let next=0,pending=new Map(),sheet=0,page=0,revision=0;
+ session.cleanup.push(()=>{worker.terminate();for(const request of pending.values())request.reject(new Error('Vorschau geschlossen.'));pending.clear();});
+ worker.onmessage=event=>{const entry=pending.get(event.data.id);if(!entry)return;pending.delete(event.data.id);event.data.ok?entry.resolve(event.data):entry.reject(new Error(event.data.message));};
+ worker.onerror=()=>{for(const entry of pending.values())entry.reject(new Error('Die Tabellenansicht konnte nicht geladen werden.'));pending.clear();};
+ const ask=(type,extra={})=>new Promise((resolve,reject)=>{const id=++next;pending.set(id,{resolve,reject});worker.postMessage({id,type,...extra},extra.data?[extra.data]:[]);});
+ const opened=await ask('open',{data:bytes.buffer});if(session.abort.signal.aborted)return;
+ el('[data-reader-sheet]').hidden=false;const select=el('[data-sheet-select]');select.replaceChildren();opened.sheets.forEach((name,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=name;select.append(option);});
+ async function render(){
+  const token=++revision;status('Tabellenblatt wird geladen …');const result=await ask('page',{sheet,page});if(token!==revision||session.abort.signal.aborted)return;
+  const table=document.createElement('table');table.className='table table-bordered table-sm reading-sheet';const head=table.createTHead().insertRow();head.append(document.createElement('th'));
+  for(let col=0;col<result.columns;col++){const cell=document.createElement('th');let name='',index=col;do{name=String.fromCharCode(65+index%26)+name;index=Math.floor(index/26)-1;}while(index>=0);cell.textContent=name;head.append(cell);}
+  const body=table.createTBody();result.values.forEach((values,index)=>{const row=body.insertRow(),label=document.createElement('th');label.scope='row';label.textContent=String(result.start+index+1);row.append(label);for(const value of values){const cell=row.insertCell();cell.textContent=value;}});
+  const stage=el('[data-reader-stage]');stage.replaceChildren(table);stage.scrollTo(0,0);el('[data-sheet-prev]').disabled=page===0;el('[data-sheet-next]').disabled=(page+1)*100>=result.rows;
+  el('[data-sheet-page]').textContent='Zeilen '+(result.rows?result.start+1:0)+'–'+Math.min(result.rows,result.start+100)+' von '+result.rows;
+  status('Leseansicht mit gespeicherten Zellwerten. Formeln werden nicht neu berechnet.'+(result.limited?' Vorschau auf 10.000 Zeilen und 200 Spalten begrenzt.':''));
+ }
+ const run=()=>render().catch(error=>{if(!session.abort.signal.aborted)status(error.message);});
+ select.addEventListener('change',()=>{sheet=Number(select.value);page=0;run();},{signal:session.abort.signal});
+ el('[data-sheet-prev]').addEventListener('click',()=>{page=Math.max(0,page-1);run();},{signal:session.abort.signal});el('[data-sheet-next]').addEventListener('click',()=>{page++;run();},{signal:session.abort.signal});await render();
+}
+async function openReader(link){
+ makeModal();active?.abort.abort();active?.cleanup.forEach(fn=>fn());
+ const session={abort:new AbortController(),cleanup:[]};active=session;
+ el('[data-reader-pdf]').hidden=true;el('[data-reader-sheet]').hidden=true;el('[data-reader-info]').textContent='';el('[data-reader-stage]').replaceChildren();el('.modal-title').textContent=link.dataset.readTitle||'Lesevorschau';el('[data-reader-download]').href=link.href;
+ bootstrap.Modal.getOrCreateInstance(modal).show();status('Dokument wird geladen …');
+ try{
+  const bytes=await fetchPreview(link.href,session.abort.signal);if(active!==session)return;
+  if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
+  else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=3e8fcf48c508');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);status(rendered.warnings.join(' '));}
+  else if(link.dataset.readPreview==='xlsx'||link.dataset.readPreview==='xls')await readSpreadsheet(bytes,session);
+  else throw new Error('Dieses Dateiformat unterstützt keine Lesevorschau.');
+ }catch(error){if(active===session&&!session.abort.signal.aborted)status(error.name==='PasswordException'?'Passwortgeschützte PDFs werden in der Vorschau nicht unterstützt.':error.message||'Die Vorschau konnte nicht geladen werden. Bitte die Originaldatei herunterladen.');}
+}
+document.addEventListener('click',event=>{const link=event.target.closest('a[data-read-preview]');if(link){event.preventDefault();openReader(link);}});

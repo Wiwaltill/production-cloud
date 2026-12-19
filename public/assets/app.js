@@ -1,10 +1,11 @@
+import './document-reader.mjs?v=be0bd23900be';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=096d7d39c979';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
 import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs';
-import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs';
+import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs?v=78166b545bc9';
 
 document.documentElement.classList.remove('no-js');
 document.documentElement.classList.add('js');
@@ -44,9 +45,8 @@ window.addEventListener('pageshow', event => {
 function showFileSelection(input) {
   const zone = input.closest('[data-drop-zone]');
   const files = Array.from(input.files || []);
-  const tooMany = input.multiple && files.length > 20;
-  input.setCustomValidity(tooMany ? 'Bitte höchstens 20 Dateien gleichzeitig auswählen.' : '');
-  if (zone) zone.querySelector('[data-drop-status]').textContent = tooMany ? 'Bitte höchstens 20 Dateien gleichzeitig auswählen.' : files.map(file => file.name).join(' · ');
+  input.setCustomValidity('');
+  if (zone) zone.querySelector('[data-drop-status]').textContent = files.slice(0,10).map(file => file.name).join(' · ') + (files.length > 10 ? ` · und ${files.length-10} weitere Dateien` : '');
   const form = input.closest('[data-document-upload]');
   const hint = form?.querySelector('[data-category-hint]');
   const category = form?.querySelector('select[name="category"]');

@@ -1,0 +1,28 @@
+import {unzipSync} from './vendor/fflate/fflate.mjs';
+export const MAX_PREVIEW_BYTES=50*1024*1024;
+export function officeArchive(bytes,extract=true){
+  let total=0,count=0;
+  const files=unzipSync(bytes,{filter:file=>{
+    if(++count>5000||file.originalSize>128*1024*1024||(total+=file.originalSize)>128*1024*1024)throw new Error('Das Dokument ist für die Lesevorschau zu groß (maximal 128 MB entpackt / 5000 Dateien).');
+    if(/(^|\/)\.\.(\/|$)|\\|^\/|\x00/.test(file.name))throw new Error('Ungültiger Dateipfad im Dokument.');
+    return extract&&(/\.(xml|rels)$/i.test(file.name)||/^word\/media\//.test(file.name));
+  }});
+  return files;
+}
+export function officeXml(bytes,rootName){
+  if(!bytes||bytes.length>8*1024*1024)throw new Error('Die Dokumentbeschreibung fehlt oder ist zu groß.');
+  const text=new TextDecoder().decode(bytes);if(/<!DOCTYPE|<!ENTITY/i.test(text))throw new Error('Ungültige Dokumentbeschreibung.');
+  const xml=new DOMParser().parseFromString(text,'application/xml');
+  if(xml.querySelector('parsererror')||xml.documentElement.localName!==rootName)throw new Error('Die Dokumentbeschreibung ist ungültig.');
+  return xml;
+}
+export async function fetchPreview(url,signal){
+  const target=new URL(url,location.href);if(target.origin!==location.origin)throw new Error('Ungültige Dokumentadresse.');
+  const response=await fetch(target,{credentials:'same-origin',signal,cache:'no-store'});
+  if(!response.ok)throw new Error('Datei konnte nicht geladen werden. Bitte Anmeldung und Zugriff prüfen.');
+  if(Number(response.headers.get('content-length'))>MAX_PREVIEW_BYTES)throw new Error('Die Lesevorschau unterstützt Dateien bis 50 MB.');
+  const reader=response.body.getReader(),chunks=[];let size=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>MAX_PREVIEW_BYTES){await reader.cancel();throw new Error('Die Lesevorschau unterstützt Dateien bis 50 MB.');}chunks.push(value);}}
+  finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}return bytes;
+}

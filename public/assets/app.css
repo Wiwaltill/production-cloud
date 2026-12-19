@@ -112,3 +112,22 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .place-results [aria-selected="true"] { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
 
 .production-location-link { min-width: 0; }
+
+.document-reader .modal-title { min-width: 0; }
+.document-reader .reading-stage { overflow: auto; min-height: 0; background: var(--bs-secondary-bg); }
+.document-reader [data-pdf-page] { width: 4.5rem; }
+.document-reader [data-pdf-search] input { width: 9rem; }
+.document-reader [data-sheet-select] { max-width: min(18rem,65vw); }
+.reading-pdf-canvas { display: block; margin: 0 auto; background: white; box-shadow: 0 1px 5px #0003; }
+.word-reading-page { max-width: 54rem; margin: 0 auto; padding: clamp(1rem,4vw,3rem); color: #212529; background: #fff; overflow-wrap: anywhere; }
+.word-reading-page img { display: block; max-width: 100%; max-height: 70vh; height: auto; object-fit: contain; }
+.word-reading-page table { --bs-table-color: #212529; --bs-table-bg: #fff; --bs-table-border-color: #ccd0d5; }
+.word-reading-page p { white-space: pre-wrap; }
+.reading-sheet { width: max-content; min-width: 100%; }
+.reading-sheet td { min-width: 5rem; max-width: 30rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reading-sheet thead { position: sticky; top: -1rem; z-index: 1; }
+.reading-sheet th { background: var(--bs-tertiary-bg); }
+
+.job-note { background: var(--bs-warning-bg-subtle); border-color: var(--bs-warning-border-subtle); color: var(--bs-warning-text-emphasis); }
+.job-note-body { max-height: 16rem; overflow: auto; }
+@media print { .job-note-body { max-height: none; overflow: visible; } }
