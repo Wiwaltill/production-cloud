@@ -12,7 +12,7 @@ export function applyNoteResult(board,result){
 export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globalThis.FormData}={}){
  const states=new WeakMap();
  const stateFor=board=>{if(!states.has(board))states.set(board,{pending:0,queue:Promise.resolve(),dragging:false});return states.get(board);};
- const feedback=(board,message)=>{const node=board.querySelector('[data-notes-feedback]');node.hidden=false;node.textContent=message;};
+ const feedback=(board,message,error=false)=>{const node=board.querySelector('[data-notes-feedback]');node.hidden=!error;node.textContent=message;const status=board.querySelector('[data-notes-status]');if(status)status.textContent=error?'':message;};
  const refresh=board=>{const state=stateFor(board);state.sortable?.option('disabled',state.pending>0);board.querySelectorAll('[data-note-drag], [data-note-color]').forEach(handle=>{handle.disabled=state.pending>0;});};
  const enqueue=(board,work)=>{const state=stateFor(board);state.pending++;refresh(board);state.queue=state.queue.then(work,work).finally(()=>{state.pending--;refresh(board);});};
  const ids=list=>[...list.children].filter(card=>card.matches('article[data-note-id]')).map(card=>Number(card.dataset.noteId));
@@ -23,7 +23,7 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   enqueue(board,async()=>{
    feedback(board,'Reihenfolge wird gespeichert …');
    try{const result=await send(formEndpoint(form),body);if(!Array.isArray(result.order)||result.order.join(',')!==order.join(','))throw new Error('Die Reihenfolge konnte nicht bestätigt werden.');feedback(board,result.message||'Reihenfolge gespeichert.');}
-   catch(error){for(const id of previous){const card=list.querySelector(`[data-note-id="${id}"]`);if(card)list.append(card);}feedback(board,error.message);}
+   catch(error){for(const id of previous){const card=list.querySelector(`[data-note-id="${id}"]`);if(card)list.append(card);}feedback(board,error.message,true);}
   });
  }
  doc.querySelectorAll('[data-job-notes]').forEach(board=>{
@@ -49,15 +49,25 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
     const palette=card.querySelector('[data-note-palette]');if(palette)globalThis.bootstrap?.Dropdown.getInstance(palette)?.hide();
     card.querySelectorAll('[data-note-color]').forEach(dot=>dot.setAttribute('aria-pressed',String(dot.value===color)));
     feedback(board,result.message||'Farbe gespeichert.');
-   }catch(error){feedback(board,error.message);}
+   }catch(error){feedback(board,error.message,true);}
   });
  });
+ function editCard(card,editing){
+  const editor=card.querySelector('[data-note-editor]');if(editor.querySelector('form').dataset.busy)return;
+  editor.hidden=!editing;card.querySelector('[data-note-display]').hidden=editing;
+  const button=card.querySelector('[data-note-edit]');button.setAttribute('aria-expanded',String(editing));
+  if(editing)editor.querySelector('[name="note_body"]').focus();else button.focus({preventScroll:true});
+ }
  doc.addEventListener('click',event=>{
+  const edit=event.target.closest('[data-note-edit]'),cancel=event.target.closest('[data-note-cancel]');
+  if(edit||cancel){const card=(edit||cancel).closest('article');editCard(card,Boolean(edit)&&card.querySelector('[data-note-editor]').hidden);return;}
   const open=event.target.closest('[data-note-open]'),close=event.target.closest('[data-note-close]');
-  if(close){close.closest('dialog')?.close();return;}
+  if(close){if(!close.closest('dialog').querySelector('form')?.dataset.busy)close.closest('dialog')?.close();return;}
   if(!open)return;
-  const board=open.closest('[data-job-notes]'),dialog=open.dataset.noteOpen==='new'?board.querySelector('[data-note-new]'):open.closest('article').querySelector('[data-note-dialog]');
-  dialog.showModal();
+  const board=open.closest('[data-job-notes]');board.querySelector('[data-note-new]').showModal();
+ });
+ doc.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&event.target.closest('[data-note-editor]')){event.preventDefault();editCard(event.target.closest('article'),false);}
  });
  doc.addEventListener('keydown',event=>{
   const handle=event.target.closest('[data-note-drag]');if(!handle||handle.disabled||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
@@ -71,9 +81,9 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   const controls=[...form.querySelectorAll('input,textarea,select,button')].map(control=>[control,control.disabled]);
   form.dataset.busy='1';form.setAttribute('aria-busy','true');controls.forEach(([control])=>{control.disabled=true;});error.hidden=true;
   const work=async()=>{
-   const feedback=board.querySelector('[data-notes-feedback]');feedback.hidden=false;feedback.textContent='Wird gespeichert …';
-   try{const result=await send(endpoint,body);form.closest('dialog')?.close();apply(board,result);feedback.textContent=result.message||'Notizzettel gespeichert.';if(creating){form.reset();const details=form.closest('details');if(details)details.open=false;}}
-   catch(failure){error.textContent=failure.message;error.hidden=false;feedback.textContent=failure.message;}
+   feedback(board,'Wird gespeichert …');
+   try{const result=await send(endpoint,body);apply(board,result);if(form.closest('[data-note-editor]'))board.querySelector(`article[data-note-id="${Number(body.get('note_id'))}"] [data-note-edit]`)?.focus({preventScroll:true});form.closest('dialog')?.close();feedback(board,result.message||'Notizzettel gespeichert.');if(creating){form.reset();const details=form.closest('details');if(details)details.open=false;}}
+   catch(failure){error.textContent=failure.message;error.hidden=false;feedback(board,failure.message,true);}
    finally{delete form.dataset.busy;form.removeAttribute('aria-busy');controls.forEach(([control,disabled])=>{control.disabled=disabled;});}
   };
   enqueue(board,work);
