@@ -97,3 +97,13 @@ function job_note_color(array $j,int $id): string {
 function set_job_note_color(array $j,int $id,string $color): void {
     $colors=job_note_colors($j);$colors[$id]=$color;setting_write('job_note_colors_'.$j['id'],json_encode($colors,JSON_THROW_ON_ERROR));
 }
+
+function change_job_note_color(array $j,int $id,string $color): void {
+    if(!isset(JOB_NOTE_COLORS[$color]))throw new InvalidArgumentException('Ungültige Notizzettelfarbe.');
+    migrate_job_notes($j);db()->beginTransaction();
+    try{
+        job_notes_lock((int)$j['id']);
+        if(!one('SELECT id FROM job_notes WHERE id = ? AND job_id = ?',[$id,$j['id']]))fail(404,'Notizzettel gehört nicht zu diesem Unterjob oder wurde gelöscht.');
+        set_job_note_color($j,$id,$color);db()->commit();
+    }catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
+}

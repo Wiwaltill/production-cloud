@@ -13,7 +13,7 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
  const states=new WeakMap();
  const stateFor=board=>{if(!states.has(board))states.set(board,{pending:0,queue:Promise.resolve(),dragging:false});return states.get(board);};
  const feedback=(board,message)=>{const node=board.querySelector('[data-notes-feedback]');node.hidden=false;node.textContent=message;};
- const refresh=board=>{const state=stateFor(board);state.sortable?.option('disabled',state.pending>0);board.querySelectorAll('[data-note-drag]').forEach(handle=>{handle.disabled=state.pending>0;});};
+ const refresh=board=>{const state=stateFor(board);state.sortable?.option('disabled',state.pending>0);board.querySelectorAll('[data-note-drag], [data-note-color]').forEach(handle=>{handle.disabled=state.pending>0;});};
  const enqueue=(board,work)=>{const state=stateFor(board);state.pending++;refresh(board);state.queue=state.queue.then(work,work).finally(()=>{state.pending--;refresh(board);});};
  const ids=list=>[...list.children].filter(card=>card.matches('article[data-note-id]')).map(card=>Number(card.dataset.noteId));
  function saveOrder(board,order,previous){
@@ -31,6 +31,23 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   const list=board.querySelector('[data-notes-list]'),state=stateFor(board);
   state.sortable=new Sortable(list,{draggable:'article[data-note-id]',handle:'[data-note-drag]',dataIdAttr:'data-note-id',animation:150,forceFallback:true,fallbackOnBody:true,fallbackTolerance:4,ghostClass:'note-sort-ghost',fallbackClass:'note-sort-fallback',scroll:true,scrollSensitivity:60,scrollSpeed:12,
    onChoose(){state.previous=ids(list);},onStart(){state.dragging=true;},onEnd(){state.dragging=false;saveOrder(board,ids(list),state.previous||ids(list));}
+  });
+ });
+ doc.addEventListener('submit',event=>{
+  const form=event.target;if(event.defaultPrevented||!form.matches('form[data-note-color-form]'))return;event.preventDefault();
+  const button=event.submitter,board=form.closest('[data-job-notes]'),state=stateFor(board);
+  if(!button||state.pending||state.dragging||button.getAttribute('aria-pressed')==='true')return;
+  const body=new Body(form),id=Number(body.get('note_id')),color=button.value;body.set('note_color',color);
+  enqueue(board,async()=>{
+   feedback(board,'Farbe wird gespeichert …');
+   try{
+    const result=await send(formEndpoint(form),body);
+    if(result.id!==id||result.color!==color||!['yellow','blue','green','red','purple','gray'].includes(result.color))throw new Error('Die Farbe konnte nicht bestätigt werden.');
+    const card=board.querySelector(`article[data-note-id="${id}"]`);if(!card)throw new Error('Notizzettel nicht mehr vorhanden.');
+    const section=card.querySelector('.job-note');for(const name of [...section.classList])if(name.startsWith('note-color-'))section.classList.remove(name);section.classList.add('note-color-'+color);
+    card.querySelectorAll('[data-note-color]').forEach(dot=>dot.setAttribute('aria-pressed',String(dot.value===color)));
+    feedback(board,result.message||'Farbe gespeichert.');
+   }catch(error){feedback(board,error.message);}
   });
  });
  doc.addEventListener('keydown',event=>{

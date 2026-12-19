@@ -283,6 +283,12 @@ function handle_action(?array $user): void {
             catch(Throwable $error){if(db()->inTransaction())db()->rollBack();throw $error;}
             if (async_upload_request()) inline_edit_response($action, $p, $j, $user);
             break;
+        case 'job_note_color':
+            if(!$j)fail(404,'Unterjob fehlt.');
+            $id=(int)($_POST['note_id']??0);$color=text_input('note_color',20,true);
+            change_job_note_color($j,$id,$color);
+            if(async_upload_request())json_response(['ok'=>true,'id'=>$id,'color'=>$color,'message'=>'Farbe gespeichert.']);
+            break;
         case 'job_note_reorder':
             if(!$j)fail(404,'Unterjob fehlt.');
             $order=reorder_job_notes($j,$_POST['note_order']??[],$_POST['previous_order']??[]);
