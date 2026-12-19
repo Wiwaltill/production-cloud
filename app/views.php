@@ -272,8 +272,8 @@ function render_read_preview(array $version, string $title): void {
 <?php }
 
 // Color names remain readable without relying on color perception.
-function job_note_color_field(string $selected): void { ?><div class="mb-3"><label class="form-label">Farbe<select class="form-select" name="note_color"><?php foreach(JOB_NOTE_COLORS as $value=>$label): ?><option value="<?= e($value) ?>"<?= $selected===$value?' selected':'' ?>><?= e($label) ?></option><?php endforeach ?></select></label></div><?php } ?>
+function job_note_color_field(string $selected): void { ?><div class="mb-3"><label class="form-label">Farbe<select class="form-select" name="note_color"><?php foreach(JOB_NOTE_COLORS as $value=>$label): ?><option value="<?= e($value) ?>"<?= $selected===$value?' selected':'' ?>><?= e($label) ?></option><?php endforeach ?></select></label></div><?php }
 
-<?php function job_note_color_dots(array $note,array $j): void { $selected=job_note_color($j,(int)$note['id']); ?>
+function job_note_color_dots(array $note,array $j): void { $selected=job_note_color($j,(int)$note['id']); ?>
 <form method="post" data-note-color-form class="d-flex flex-wrap gap-1 mb-2" aria-label="Notizzettelfarbe"><?= csrf() ?><input type="hidden" name="action" value="job_note_color"><input type="hidden" name="production_id" value="<?= (int)$j['production_id'] ?>"><input type="hidden" name="job_id" value="<?= (int)$j['id'] ?>"><input type="hidden" name="note_id" value="<?= (int)$note['id'] ?>"><?php foreach(JOB_NOTE_COLORS as $value=>$label): ?><button type="submit" name="note_color" value="<?= e($value) ?>" class="note-color-button" data-note-color="<?= e($value) ?>" aria-label="<?= e($label) ?>" title="<?= e($label) ?>" aria-pressed="<?= $selected===$value?'true':'false' ?>"><span class="note-color-dot note-dot-<?= e($value) ?>" aria-hidden="true"></span></button><?php endforeach ?></form>
-<?php } ?>
+<?php }
