@@ -35,6 +35,11 @@ function run_inline_edit_checks(callable $request, callable $token): void {
     $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['note_id'=>$noteId,'revision'=>1]),null,true);verify($r['status']===409&&$r['json']['ok']===false,'Stale note edit returns conflict without overwriting newer text');
     $r=$request('/index.php?page=production&id=1&job=1',array_replace($noteForm,['production_id'=>1,'job_id'=>1,'action'=>'job_note_delete','note_id'=>$noteId,'revision'=>2]),null,true);verify($r['status']===404,'Note requests reject other job scopes');
     $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['csrf'=>'invalid','action'=>'job_note_delete','note_id'=>$noteId,'revision'=>2]),null,true);verify($r['status']===403,'Note deletion requires a valid CSRF token');
+    $previous=array_map('intval',array_column(job_notes(job($jobId,2)),'id'));$order=array_reverse($previous);
+    $sortForm=['action'=>'job_note_reorder','csrf'=>$csrf,'production_id'=>2,'job_id'=>$jobId,'note_order'=>$order,'previous_order'=>$previous];
+    $r=$request('/index.php?page=production&id=2&job='.$jobId,$sortForm,null,true);verify($r['status']===200&&$r['json']['order']===$order,'Background note reordering persists without replacing note contents');
+    $r=$request('/index.php?page=production&id=2&job='.$jobId,$sortForm,null,true);verify($r['status']===409,'Outdated sort requests retain the current saved order');
+    $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($sortForm,['csrf'=>'invalid']),null,true);verify($r['status']===403,'Sorting requires a valid CSRF token');
     $r=$request('/index.php?page=production&id=2&job='.$jobId,array_replace($noteForm,['action'=>'job_note_delete','note_id'=>$noteId,'revision'=>2]),null,true);verify($r['status']===200&&$r['json']['html']===null&&!one('SELECT id FROM job_notes WHERE id = ?',[$noteId]),'Background note deletion preserves the other notes');
     $material = ['action' => 'material_save', 'csrf' => $csrf, 'production_id' => 2, 'job_id' => $jobId, 'name' => 'Async material', 'quantity' => '2,5', 'unit' => 'm', 'note' => 'Initial'];
     $r = $request('/index.php?page=production&id=2&job=' . $jobId, $material, null, true);
