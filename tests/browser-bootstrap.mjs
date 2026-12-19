@@ -254,6 +254,11 @@ try {
     if(process.env.UI_SCREENSHOTS){await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(fixtures,page+'.png'),Buffer.from(shot.data,'base64'));}
     console.log('PASS Bootstrap browser: '+page+' at desktop / 390px / 320px');
   }
+  const reloadReady=async()=>{
+    const origin=await evaluate('performance.timeOrigin');await send('Page.reload');
+    for(let i=0;i<100;i++){if(await evaluate(`performance.timeOrigin!==${origin} && document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))return;await delay(50);}
+    throw Error('Reloaded theme page did not become ready');
+  };
   await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?ui=dashboard`});
   for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await delay(80);
@@ -261,15 +266,12 @@ try {
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});await delay(80);
   assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'light','System mode tracks live light preference');
   await evaluate(`document.querySelector('[data-theme="dark"]').click()`);
-  await send('Page.reload');
-  for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
+  await reloadReady();
   assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'dark','Explicit mode persists across reload despite light system setting');
-  await evaluate(`localStorage.setItem('production-cloud-theme','invalid')`);await send('Page.reload');
-  for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
+  await evaluate(`localStorage.setItem('production-cloud-theme','invalid')`);await reloadReady();
   assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'light','Invalid stored preference falls back to system');
   const blockedStorage=await send('Page.addScriptToEvaluateOnNewDocument',{source:`Storage.prototype.getItem=()=>{throw new Error('Storage disabled')};Storage.prototype.setItem=()=>{throw new Error('Storage disabled')};`});
-  await send('Page.reload');
-  for(let i=0;i<100;i++){if(await evaluate(`document.readyState==='complete' && Boolean(document.querySelector('[data-theme-toggle]'))`))break;await delay(50);}
+  await reloadReady();
   await evaluate(`document.querySelector('[data-theme="dark"]').click()`);
   assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),'dark','Blocked storage still allows switching mode');
   await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:blockedStorage.identifier});
