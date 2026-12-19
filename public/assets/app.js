@@ -1,4 +1,5 @@
-import {bindJobNotes} from './job-notes.mjs?v=a9265ef760ed';
+import {bindAppDialogs} from './app-dialogs.mjs?v=e1fa35c716a4';
+import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';
 import './document-reader.mjs?v=be0bd23900be';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=096d7d39c979';
@@ -14,12 +15,11 @@ bindJobCreation(document);
 bindInlineEditing(document);
 bindBrandControls();
 bindPlaceSearch(document);
-bindJobNotes(document);
+const notes=bindJobNotes(document);
+bindAppDialogs(document,{notes});
 
 // Core actions remain usable without JavaScript.
 document.addEventListener('click', event => {
-  const button = event.target.closest('[data-confirm]');
-  if (button && !window.confirm(button.dataset.confirm)) event.preventDefault();
   if (event.target.closest('[data-print]')) window.print();
   const jump = event.target.closest('[data-job-jump]');
   if (jump) { const panel = document.getElementById(jump.hash.slice(1)); if (panel?.tagName === 'DETAILS') panel.open = true; }

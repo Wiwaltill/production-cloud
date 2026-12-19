@@ -10,7 +10,7 @@ export function applyNoteResult(board,result){
  board.querySelector('[data-notes-count]').textContent=String(result.count);board.querySelector('[data-notes-empty]').hidden=result.count>0||board.querySelector('[data-note-new]')?.hidden===false;
 }
 export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globalThis.FormData}={}){
- const states=new WeakMap(),cards=new WeakMap();
+ const states=new WeakMap(),cards=new WeakMap();let allowLeave=false;
  const text=field=>(field.innerText??field.textContent).replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ');
  const snapshot=card=>({title:text(card.querySelector('[data-note-field="title"]')).replace(/\n/g,' ').trim(),body:text(card.querySelector('[data-note-field="body"]')).trim()});
  const same=(a,b)=>a.title===b.title&&a.body===b.body;
@@ -29,7 +29,7 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
  }
  function saveCard(card,retry=false){
   if(!card.isConnected)return;const state=cardState(card),board=card.closest('[data-job-notes]'),value=snapshot(card);
-  if(state.saving||(!retry&&state.failed)||!dirty(card))return;
+  if(state.confirming||card.querySelector('form[data-job-note-form][data-busy]')||state.saving||(!retry&&state.failed)||!dirty(card))return;
   if(card.hasAttribute('data-note-new')&&!value.title&&!value.body)return;
   if(!value.body){state.failed=true;errorFor(card,'Bitte einen Notiztext eingeben. Dein Entwurf bleibt erhalten.');return;}
   const form=card.querySelector('[data-note-save-form]');
@@ -100,7 +100,6 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
  doc.addEventListener('click',event=>{
   if(event.defaultPrevented)return;
   const open=event.target.closest('[data-note-open="new"]');if(open){newCard(open.closest('[data-job-notes]'));return;}
-  const edit=event.target.closest('[data-note-edit]');if(edit){edit.closest('[data-note-card]').querySelector('[data-note-field="body"]').focus();return;}
   const retry=event.target.closest('[data-note-retry]');if(retry){saveCard(retry.closest('[data-note-card]'),true);return;}
   const discard=event.target.closest('[data-note-discard]');if(discard){
    const card=discard.closest('[data-note-card]'),state=cardState(card);if(state.saving)return;
@@ -130,7 +129,11 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   const board=form.closest('[data-job-notes]'),body=new Body(form),controls=[...form.querySelectorAll('button')],error=form.querySelector('[data-note-error]');form.dataset.busy='1';controls.forEach(control=>{control.disabled=true;});error.hidden=true;
   enqueue(board,async()=>{try{apply(board,await send(formEndpoint(form),body));feedback(board,'Notizzettel gelöscht.');}catch(failure){error.textContent=failure.message;error.hidden=false;}finally{delete form.dataset.busy;controls.forEach(control=>{control.disabled=false;});}});
  });
+ const editableCards=()=>[...doc.querySelectorAll('[data-note-card]')].filter(card=>card.querySelector('[data-note-save-form]'));
+ const hasUnsavedChanges=()=>editableCards().some(card=>cardState(card).saving||dirty(card));
+ const waitForSaves=async()=>{while([...doc.querySelectorAll('[data-job-notes]')].some(board=>stateFor(board).pending))await Promise.all([...doc.querySelectorAll('[data-job-notes]')].map(board=>stateFor(board).queue));};
  doc.defaultView.addEventListener('beforeunload',event=>{
-  if([...doc.querySelectorAll('[data-note-card]')].some(card=>card.querySelector('[data-note-save-form]')&&(cardState(card).saving||dirty(card)))){event.preventDefault();event.returnValue='';}
+  if(!allowLeave&&hasUnsavedChanges()){event.preventDefault();event.returnValue='';}
  });
+ return {hasUnsavedChanges,waitForSaves,cancelNavigation:()=>{allowLeave=false;},flush:async()=>{editableCards().forEach(card=>saveCard(card));await waitForSaves();},allowNavigation:()=>{allowLeave=true;doc.defaultView.setTimeout(()=>{allowLeave=false;},1000);},setConfirming:(button,active)=>{const card=button?.closest('[data-note-card]');if(card)cardState(card).confirming=active;}};
 }
