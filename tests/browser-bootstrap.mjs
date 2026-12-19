@@ -104,7 +104,8 @@ try {
         await evaluate(`document.querySelector('[data-theme="${mode}"]').click()`);
         assert.equal(await evaluate('document.documentElement.dataset.bsTheme'),mode,page+' selects '+mode);
         assert.equal(await evaluate(`document.querySelector('[data-theme="${mode}"]').getAttribute('aria-pressed')`),'true','Current mode is announced');
-        assert.equal(await evaluate(`getComputedStyle(document.querySelector('.card')).backgroundColor`),mode==='dark'?'rgb(33, 37, 41)':'rgb(255, 255, 255)',page+' Bootstrap card follows '+mode);
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('.card:not(.job-note)')).backgroundColor`),mode==='dark'?'rgb(33, 37, 41)':'rgb(255, 255, 255)',page+' Bootstrap card follows '+mode);
+        if(page==='job')assert.equal(await evaluate(`getComputedStyle(document.querySelector('.job-note')).backgroundColor`),mode==='dark'?'rgb(51, 39, 1)':'rgb(255, 243, 205)','Pinned note follows '+mode+' theme');
         if(headerColor)assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pc-header')).backgroundColor`),headerColor,'Header branding survives mode switch');
         for(const width of [1280,390,320]){await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,page+' fits '+mode+' at '+width+'px');}
       }
