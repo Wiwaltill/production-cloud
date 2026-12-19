@@ -12,3 +12,5 @@ No external font or CDN request is made by the application.
 
 The application prefers filled variants when Bootstrap provides a suitable equivalent.
 Directional controls and symbols without a matching filled version keep their standard form.
+
+SSO service icons mirror the complete service-icon selection in the production portal, including its filled variants. Header navigation keeps its separate outline mapping.

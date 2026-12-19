@@ -1,9 +1,12 @@
 <?php
 declare(strict_types=1);
+// Portal service choices use their exact portal glyphs, independently of navigation icons.
+const PORTAL_SERVICE_ICONS = ['globe'=>'globe', 'bolt'=>'lightning-charge-fill', 'cloud'=>'cloud-fill', 'users'=>'people-fill', 'calendar'=>'calendar3-fill', 'folder'=>'folder-fill', 'film'=>'film', 'music'=>'music-note-beamed', 'lightbulb'=>'lightbulb-fill', 'microphone'=>'mic-fill', 'plug'=>'plug-fill', 'server'=>'server', 'toolbox'=>'tools', 'tv'=>'tv-fill', 'school'=>'building-fill', 'exclamation-triangle'=>'exclamation-triangle-fill', 'box'=>'box-seam-fill', 'link'=>'link-45deg'];
 function icon(string $name, bool $header = false): string {
     static $cache = [];
     $files = ['folder' => 'collection-fill', 'archive' => 'archive-fill', 'users' => 'person-fill-gear', 'settings' => 'gear-fill', 'logout' => 'box-arrow-right', 'system' => 'circle-half', 'sun' => 'sun-fill', 'moon' => 'moon-stars-fill', 'services'=>'grid-3x3-gap-fill','home'=>'house-door-fill','bolt'=>'lightning-charge-fill','plug'=>'lightning-charge-fill','service-folder'=>'folder-fill','link'=>'link-45deg','globe'=>'globe','login'=>'box-arrow-in-right', 'grid' => 'grid-fill', 'plus' => 'plus-lg', 'file' => 'file-earmark-text-fill', 'search' => 'search', 'location' => 'geo-alt-fill', 'calendar' => 'calendar-date-fill', 'cloud' => 'cloud-fill', 'reset' => 'arrow-counterclockwise', 'chevron-down' => 'chevron-down', 'menu' => 'list'];
     if ($header) $files = array_replace($files, ['folder'=>'collection','archive'=>'archive','users'=>'person-gear','settings'=>'gear','sun'=>'sun','moon'=>'moon-stars','home'=>'house-door','bolt'=>'lightning-charge','plug'=>'lightning-charge','service-folder'=>'folder2-open','grid'=>'grid','file'=>'file-earmark-text','location'=>'geo-alt','calendar'=>'calendar3','cloud'=>'cloud']);
+    foreach (PORTAL_SERVICE_ICONS as $key => $file) $files['portal-service-' . $key] = $file;
     $name = $files[$name] ?? 'file-earmark-text-fill';
     if (!isset($cache[$name])) {
         $svg = file_get_contents(dirname(__DIR__) . '/public/assets/vendor/bootstrap-icons/' . $name . '.svg');
@@ -11,6 +14,7 @@ function icon(string $name, bool $header = false): string {
     }
     return $cache[$name];
 }
+function portal_service_icon(string $name): string { return icon('portal-service-' . (isset(PORTAL_SERVICE_ICONS[$name]) ? $name : 'globe')); }
 function header_icon(string $name): string { return icon($name, true); }
 function options(array $values, string $selected = ''): void { foreach ($values as $key => $label) echo '<option value="' . e($key) . '"' . ($selected === (string)$key ? ' selected' : '') . '>' . e($label) . '</option>'; }
 function field(string $name, string $label, string $value = '', string $type = 'text', bool $required = false, int $max = 200): void {
