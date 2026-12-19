@@ -17,7 +17,7 @@ const server=createServer(async(req,res)=>{try{
  if(req.method==='POST'){
    let body='';for await(const chunk of req)body+=chunk;requests.push(body);const fields=Object.fromEntries([...body.matchAll(/name="([^"\r\n]+)"\r\n\r\n([\s\S]*?)\r\n--/g)].map(match=>[match[1],match[2]]));if(fields.action==='job_note_color'){res.setHeader('Content-Type','application/json');if(failColor){res.statusCode=409;res.end(JSON.stringify({ok:false,message:'Color failed'}));return;}const id=Number(fields.note_id);notes.get(id).color=fields.note_color;res.end(JSON.stringify({ok:true,id,color:fields.note_color,message:'Color saved'}));return;}if(fields.action==='job_note_reorder'){res.setHeader('Content-Type','application/json');if(failOrder){res.statusCode=409;res.end(JSON.stringify({ok:false,message:'Sort conflict'}));return;}order=[...body.matchAll(/name="note_order\[\]"\r\n\r\n([0-9]+)\r\n--/g)].map(match=>Number(match[1]));res.end(JSON.stringify({ok:true,order,message:'Order saved'}));return;}if(failSave&&fields.action==='job_note_save'){res.setHeader('Content-Type','application/json');res.statusCode=422;res.end(JSON.stringify({ok:false,message:'Save failed'}));return;}let id=Number(fields.note_id)||++next;const deleting=fields.action==='job_note_delete';if(deleting){notes.delete(id);order=order.filter(value=>value!==id);}else{if(!order.includes(id))order.push(id);notes.set(id,{body:fields.note_body,revision:(notes.get(id)?.revision||0)+1});}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,id,html:deleting?null:card(id),count:notes.size,message:'Saved'}));return;
  }
- res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script type="module" src="/init.mjs"></script><main class="container"><div data-job-notes><span data-notes-count>2</span><p data-notes-empty hidden>Empty</p><p data-notes-feedback hidden></p><div class="row row-cols-1 row-cols-lg-2 g-3" data-notes-list>'+order.map(card).join('')+'</div><form data-note-order-form hidden><input name="action" value="job_note_reorder"><input name="csrf" value="csrf-test"></form><button type="button" data-note-open="new">New note</button><dialog id="create" class="note-dialog" data-note-dialog data-note-new><button type="button" data-note-close>Close</button>'+form(0,'job_note_save')+'</dialog></div></main>');
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script type="module" src="/init.mjs"></script><main class="container"><div data-job-notes><span data-notes-count>2</span><p data-notes-empty hidden>Empty</p><p data-notes-feedback hidden></p><button type="button" data-note-open="new" aria-expanded="false">New note</button><div class="row row-cols-1 row-cols-lg-2 g-3" data-notes-list>'+order.map(card).join('')+'<article id="create" class="col" data-note-new hidden><section class="card card-body job-note"><button type="button" data-note-new-cancel>Cancel</button>'+form(0,'job_note_save')+'</section></article></div><form data-note-order-form hidden><input name="action" value="job_note_reorder"><input name="csrf" value="csrf-test"></form></div></main>');
  }catch(error){res.statusCode=500;res.end(error.message);}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const profile=await mkdtemp(join(tmpdir(),'pc-bootstrap-browser-'));
@@ -45,7 +45,7 @@ try {
   await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.php?page=production&id=7&job=3`});
   for(let i=0;i<100;i++){if(await evaluate('Boolean(window.ready)'))break;await delay(30);}
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:900,deviceScaleFactor:1,mobile:true});
-  const ids=()=>evaluate(`[...document.querySelector('[data-notes-list]').children].map(card=>Number(card.dataset.noteId))`);
+  const ids=()=>evaluate(`[...document.querySelector('[data-notes-list]').children].filter(card=>card.hasAttribute('data-note-id')).map(card=>Number(card.dataset.noteId))`);
   const waitSave=async()=>{for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('[data-notes-feedback]').textContent==='Order saved' && !document.querySelector('[data-note-drag]').disabled`))return;await delay(30);}throw Error('Sort save failed: '+await evaluate(`document.querySelector('[data-notes-feedback]').textContent`));};
   async function drag(from,to,touch){
     const points=await evaluate(`(()=>{window.scrollTo({top:0,behavior:'instant'});const a=document.querySelector('[data-note-id="${from}"] [data-note-drag]').getBoundingClientRect(),b=document.querySelector('[data-note-id="${to}"]').getBoundingClientRect();return {x:a.x+a.width/2,y:a.y+a.height/2,tx:b.x+b.width/2,ty:b.bottom-8};})()`);
@@ -70,9 +70,18 @@ try {
   failColor=true;await click('[data-note-id="1"] [data-note-color="red"]');await delay(200);failColor=false;
   assert.equal(await evaluate(`document.querySelector('[data-note-id="1"] .job-note').classList.contains('note-color-blue')`),true,'Failed color save keeps confirmed color');
   assert.equal(notes.get(1).body,'First note','Color sends no text changes');
-  await click('[data-note-open="new"]');assert.equal(await evaluate(`document.querySelector('#create').open`),true,'Create opens without disclosure');
+  await click('[data-note-open="new"]');assert.equal(await evaluate(`document.querySelector('#create').hidden`),false,'Create opens inline in the grid');
+  assert.equal(await evaluate(`document.querySelectorAll('dialog[open]').length`),0,'No creation dialog opens');
+  const createRequests=requests.length;await click('[data-note-open="new"]');await click('#create [data-note-new-cancel]');
+  assert.equal(await evaluate(`document.querySelector('#create').hidden`),true,'Cancel hides the unsaved card');
+  assert.equal(requests.length,createRequests,'Cancel creates no stored note');
+  await click('[data-note-open="new"]');assert.equal(await evaluate(`document.querySelector('#create textarea').value`),'Third note','Reopening preserves an unsaved draft');
+  failSave=true;await click('#create .btn-primary');await delay(200);failSave=false;
+  assert.equal(await evaluate(`document.querySelector('#create').hidden`),false,'Creation failure keeps inline draft visible');
+  assert.equal(await evaluate(`document.querySelector('#create textarea').value`),'Third note','Creation failure preserves text');
+  assert.equal(notes.size,2,'Failed creation does not add a note');
   await click('#create .btn-primary');for(let i=0;i<100;i++){if(await evaluate(`document.querySelectorAll('[data-note-id]').length===3`))break;await delay(30);}
-  assert.equal(await evaluate(`document.querySelector('#create').open`),false,'Successful create closes the dialog');
+  assert.equal(await evaluate(`document.querySelector('#create').hidden`),true,'Successful create hides the draft card');
   assert.equal(await evaluate(`document.querySelector('[data-note-id="2"] textarea').value`),'Unsubmitted draft','Creating preserves another open draft');
   await evaluate(`(()=>{const card=document.querySelector('[data-note-id="1"]');card.querySelector('textarea').value='Edited first';})()`);await click('[data-note-id="1"] [data-note-edit]');
   assert.equal(await evaluate(`document.querySelector('[data-note-id="1"] [data-note-editor]').hidden`),false,'Pencil opens inline editing');
@@ -92,5 +101,9 @@ try {
   const before=requests.length;await click('[data-note-id="1"] form [data-confirm]');await delay(100);assert.equal(requests.length,before,'Cancelling confirmation sends no delete');
   await evaluate('window.allowDelete=true');await click('[data-note-id="1"] [data-confirm]');await delay(200);assert.equal(await evaluate(`document.querySelector('[data-note-id="1"]')===null`),true,'Confirmed deletion removes only selected note');
   assert.equal(await evaluate(`document.querySelector('[data-note-id="2"] textarea').value`),'Unsubmitted draft');assert.equal(await evaluate(`document.querySelector('[data-notes-count]').textContent`),'2');assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false,'Note editors fit mobile width');
-  assert.equal(await evaluate('location.search'),'?page=production&id=7&job=3','Note actions do not reload or navigate');assert.deepEqual(errors,[]);console.log('PASS mouse / touch / keyboard sorting, persisted order, failure recovery and independent notes: create dialog / inline edit / confirmed delete preserve other drafts without page reload.');
+  for(const id of [...notes.keys()])await click(`[data-note-id="${id}"] [data-confirm]`),await delay(100);
+  assert.equal(await evaluate(`document.querySelector('[data-notes-count]').textContent`),'0','Unsaved card is excluded from saved note count');
+  await click('[data-note-open="new"]');assert.equal(await evaluate(`document.querySelector('[data-notes-empty]').hidden`),true,'Empty hint hides while creating a first note');
+  await click('#create [data-note-new-cancel]');assert.equal(await evaluate(`document.querySelector('[data-notes-empty]').hidden`),false,'Empty hint returns after cancelling first note');
+  assert.equal(await evaluate('location.search'),'?page=production&id=7&job=3','Note actions do not reload or navigate');assert.deepEqual(errors,[]);console.log('PASS mouse / touch / keyboard sorting, persisted order, failure recovery and independent notes: inline create / inline edit / confirmed delete preserve other drafts without page reload.');
 } finally {clearTimeout(timer);ws?.close();child.kill();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}

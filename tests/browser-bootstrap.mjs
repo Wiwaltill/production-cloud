@@ -180,10 +180,10 @@ try {
     }
     if(['production','job'].includes(page)){
       await click('[data-note-open="new"]');
-      assert.equal(await evaluate(`document.querySelector('[data-note-new]').open`),true,'New note opens directly in a dialog');
+      assert.equal(await evaluate(`document.querySelector('[data-note-new]').hidden`),false,'New note opens inline in the grid');
       assert.equal(await evaluate(`document.querySelector('[data-note-new]').querySelectorAll('details').length`),0,'New note has no nested disclosure');
-      await click('[data-note-new] [data-note-close]');
-      assert.equal(await evaluate(`document.querySelector('[data-note-new]').open`),false,'Dialog closes without losing the compact overview');
+      await click('[data-note-new] [data-note-new-cancel]');
+      assert.equal(await evaluate(`document.querySelector('[data-note-new]').hidden`),true,'Cancel hides the inline draft');
       if(await evaluate(`Boolean(document.querySelector('[data-note-edit]'))`)){
         await click('[data-note-edit]');assert.equal(await evaluate(`document.querySelector('article [data-note-editor]').hidden`),false,'Edit opens directly inline');
         await click('article [data-note-cancel]');
