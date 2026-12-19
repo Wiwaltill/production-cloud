@@ -76,6 +76,11 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   });
  });
  doc.addEventListener('input',event=>{const field=event.target.closest('[data-note-field]');if(field)cardState(field.closest('[data-note-card]')).failed=false;});
+ // Safari may leave the editor focused when tapping a non-focusable area outside it.
+ doc.addEventListener('pointerdown',event=>{
+  const card=doc.activeElement?.closest('[data-note-card]');
+  if(card?.querySelector('[data-note-save-form]')&&!card.contains(event.target))setTimeout(()=>saveCard(card),0);
+ });
  doc.addEventListener('focusout',event=>{
   const card=event.target.closest('[data-note-card]');if(!card?.querySelector('[data-note-save-form]'))return;
   setTimeout(()=>{if(!card.contains(doc.activeElement))saveCard(card);},0);
