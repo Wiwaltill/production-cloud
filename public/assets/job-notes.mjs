@@ -45,10 +45,19 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
     if(result.id!==id||result.color!==color||!['yellow','blue','green','red','purple','gray'].includes(result.color))throw new Error('Die Farbe konnte nicht bestätigt werden.');
     const card=board.querySelector(`article[data-note-id="${id}"]`);if(!card)throw new Error('Notizzettel nicht mehr vorhanden.');
     const section=card.querySelector('.job-note');for(const name of [...section.classList])if(name.startsWith('note-color-'))section.classList.remove(name);section.classList.add('note-color-'+color);
+    const chip=card.querySelector('[data-note-color-chip]');if(chip)chip.className='note-color-dot note-dot-'+color;
+    const palette=card.querySelector('[data-note-palette]');if(palette)globalThis.bootstrap?.Dropdown.getInstance(palette)?.hide();
     card.querySelectorAll('[data-note-color]').forEach(dot=>dot.setAttribute('aria-pressed',String(dot.value===color)));
     feedback(board,result.message||'Farbe gespeichert.');
    }catch(error){feedback(board,error.message);}
   });
+ });
+ doc.addEventListener('click',event=>{
+  const open=event.target.closest('[data-note-open]'),close=event.target.closest('[data-note-close]');
+  if(close){close.closest('dialog')?.close();return;}
+  if(!open)return;
+  const board=open.closest('[data-job-notes]'),dialog=open.dataset.noteOpen==='new'?board.querySelector('[data-note-new]'):open.closest('article').querySelector('[data-note-dialog]');
+  dialog.showModal();
  });
  doc.addEventListener('keydown',event=>{
   const handle=event.target.closest('[data-note-drag]');if(!handle||handle.disabled||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
@@ -63,7 +72,7 @@ export function bindJobNotes(doc,{send=postEdit,apply=applyNoteResult,Body=globa
   form.dataset.busy='1';form.setAttribute('aria-busy','true');controls.forEach(([control])=>{control.disabled=true;});error.hidden=true;
   const work=async()=>{
    const feedback=board.querySelector('[data-notes-feedback]');feedback.hidden=false;feedback.textContent='Wird gespeichert …';
-   try{const result=await send(endpoint,body);apply(board,result);feedback.textContent=result.message||'Notizzettel gespeichert.';if(creating){form.reset();form.closest('details').open=false;}}
+   try{const result=await send(endpoint,body);form.closest('dialog')?.close();apply(board,result);feedback.textContent=result.message||'Notizzettel gespeichert.';if(creating){form.reset();const details=form.closest('details');if(details)details.open=false;}}
    catch(failure){error.textContent=failure.message;error.hidden=false;feedback.textContent=failure.message;}
    finally{delete form.dataset.busy;form.removeAttribute('aria-busy');controls.forEach(([control,disabled])=>{control.disabled=disabled;});}
   };

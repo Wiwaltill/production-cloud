@@ -150,3 +150,8 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .note-color-button:disabled { opacity: .5; }
 .note-color-dot { width: 1rem; height: 1rem; border: 1px solid #0006; border-radius: 50%; }
 .note-dot-yellow { background: #ffda6a; } .note-dot-blue { background: #6ea8fe; } .note-dot-green { background: #75b798; } .note-dot-red { background: #ea868f; } .note-dot-purple { background: #bda0ef; } .note-dot-gray { background: #adb5bd; }
+
+.note-dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); background: var(--bs-body-bg); color: var(--bs-body-color); border-color: var(--bs-border-color) !important; }
+.note-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.note-toolbar form { margin: 0; }
+@media print { .note-dialog { display: none !important; } }
