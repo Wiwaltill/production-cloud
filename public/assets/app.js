@@ -3,11 +3,11 @@ import {bindAppDialogs} from './app-dialogs.mjs?v=92dd7cf06d5c';
 import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';
 import './document-reader.mjs?v=6d933b42e3af';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
-import './model-viewer.mjs?v=096d7d39c979';
+import './model-viewer.mjs?v=31471bc76996';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
 import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
 import {bindJobCreation} from './job-tools.mjs';
-import './photo-gallery.mjs';
+import './photo-gallery.mjs?v=6ca07cc0f1be';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs?v=78166b545bc9';
 
 document.documentElement.classList.remove('no-js');

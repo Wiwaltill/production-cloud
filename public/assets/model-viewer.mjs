@@ -1,29 +1,34 @@
+import {previewIcon,previewClose,observePreviewDock} from './floating-preview.mjs?v=040fe13655a9';
 import {formEndpoint} from './form-tools.mjs';
 import {applyUploadedDocuments} from './upload-tools.mjs';
 let modal, current, generation=0, abort;
 function panel() {
   if(modal) return modal;
   modal=document.createElement('div');modal.className='modal fade model-viewer';modal.tabIndex=-1;modal.setAttribute('aria-labelledby','model-viewer-title');
-  modal.innerHTML=`<div class="modal-dialog modal-fullscreen"><div class="modal-content"><div class="modal-header gap-2 flex-wrap"><h2 class="modal-title h5 me-auto" id="model-viewer-title">3D-Vorschau</h2><button class="btn btn-outline-secondary btn-sm" type="button" data-model-reset>Ansicht zurücksetzen</button><button class="btn btn-outline-secondary btn-sm" type="button" data-model-fullscreen>Vollbild</button><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Schließen"></button></div><div class="modal-body p-0 d-flex flex-column overflow-hidden"><p class="small px-3 py-2 mb-0 border-bottom">Drehen: ziehen mit einem Finger · Zoomen: zwei Finger auseinanderziehen / Mausrad · Verschieben: mit zwei Fingern ziehen</p><p class="px-3 py-2 mb-0" data-model-status role="status" aria-live="polite"></p><div class="model-stage flex-grow-1 position-relative" aria-label="Interaktives 3D-Modell"></div></div></div></div>`;
-  document.body.append(modal);
+  modal.innerHTML=`<div class="modal-dialog modal-fullscreen"><div class="modal-content">${previewClose()}<div class="modal-body p-0 d-flex flex-column overflow-hidden" data-model-body><div class="model-stage flex-grow-1 position-relative" aria-label="Interaktives 3D-Modell"></div></div><div class="reading-dock border bg-body rounded-4 shadow p-2" role="region" aria-label="3D-Steuerung"><h2 class="modal-title small text-body-secondary text-truncate text-center mb-1" id="model-viewer-title">3D-Vorschau</h2><div class="reading-toolbar d-flex flex-wrap gap-2 align-items-center justify-content-center"><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-minus aria-label="Verkleinern" title="Verkleinern">${previewIcon('dash-lg')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-plus aria-label="Vergrößern" title="Vergrößern">${previewIcon('plus-lg')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-reset aria-label="Ansicht zurücksetzen" title="Ansicht zurücksetzen">${previewIcon('arrow-counterclockwise')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-fullscreen aria-label="Vollbild" title="Vollbild" aria-pressed="false">${previewIcon('arrows-fullscreen')}</button><details class="reading-information"><summary class="btn btn-outline-secondary btn-sm reading-control" aria-label="Hinweise zur 3D-Vorschau" title="Hinweise">${previewIcon('info-circle-fill')}</summary><p class="small mt-2 mb-2">Drehen: ziehen mit einem Finger · Zoomen: zwei Finger auseinanderziehen / Mausrad · Verschieben: mit zwei Fingern ziehen</p><p class="alert alert-info small p-2 mb-0" data-model-status role="status" aria-live="polite"></p></details></div></div></div></div>`;
+
+  document.body.append(modal);observePreviewDock(modal,modal.querySelector('[data-model-body]'));
   modal.addEventListener('hidden.bs.modal',()=>{
     generation++;abort?.abort();current?.dispose();current=null;
     modal.querySelector('.model-stage').replaceChildren();
     if(document.fullscreenElement===modal) document.exitFullscreen().catch(()=>{});
   });
+  modal.querySelector('[data-model-plus]').addEventListener('click',()=>current?.zoomBy(.8));
+  modal.querySelector('[data-model-minus]').addEventListener('click',()=>current?.zoomBy(1.25));
+  document.addEventListener('fullscreenchange',()=>{const button=modal.querySelector('[data-model-fullscreen]'),full=document.fullscreenElement===modal;button.setAttribute('aria-pressed',String(full));button.setAttribute('aria-label',full?'Vollbild verlassen':'Vollbild');button.title=full?'Vollbild verlassen':'Vollbild';});
   modal.querySelector('[data-model-reset]').addEventListener('click',()=>current?.reset());
   modal.querySelector('[data-model-fullscreen]').addEventListener('click',async()=>{
-    try {if(document.fullscreenElement===modal) await document.exitFullscreen();else if(modal.requestFullscreen) await modal.requestFullscreen();else status('Diese Vorschau nutzt bereits die gesamte verfügbare Bildschirmfläche.');}
-    catch {status('Diese Vorschau nutzt bereits die gesamte verfügbare Bildschirmfläche.');}
+    try {if(document.fullscreenElement===modal) await document.exitFullscreen();else if(modal.requestFullscreen) await modal.requestFullscreen();else {status('Diese Vorschau nutzt bereits die gesamte verfügbare Bildschirmfläche.');modal.querySelector('.reading-information').open=true;}}
+    catch {status('Diese Vorschau nutzt bereits die gesamte verfügbare Bildschirmfläche.');modal.querySelector('.reading-information').open=true;}
   });return modal;
 }
-function status(message) {modal.querySelector('[data-model-status]').textContent=message;}
+function status(message,error=false) {const node=modal.querySelector('[data-model-status]');node.textContent=message;node.classList.toggle('alert-danger',error);node.classList.toggle('alert-info',!error);if(error)modal.querySelector('.reading-information').open=true;}
 async function open(button) {
   const element=panel(),token=++generation;
   abort?.abort();current?.dispose();current=null;abort=new AbortController();const signal=abort.signal;
   element.querySelector('.model-stage').replaceChildren();
   element.querySelector('.modal-title').textContent=button.dataset.modelTitle||'3D-Vorschau';
-  bootstrap.Modal.getOrCreateInstance(element).show();status('3D-Modell wird geladen …');
+  element.querySelector('.reading-information').open=true;bootstrap.Modal.getOrCreateInstance(element).show();status('3D-Modell wird geladen …');
   let loaded,renderer,controls,observer;
   try {
     const url=new URL(button.dataset.modelUrl,location.href);
@@ -38,6 +43,9 @@ async function open(button) {
     if(token!==generation) return;
     loaded=await loadModel(bytes,button.dataset.modelFormat);
     if(token!==generation) {loaded.dispose();return;}
+    status(loaded.warnings.size?[...loaded.warnings].join(' '):'3D-Vorschau geladen.');element.querySelector('.reading-information').open=loaded.warnings.size>0;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(token!==generation){loaded.dispose();return;}
     const stage=element.querySelector('.model-stage');
     renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
     renderer.setClearColor(0x202830);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -53,11 +61,11 @@ async function open(button) {
     const resize=()=>{const {width,height}=stage.getBoundingClientRect();if(!width||!height)return;renderer.setSize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();};
     observer=new ResizeObserver(resize);observer.observe(stage);resize();reset();
     renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
-    current={reset,dispose(){observer.disconnect();renderer.setAnimationLoop(null);controls.dispose();loaded.dispose();renderer.dispose();renderer.forceContextLoss();}};
+    current={reset,zoomBy(factor){const offset=camera.position.clone().sub(controls.target);offset.setLength(THREE.MathUtils.clamp(offset.length()*factor,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(offset);controls.update();},dispose(){observer.disconnect();renderer.setAnimationLoop(null);controls.dispose();loaded.dispose();renderer.dispose();renderer.forceContextLoss();}};
     status(loaded.warnings.size?[...loaded.warnings].join(' '):'3D-Vorschau geladen.');
   } catch(error) {
     observer?.disconnect();controls?.dispose();loaded?.dispose();renderer?.dispose();
-    if(token===generation && error.name!=='AbortError') status(error.message||'Die 3D-Vorschau konnte nicht geöffnet werden.');
+    if(token===generation && error.name!=='AbortError') status(error.message||'Die 3D-Vorschau konnte nicht geöffnet werden.',true);
   }
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-model-preview]');if(button){event.preventDefault();open(button);}});

@@ -45,6 +45,8 @@ export function bindPhotoZoom(surface, image, onChange = () => {}) {
   surface.addEventListener('touchcancel', () => { gesture = null; }, {passive: true});
   return {
     get scale() { return scale; },
+    refresh() { render(); },
+    zoomBy(factor) { if(!Number.isFinite(factor)||factor<=0)return;gesture=null;const next=Math.max(1,Math.min(5,scale*factor));x*=next/scale;y*=next/scale;scale=next;render(); },
     reset() { gesture = null; scale = 1; x = y = 0; render(); }
   };
 }

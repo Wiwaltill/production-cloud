@@ -1,4 +1,5 @@
-import {bindPhotoZoom} from './photo-zoom.mjs';
+import {previewIcon,previewClose,observePreviewDock} from './floating-preview.mjs?v=040fe13655a9';
+import {bindPhotoZoom} from './photo-zoom.mjs?v=b051dac05292';
 import {bindPhotoSwipe} from './photo-swipe.mjs';
 
 // Delegation also covers images added by background uploads.
@@ -19,7 +20,8 @@ function showPhoto(index) {
   current = (index + images.length) % images.length;
   const item = images[current];
   image.hidden = true;
-  status.textContent = 'Bild wird geladen …';
+  status.classList.remove('alert-danger');status.classList.add('alert-info');status.textContent = 'Bild wird geladen …';
+  const download=new URL(item.url);download.searchParams.delete('preview');dialog.querySelector('[data-gallery-download]').href=download.href;
   image.alt = item.title;
   image.src = item.url;
   caption.textContent = `${current + 1} / ${images.length} · ${item.title}`;
@@ -32,7 +34,8 @@ function createGallery() {
   dialog.tabIndex = -1;
   dialog.setAttribute('aria-label', 'Fotovorschau');
   dialog.setAttribute('aria-hidden', 'true');
-  dialog.innerHTML = `<div class="modal-dialog modal-fullscreen"><div class="modal-content"><div class="modal-header flex-wrap gap-2"><h1 class="modal-title fs-6 text-break flex-grow-1" data-gallery-caption aria-live="polite"></h1><button type="button" class="btn btn-outline-secondary btn-sm" data-gallery-reset hidden>Zoom zurücksetzen</button><button type="button" class="btn-close" data-gallery-close data-bs-dismiss="modal" aria-label="Fotovorschau schließen"></button></div><div class="modal-body photo-gallery-stage d-flex align-items-center gap-2"><button type="button" class="btn btn-outline-secondary fs-2 flex-shrink-0" data-gallery-previous aria-label="Vorheriges Bild"><span class="pc-symbol bi bi-chevron-left" aria-hidden="true"></span></button><div class="photo-gallery-image"><p class="text-body-secondary" data-gallery-status role="status"></p><img alt=""></div><button type="button" class="btn btn-outline-secondary fs-2 flex-shrink-0" data-gallery-next aria-label="Nächstes Bild"><span class="pc-symbol bi bi-chevron-right" aria-hidden="true"></span></button></div></div></div>`;
+  dialog.innerHTML = `<div class="modal-dialog modal-fullscreen"><div class="modal-content">${previewClose('Fotovorschau schließen','data-gallery-close')}<div class="modal-body photo-gallery-stage d-flex align-items-center justify-content-center"><div class="photo-gallery-image"><p class="alert alert-info py-2" data-gallery-status role="status"></p><img alt=""></div></div><div class="reading-dock border bg-body rounded-4 shadow p-2" role="region" aria-label="Fotosteuerung"><h1 class="modal-title small text-body-secondary text-truncate text-center mb-1" data-gallery-caption aria-live="polite"></h1><div class="reading-toolbar d-flex flex-wrap gap-2 align-items-center justify-content-center"><button type="button" class="btn btn-outline-secondary btn-sm reading-control" data-gallery-previous aria-label="Vorheriges Bild" title="Vorheriges Bild">${previewIcon('chevron-left')}</button><button type="button" class="btn btn-outline-secondary btn-sm reading-control" data-gallery-next aria-label="Nächstes Bild" title="Nächstes Bild">${previewIcon('chevron-right')}</button><button type="button" class="btn btn-outline-secondary btn-sm reading-control" data-gallery-minus aria-label="Verkleinern" title="Verkleinern">${previewIcon('dash-lg')}</button><button type="button" class="btn btn-outline-secondary btn-sm reading-control" data-gallery-plus aria-label="Vergrößern" title="Vergrößern">${previewIcon('plus-lg')}</button><button type="button" class="btn btn-outline-secondary btn-sm reading-control" data-gallery-reset aria-label="Zoom zurücksetzen" title="Einpassen">${previewIcon('arrows-fullscreen')}</button><span class="small" data-gallery-zoom>100 %</span><a class="btn btn-outline-secondary btn-sm reading-control" data-gallery-download download aria-label="Herunterladen" title="Herunterladen">${previewIcon('download')}</a><details class="reading-information"><summary class="btn btn-outline-secondary btn-sm reading-control" aria-label="Hinweise zur Fotovorschau" title="Hinweise">${previewIcon('info-circle-fill')}</summary><p class="alert alert-info small p-2 mt-2 mb-0">Mit Pfeilen oder Wischen blättern. Mit zwei Fingern zoomen und das vergrößerte Bild verschieben.</p></details></div></div></div></div>`;
+
   document.body.append(dialog);
   modal = new bootstrap.Modal(dialog);
   image = dialog.querySelector('img');
@@ -41,10 +44,13 @@ function createGallery() {
   previous = dialog.querySelector('[data-gallery-previous]');
   next = dialog.querySelector('[data-gallery-next]');
   image.addEventListener('load', () => { image.hidden = false; status.textContent = ''; });
-  image.addEventListener('error', () => { image.hidden = true; status.textContent = 'Bild konnte nicht geladen werden. Bitte erneut versuchen.'; });
+  image.addEventListener('error', () => { image.hidden = true; status.classList.remove('alert-info');status.classList.add('alert-danger');status.textContent = 'Bild konnte nicht geladen werden. Bitte erneut versuchen.'; });
   const surface = dialog.querySelector('.photo-gallery-image');
   const resetZoom = dialog.querySelector('[data-gallery-reset]');
-  zoom = bindPhotoZoom(surface, image, scale => { resetZoom.hidden = scale <= 1; });
+  zoom = bindPhotoZoom(surface, image, scale => { resetZoom.disabled = scale <= 1;dialog.querySelector('[data-gallery-minus]').disabled=scale<=1;dialog.querySelector('[data-gallery-plus]').disabled=scale>=5;dialog.querySelector('[data-gallery-zoom]').textContent=Math.round(scale*100)+' %'; });
+  dialog.querySelector('[data-gallery-plus]').addEventListener('click',()=>zoom.zoomBy(1.25));
+  dialog.querySelector('[data-gallery-minus]').addEventListener('click',()=>zoom.zoomBy(.8));
+  observePreviewDock(dialog,dialog.querySelector('.photo-gallery-stage'),()=>zoom?.refresh());
   resetZoom.addEventListener('click', () => zoom.reset());
   window.addEventListener('resize', () => { if (dialog.classList.contains('show')) zoom.reset(); });
   const resetSwipe = bindPhotoSwipe(surface, direction => {
@@ -78,7 +84,7 @@ document.addEventListener('click', event => {
   event.preventDefault();
   if (!dialog) createGallery();
   images = thumbnails.map(thumbnail => ({url: thumbnail.href, title: thumbnail.querySelector('img').alt}));
-  opener = link;
+  opener = link;dialog.querySelector('.reading-information').open=false;
   showPhoto(index);
   modal.show();
 });
