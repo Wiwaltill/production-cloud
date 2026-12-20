@@ -1,5 +1,5 @@
 import * as XLSX from './vendor/sheetjs/xlsx.mjs';
-import {officeArchive,MAX_PREVIEW_BYTES} from './office-files.mjs?v=6008f81b6639';
+import {officeArchive,MAX_PREVIEW_BYTES} from './office-files.mjs?v=d2d98a2d6158';
 let source,book,index=-1;
 self.onmessage=event=>{
  const {id,type,data,sheet=0,page=0,thumbnail=false}=event.data;

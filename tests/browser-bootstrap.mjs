@@ -248,7 +248,7 @@ try {
       await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await delay(100);
       assert.equal(await evaluate(`document.querySelector('.photo-gallery').classList.contains('show')`),false,'Escape closes Bootstrap modal');
       // A late-added thumbnail uses the same delegated gallery listener.
-      await evaluate(`const card=document.querySelector('[data-document-id] .document-thumbnail')?.closest('article'); if(card){const clone=card.cloneNode(true);clone.dataset.documentId='9999';document.querySelector('[data-document-list]').append(clone);clone.querySelector('[data-photo-preview]').click();}`);
+      await evaluate(`const card=document.querySelector('[data-document-id] .document-thumbnail[data-photo-preview]')?.closest('article'); if(card){const clone=card.cloneNode(true);clone.dataset.documentId='9999';document.querySelector('[data-document-list]').append(clone);clone.querySelector('[data-photo-preview]').click();}`);
       assert.equal(await evaluate(`document.querySelector('.photo-gallery').classList.contains('show')`),true,'Dynamically inserted photos open the Bootstrap modal');
       await evaluate(`document.querySelector('[data-gallery-close]').click()`);await delay(100);
     }

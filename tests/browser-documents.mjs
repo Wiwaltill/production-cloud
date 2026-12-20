@@ -1,5 +1,5 @@
 import {createServer} from 'node:http';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -13,11 +13,11 @@ function pdfFixture(){const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Ty
 const xls=XLSX.write(workbook,{type:'buffer',bookType:'biff8'});const documents={pdf:pdfFixture(),docx,xlsx,xls};const requests=[],network=[];
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname+url.search);
- if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'application/octet-stream');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
+ if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':url.pathname.endsWith('.svg')?'image/svg+xml':'application/octet-stream');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
  if(url.pathname.startsWith('/document.')){res.setHeader('Content-Type','application/octet-stream');res.setHeader('Content-Disposition','attachment');res.end(documents[url.pathname.split('.').pop()]||Buffer.from('bad file'));return;}
  res.setHeader('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self';img-src 'self' data: blob:;connect-src 'self' blob:;object-src 'none';base-uri 'none'");
  const thumb=(kind,id=kind,extra='')=>'<div class="col-12 col-sm-6 col-lg-3"><a class="document-preview-thumbnail ratio ratio-16x9" id="'+id+'" data-document-thumb data-document-size="'+documents[kind].length+'" data-read-preview="'+kind+'" data-read-title="Test '+kind+'" href="/document.'+kind+extra+'"><div data-document-thumb-content aria-hidden="true"></div><span class="document-thumb-fallback" data-document-thumb-fallback>'+kind+'</span></a></div>';
- res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row g-2" data-document-list>'+['pdf','docx','xlsx','xls'].map(kind=>thumb(kind)).join('')+'<div class="col"><a class="document-preview-thumbnail ratio ratio-16x9" id="large" data-document-thumb data-document-size="20000000" data-read-preview="pdf" href="/document.pdf?oversize=1"><div data-document-thumb-content></div><span data-document-thumb-fallback>PDF</span></a></div></div></main>');
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row g-2" data-document-list>'+['pdf','docx','xlsx','xls'].map(kind=>thumb(kind)).join('')+'<div class="col"><a class="document-preview-thumbnail ratio ratio-16x9" id="large" data-document-thumb data-document-size="20000000" data-read-preview="pdf" href="/document.pdf?oversize=1"><div data-document-thumb-content></div><span data-document-thumb-fallback>PDF</span></a></div><div class="col"><a class="document-preview-thumbnail ratio ratio-16x9" id="bad" data-document-thumb data-document-size="8" data-read-preview="pdf" href="/document.bad"><div data-document-thumb-content></div><span data-document-thumb-fallback>PDF</span></a></div></div></main>');
  }catch(error){res.statusCode=500;res.end(error.message);}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const profile=await mkdtemp(join(tmpdir(),'pc-bootstrap-browser-'));
@@ -53,6 +53,9 @@ try {
   await evaluate(`(()=>{const original=document.querySelector('#pdf').parentElement,clone=original.cloneNode(true),link=clone.querySelector('a');link.id='dynamic';delete link.dataset.thumbReady;link.href='/document.pdf?version=2';link.querySelector('[data-document-thumb-content]').replaceChildren();document.querySelector('[data-document-list]').append(clone);})()`);
   for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('#dynamic').dataset.thumbReady==='true'`))break;await delay(50);}
   assert.equal(await evaluate(`document.querySelector('#dynamic').dataset.thumbReady`),'true','New upload/version cards receive thumbnails asynchronously');
+  for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('#bad [data-document-thumb-fallback]').textContent==='Vorschau öffnen'`))break;await delay(30);}
+  assert.equal(await evaluate(`document.querySelector('#bad [data-document-thumb-fallback]').textContent`),'Vorschau öffnen','Broken thumbnails retain a usable preview link');
+  if(process.env.PREVIEW_SCREENSHOT_DIR){await mkdir(process.env.PREVIEW_SCREENSHOT_DIR,{recursive:true});await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});await evaluate(`window.scrollTo({top:0,behavior:'instant'})`);await delay(100);const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(process.env.PREVIEW_SCREENSHOT_DIR,'thumbnails.png'),Buffer.from(shot.data,'base64'));}
   for(const width of [1280,390,320]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<500});
    for(const kind of ['pdf','docx','xlsx','xls']){
@@ -66,6 +69,7 @@ try {
     const dock=await evaluate(`(()=>{const r=document.querySelector('.reading-dock').getBoundingClientRect();return {center:(r.left+r.right)/2,bottom:r.bottom,width:r.width};})()`);
     assert.ok(Math.abs(dock.center-width/2)<2&&dock.bottom<=800-8&&dock.width<=width-12,'Controls float at the bottom center on '+width+'px');
     assert.ok(await evaluate(`parseFloat(getComputedStyle(document.querySelector('[data-reader-stage]')).paddingBottom)>=document.querySelector('.reading-dock').offsetHeight+16`),'Last document lines can scroll clear of the floating dock');
+    if(kind==='pdf'&&process.env.PREVIEW_SCREENSHOT_DIR){await evaluate(`(async()=>{await Promise.all(['chevron-left','chevron-right','dash-lg','plus-lg','arrows-fullscreen','search','download','info-circle-fill'].map(async name=>{const img=new Image();img.src='/assets/vendor/bootstrap-icons/'+name+'.svg';await img.decode();}));})()`);const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(process.env.PREVIEW_SCREENSHOT_DIR,'reader-'+width+'.png'),Buffer.from(shot.data,'base64'));}
     if(kind==='pdf'){
       assert.equal(await evaluate(`document.querySelector('[data-pdf-count]').textContent`),'von 2');
       await click('[data-pdf-next]');for(let i=0;i<60;i++){if(await evaluate(`document.querySelector('[data-pdf-page]').value==='2'`))break;await delay(50);}assert.equal(await evaluate(`document.querySelector('[data-pdf-page]').value`),'2');
@@ -84,5 +88,9 @@ try {
     await click('.document-reader .btn-close');await delay(350);assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0,'Closing releases preview contents '+kind+' '+width+' '+JSON.stringify(await evaluate(`({modal:document.querySelector('.document-reader').className,status:document.querySelector('[data-reader-status]').textContent})`))+' '+JSON.stringify(errors));
    }
   }
+  await click('#bad');await delay(300);
+  for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`))break;await delay(30);}
+  assert.equal(await evaluate(`document.querySelector('.reading-information').open`),true,'Broken document shows an in-app error in the dock');
+  assert.equal(await evaluate(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`),true);await click('.reading-close');await delay(300);
   assert.equal(network.some(url=>!url.startsWith(`http://127.0.0.1:${server.address().port}/`)&&!url.startsWith('blob:')&&!url.startsWith('data:')),false,'Reader makes no external network requests');assert.deepEqual(errors,[],'No uncaught reader exceptions');console.log('PASS floating reader dock and local PDF / Word / Excel thumbnails: dynamic cards, large-file fallback, search, zoom, sheets, mobile and cleanup.');
 } finally {clearTimeout(timer);ws?.close();child.kill();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}

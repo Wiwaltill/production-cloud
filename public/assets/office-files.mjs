@@ -20,7 +20,7 @@ export async function fetchPreview(url,signal,maxBytes=MAX_PREVIEW_BYTES){
   const target=new URL(url,location.href);if(target.origin!==location.origin)throw new Error('Ungültige Dokumentadresse.');
   const response=await fetch(target,{credentials:'same-origin',signal,cache:'no-store'});
   if(!response.ok)throw new Error('Datei konnte nicht geladen werden. Bitte Anmeldung und Zugriff prüfen.');
-  if(Number(response.headers.get('content-length'))>maxBytes)throw new Error('Die Datei ist für diese Vorschau zu groß.');
+  if(Number(response.headers.get('content-length'))>maxBytes){await response.body?.cancel();throw new Error('Die Datei ist für diese Vorschau zu groß.');}
   const reader=response.body.getReader(),chunks=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxBytes){await reader.cancel();throw new Error('Die Datei ist für diese Vorschau zu groß.');}chunks.push(value);}}
   finally{reader.releaseLock();}

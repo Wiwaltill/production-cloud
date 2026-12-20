@@ -1,9 +1,9 @@
-import {fetchPreview} from './office-files.mjs?v=6008f81b6639';
+import {fetchPreview} from './office-files.mjs?v=d2d98a2d6158';
 import {openPdf} from './pdf-source.mjs?v=bae7d5972957';
 const MAX_THUMB_BYTES=10*1024*1024,states=new Map(),queue=[];let running=0;
 function sheetPreview(bytes,signal){
  return new Promise((resolve,reject)=>{
-  const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=9e31f49fd75a',import.meta.url),{type:'module'});
+  const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=ffce4c6b33dc',import.meta.url),{type:'module'});
   const abort=()=>{worker.terminate();reject(new DOMException('Abgebrochen','AbortError'));};signal.addEventListener('abort',abort,{once:true});
   const finish=(error,result)=>{signal.removeEventListener('abort',abort);worker.terminate();error?reject(error):resolve(result);};
   worker.onerror=()=>finish(new Error('Tabellenvorschau nicht verfügbar.'));
@@ -20,7 +20,7 @@ async function render(link,state){
   const task=page.render({canvas,canvasContext:canvas.getContext('2d'),viewport});state.cleanup.push(()=>task.cancel());await task.promise;if(signal.aborted)return;container.replaceChildren(canvas);
   await loading.destroy();state.cleanup=[];
  }else if(link.dataset.readPreview==='docx'){
-  const {renderWord}=await import('./word-reader.mjs?v=a727dfc8e3f9');if(signal.aborted)return;
+  const {renderWord}=await import('./word-reader.mjs?v=319505045d73');if(signal.aborted)return;
   const page=document.createElement('div');page.className='document-mini-page';renderWord(bytes,page,{thumbnail:true});if(!page.textContent.trim())throw new Error('Keine Textvorschau verfügbar.');container.replaceChildren(page);
  }else{
   const data=await sheetPreview(bytes,signal);if(signal.aborted)return;const page=document.createElement('div');page.className='document-mini-page document-mini-sheet';const table=document.createElement('table'),head=table.createTHead().insertRow();head.append(document.createElement('th'));
