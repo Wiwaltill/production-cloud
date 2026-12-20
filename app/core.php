@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/portal-updater/maintenance.php';
+$updaterConfigFile=defined('PRODUCTION_CLOUD_CONFIG')?PRODUCTION_CLOUD_CONFIG:dirname(__DIR__).'/config.local.php';
+if(is_file($updaterConfigFile)) { $updaterConfig=require $updaterConfigFile; $updaterState=($updaterConfig['storage']??dirname(__DIR__).'/storage').'/.portal-updater'; PortalSuiteUpdater\maintenance($updaterState,(in_array($_GET['page']??'',['updates','forgot','reset','portal-login'],true)||($_POST['action']??'')==='login'||defined('PRODUCTION_CLOUD_PORTAL_CALLBACK')), 'index.php?page=updates'); }
 
 const STATUSES = ['planning' => 'In Planung', 'confirmed' => 'Bestätigt', 'running' => 'In Durchführung', 'completed' => 'Abgeschlossen', 'archived' => 'Archiviert'];
 const DISCIPLINES = ['general' => 'Allgemein', 'roof' => 'Dach & Rigging', 'audio' => 'Beschallung', 'lighting' => 'Licht', 'video' => 'Video', 'wireless' => 'Funk & Frequenzen'];
