@@ -98,7 +98,12 @@ function settings(): array {
     if (!isset($s['header_color']) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $s['header_color'])) $s['header_color'] = $s['accent'];
     return $s;
 }
-function setting_write(string $key, string $value): void { query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$key, $value]); }
+function setting_write(string $key, string $value): void {
+    $upsert = db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
+        ? 'ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value'
+        : 'ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)';
+    query('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ' . $upsert, [$key, $value]);
+}
 function user_avatar_key(int $userId): string {
     $row = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['user_avatar_' . $userId]);
     $key = $row['setting_value'] ?? '';
