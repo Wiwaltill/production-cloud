@@ -45,6 +45,6 @@ function render_portal_brand_controls(array $s): void {
 <div class="brand-preview rounded p-3 mb-3" data-portal-preview><div class="d-flex align-items-center gap-2"><img width="120" height="36" class="brand-preview-logo flex-shrink-0" data-portal-header-logo alt=""<?= $src!==''?' src="'.e($src).'"':' hidden' ?>><strong class="text-break"><?= e(portal_display_settings($s)['company_name'].' · '.$s['app_name']) ?></strong></div><span class="d-block small">Header-Vorschau</span></div></div><button class="btn btn-primary">Design speichern</button></form>
 <?php }
 
-function render_portal_password_help(): void { $c=portal_sso_config();render_head('Passwort · Produktionsportal'); ?>
+function render_portal_password_help(): void { $c=portal_sso_config();$helpBrand=portal_display_settings(settings());render_head('Passworthilfe · ' . $helpBrand['app_name'] . ($helpBrand['company_name'] !== '' ? ' · ' . $helpBrand['company_name'] : '')); ?>
 <body class="bg-body-tertiary"><main class="container py-5"><section class="card card-body col-12 col-md-8 col-lg-6 mx-auto"><h1 class="h3">Passwort verwalten</h1><p>Bei gekoppeltem SSO wird dein Passwort im Produktionsportal verwaltet.</p><?php if($c): ?><a href="<?= e($c['portal_url']) ?>" target="_blank" rel="noopener noreferrer">Produktionsportal öffnen<span class="visually-hidden"> (öffnet in einem neuen Tab)</span></a><?php endif ?><a class="mt-3" href="<?= e(url(['page'=>'login','local'=>'1'])) ?>">Zur Anmeldung</a></section></main></body></html>
 <?php }

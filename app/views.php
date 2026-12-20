@@ -31,7 +31,8 @@ function render_head(string $title, bool $authenticated = false): void { ?>
 <!doctype html><html lang="de" class="no-js" data-theme-default="<?= e(portal_theme_default()) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= e($title) ?></title><link rel="icon" type="image/svg+xml" href="<?= e(asset('production-cloud-favicon.svg')) ?>?v=1"><script src="<?= e(asset('theme.js')) ?>"></script><link rel="stylesheet" href="<?= e(asset('vendor/bootstrap/bootstrap.min.css')) ?>"><link rel="stylesheet" href="<?= e(asset('app.css')) ?>"><?php if ($authenticated): ?><link rel="stylesheet" href="<?= e(url(['page' => 'theme'])) ?>"><?php endif ?><script defer src="<?= e(asset('vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script><?php if ($authenticated): ?><script type="module" src="<?= e(asset('app.js')) ?>"></script><?php endif ?></head>
 <?php }
 function render_login(?string $error): void {
-    render_head('Anmelden · Production Cloud'); ?>
+    $loginBrand=portal_display_settings(settings());
+    render_head('Anmelden · ' . $loginBrand['app_name'] . ($loginBrand['company_name'] !== '' ? ' · ' . $loginBrand['company_name'] : '')); ?>
 <body class="bg-body-tertiary"><main class="container py-5"><div class="d-flex justify-content-end mb-3"><?php render_theme_picker(); ?></div><div class="row justify-content-center"><div class="col-12 col-md-8 col-lg-5"><section class="card card-body p-4"><div class="text-primary mb-3 d-flex align-items-center gap-2"><?= icon('cloud') ?> Production Cloud</div><h1 class="h3">Willkommen zurück.</h1><p class="text-body-secondary">Melde dich mit deinem persönlichen Zugang an.</p>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif ?>
 <?php if (!empty($_SESSION['password_reset_done'])): unset($_SESSION['password_reset_done']); ?><div class="alert alert-success" role="status">Passwort gespeichert. Du kannst dich jetzt mit deinem neuen Passwort anmelden.</div><?php endif ?>
@@ -197,7 +198,7 @@ function render_discipline_settings(): void { ?>
 function render_password_recovery(string $page, ?string $error): void {
     if (portal_accounts_locked()) { render_portal_password_help(); return; }
     $reset = $page === 'reset'; $valid = $reset && reset_claim_user() !== null; ?>
-<?php render_head('Passwort zurücksetzen · Production Cloud'); ?><body class="bg-body-tertiary"><main class="container py-5"><div class="d-flex justify-content-end mb-3"><?php render_theme_picker(); ?></div><section class="card card-body col-12 col-md-8 col-lg-6 mx-auto"><h1 class="h3"><?= $reset ? 'Neues Passwort festlegen' : 'Passwort vergessen?' ?></h1>
+<?php $recoveryBrand=portal_display_settings(settings()); render_head('Passwort zurücksetzen · ' . $recoveryBrand['app_name'] . ($recoveryBrand['company_name'] !== '' ? ' · ' . $recoveryBrand['company_name'] : '')); ?><body class="bg-body-tertiary"><main class="container py-5"><div class="d-flex justify-content-end mb-3"><?php render_theme_picker(); ?></div><section class="card card-body col-12 col-md-8 col-lg-6 mx-auto"><h1 class="h3"><?= $reset ? 'Neues Passwort festlegen' : 'Passwort vergessen?' ?></h1>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif ?>
 <?php if (!$reset): ?>
 <?php if (isset($_SESSION['reset_notice'])): ?><div class="alert alert-info" role="status"><?= e($_SESSION['reset_notice']) ?></div><?php unset($_SESSION['reset_notice']); endif ?>
