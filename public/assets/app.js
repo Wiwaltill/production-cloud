@@ -3,7 +3,7 @@ import {bindAppDialogs} from './app-dialogs.mjs?v=92dd7cf06d5c';
 import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';
 import './document-reader.mjs?v=8329ea0ef15b';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
-import './model-viewer.mjs?v=11ae5eeecc8c';
+import './model-viewer.mjs?v=4419c4bebba5';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
 import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
 import {bindJobCreation} from './job-tools.mjs';

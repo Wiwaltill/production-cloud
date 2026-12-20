@@ -212,3 +212,8 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .reading-notice { margin: .4rem 0 0; padding: .4rem .5rem; max-height: 4.5rem; overflow: auto; overflow-wrap: anywhere; font-size: .75rem; line-height: 1.35; }
 [data-gallery-zoom], [data-reader-info] { font-variant-numeric: tabular-nums; white-space: nowrap; }
 [data-gallery-zoom] { width: 3.5rem; text-align: center; }
+
+/* Notices float independently of the model controls. */
+.model-viewer .reading-dock { overflow: visible; }
+.model-warning-panel { position: absolute; bottom: calc(100% + .5rem); left: 0; width: 100%; margin: 0; }
+.pc-symbol.bi-exclamation-triangle-fill { mask-image: url('vendor/bootstrap-icons/exclamation-triangle-fill.svg'); }

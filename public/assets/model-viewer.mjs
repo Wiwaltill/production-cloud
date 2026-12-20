@@ -1,11 +1,11 @@
 import {previewIcon,previewClose,observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {formEndpoint} from './form-tools.mjs';
 import {applyUploadedDocuments} from './upload-tools.mjs';
-let modal, current, generation=0, abort;
+let modal, current, generation=0, abort, dismissedMessage='';
 function panel() {
   if(modal) return modal;
   modal=document.createElement('div');modal.className='modal fade model-viewer';modal.tabIndex=-1;modal.setAttribute('aria-labelledby','model-viewer-title');
-  modal.innerHTML=`<div class="modal-dialog modal-fullscreen"><div class="modal-content">${previewClose()}<div class="modal-body p-0 d-flex flex-column overflow-hidden" data-model-body><div class="model-stage flex-grow-1 position-relative" aria-label="Interaktives 3D-Modell"></div></div><div class="reading-dock border bg-body rounded-4 shadow p-2" role="region" aria-label="3D-Steuerung"><h2 class="modal-title small text-body-secondary text-truncate text-center mb-1" id="model-viewer-title">3D-Vorschau</h2><div class="reading-toolbar d-flex flex-wrap gap-2 align-items-center justify-content-center"><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-minus aria-label="Verkleinern" title="Verkleinern">${previewIcon('dash-lg')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-plus aria-label="Vergrößern" title="Vergrößern">${previewIcon('plus-lg')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-reset aria-label="Ansicht zurücksetzen" title="Ansicht zurücksetzen">${previewIcon('arrow-counterclockwise')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-fullscreen aria-label="Vollbild" title="Vollbild" aria-pressed="false">${previewIcon('arrows-fullscreen')}</button></div><p class="reading-notice alert alert-warning" data-model-status tabindex="0" aria-label="Dateihinweise" role="status" aria-live="polite" hidden></p></div></div></div>`;
+  modal.innerHTML=`<div class="modal-dialog modal-fullscreen"><div class="modal-content">${previewClose()}<div class="modal-body p-0 d-flex flex-column overflow-hidden" data-model-body><div class="model-stage flex-grow-1 position-relative" aria-label="Interaktives 3D-Modell"></div></div><div class="reading-dock border bg-body rounded-4 shadow p-2" role="region" aria-label="3D-Steuerung"><h2 class="modal-title small text-body-secondary text-truncate text-center mb-1" id="model-viewer-title">3D-Vorschau</h2><div class="reading-toolbar d-flex flex-wrap gap-2 align-items-center justify-content-center"><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-minus aria-label="Verkleinern" title="Verkleinern">${previewIcon('dash-lg')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-plus aria-label="Vergrößern" title="Vergrößern">${previewIcon('plus-lg')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-reset aria-label="Ansicht zurücksetzen" title="Ansicht zurücksetzen">${previewIcon('arrow-counterclockwise')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-fullscreen aria-label="Vollbild" title="Vollbild" aria-pressed="false">${previewIcon('arrows-fullscreen')}</button><button class="btn btn-outline-secondary btn-sm reading-control" type="button" data-model-notices-toggle aria-label="Dateihinweise ausblenden" title="Dateihinweise ausblenden" aria-controls="model-file-notices" aria-expanded="true" hidden>${previewIcon('exclamation-triangle-fill')}</button></div><p id="model-file-notices" class="reading-notice model-warning-panel alert alert-warning shadow" data-model-status tabindex="0" aria-label="Dateihinweise" role="status" aria-live="polite" hidden></p></div></div></div>`;
 
   document.body.append(modal);observePreviewDock(modal,modal.querySelector('[data-model-body]'));
   modal.addEventListener('hidden.bs.modal',()=>{
@@ -13,6 +13,13 @@ function panel() {
     modal.querySelector('.model-stage').replaceChildren();
     if(document.fullscreenElement===modal) document.exitFullscreen().catch(()=>{});
   });
+  modal.querySelector('[data-model-notices-toggle]').addEventListener('click',()=>showNotices(modal.querySelector('[data-model-status]').hidden,true));
+  modal.addEventListener('keydown',event=>{
+    const button=modal.querySelector('[data-model-notices-toggle]');
+    if(event.key==='Escape'&&!button.hidden&&!modal.querySelector('[data-model-status]').hidden){
+      event.preventDefault();event.stopImmediatePropagation();showNotices(false,true);button.focus({preventScroll:true});
+    }
+  },true);
   modal.querySelector('[data-model-plus]').addEventListener('click',()=>current?.zoomBy(.8));
   modal.querySelector('[data-model-minus]').addEventListener('click',()=>current?.zoomBy(1.25));
   document.addEventListener('fullscreenchange',()=>{const button=modal.querySelector('[data-model-fullscreen]'),full=document.fullscreenElement===modal;button.setAttribute('aria-pressed',String(full));button.setAttribute('aria-label',full?'Vollbild verlassen':'Vollbild');button.title=full?'Vollbild verlassen':'Vollbild';});
@@ -22,13 +29,29 @@ function panel() {
     catch {status([...(current?.warnings??[]),'Diese Vorschau nutzt bereits die gesamte verfügbare Bildschirmfläche.'].join(' '),false,true);}
   });return modal;
 }
-function status(message,error=false,visible=false) {const node=modal.querySelector('[data-model-status]');node.textContent=message;node.hidden=!(visible||error);node.classList.toggle('alert-danger',error);node.classList.toggle('alert-warning',!error);}
+function showNotices(visible,user=false){
+  const node=modal.querySelector('[data-model-status]');
+  if(user)dismissedMessage=visible?'':node.textContent;
+  node.hidden=!visible;
+  const button=modal.querySelector('[data-model-notices-toggle]');
+  button.setAttribute('aria-expanded',String(visible));
+  button.setAttribute('aria-label',visible?'Dateihinweise ausblenden':'Dateihinweise anzeigen');
+  button.title=visible?'Dateihinweise ausblenden':'Dateihinweise anzeigen';
+}
+function status(message,error=false,visible=false,toggleable=true){
+  const node=modal.querySelector('[data-model-status]');
+  node.textContent=message;
+  node.classList.toggle('alert-danger',error);
+  node.classList.toggle('alert-warning',!error);
+  modal.querySelector('[data-model-notices-toggle]').hidden=!(visible||error)||!toggleable;
+  showNotices((visible||error)&&dismissedMessage!==message);
+}
 async function open(button) {
-  const element=panel(),token=++generation;
+  const element=panel(),token=++generation;dismissedMessage='';
   abort?.abort();current?.dispose();current=null;abort=new AbortController();const signal=abort.signal;
   element.querySelector('.model-stage').replaceChildren();
   element.querySelector('.modal-title').textContent=button.dataset.modelTitle||'3D-Vorschau';
-  bootstrap.Modal.getOrCreateInstance(element).show();status('3D-Modell wird geladen …',false,true);
+  bootstrap.Modal.getOrCreateInstance(element).show();status('3D-Modell wird geladen …',false,true,false);
   let loaded,renderer,controls,observer;
   try {
     const url=new URL(button.dataset.modelUrl,location.href);

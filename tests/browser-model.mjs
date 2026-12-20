@@ -124,6 +124,17 @@ try {
   assert.equal(await evaluate(`document.querySelector('[data-model-status]').hidden`),false,'Actual MVR/GDTF warnings remain visible');
   const warnings=await evaluate(`(()=>{const notice=document.querySelector('[data-model-status]'),dock=document.querySelector('.model-viewer .reading-dock').getBoundingClientRect(),button=document.querySelector('[data-model-plus]').getBoundingClientRect();return {height:notice.getBoundingClientRect().height,scroll:notice.scrollHeight>notice.clientHeight,width:dock.width,buttonY:button.y};})()`);
   assert.ok(warnings.height<=74&&warnings.scroll&&warnings.width<=418,'Long MVR warnings are bounded and scrollable');
+  const dockBounds=()=>evaluate(`(()=>{const r=document.querySelector('.model-viewer .reading-dock').getBoundingClientRect(),c=document.querySelector('.model-stage canvas').getBoundingClientRect();return [r.width,r.height,r.y,c.height];})()`);
+  const initialBounds=await dockBounds();
+  for(const visible of [false,true]){
+    await click('[data-model-notices-toggle]');await delay(100);
+    assert.equal(await evaluate(`document.querySelector('[data-model-status]').hidden`),!visible);
+    assert.equal(await evaluate(`document.querySelector('[data-model-notices-toggle]').getAttribute('aria-expanded')`),String(visible));
+    assert.deepEqual(await dockBounds(),initialBounds,'Toggling warnings preserves dock and canvas geometry');
+  }
+  await evaluate(`document.querySelector('[data-model-notices-toggle]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+  assert.equal(await evaluate(`document.querySelector('[data-model-status]').hidden && document.querySelector('.model-viewer').classList.contains('show')`),true,'Escape hides warnings without closing the viewer');
+  await click('[data-model-notices-toggle]');
   await evaluate(`document.querySelector('[data-model-status]').textContent+=' Weitere Dateihinweise.'.repeat(100)`);await delay(100);
   assert.equal(await evaluate(`document.querySelector('.model-viewer .reading-dock').getBoundingClientRect().width`),warnings.width,'Warnings do not stretch the control bar');
   assert.ok(Math.abs(await evaluate(`document.querySelector('[data-model-plus]').getBoundingClientRect().y`)-warnings.buttonY)<1,'Longer warnings do not move the controls');
