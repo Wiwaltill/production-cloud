@@ -57,6 +57,7 @@ try {
   assert.equal(await evaluate(`document.querySelector('#bad [data-document-thumb-fallback]').textContent`),'Vorschau öffnen','Broken thumbnails retain a usable preview link');
   if(process.env.PREVIEW_SCREENSHOT_DIR){await mkdir(process.env.PREVIEW_SCREENSHOT_DIR,{recursive:true});await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});await evaluate(`window.scrollTo({top:0,behavior:'instant'})`);await delay(100);const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(process.env.PREVIEW_SCREENSHOT_DIR,'thumbnails.png'),Buffer.from(shot.data,'base64'));}
   for(const width of [1280,390,320]){
+   await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
    await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<500});
    for(const kind of ['pdf','docx','xlsx','xls']){
     await click('#'+kind);await delay(600);
@@ -66,6 +67,7 @@ try {
     assert.equal(await evaluate(`document.querySelector('.document-reader').getBoundingClientRect().width>=innerWidth-1`),true,'Preview fills mobile / desktop viewport');
     await delay(60);
     assert.equal(await evaluate(`document.querySelector('.document-reader .modal-header')===null`),true,'Preview has no top toolbar');
+    if(width===320)assert.equal(await evaluate(`getComputedStyle(document.querySelector('.reading-dock')).backgroundColor`),'rgb(33, 37, 41)','Floating controls follow dark mode');
     const dock=await evaluate(`(()=>{const r=document.querySelector('.reading-dock').getBoundingClientRect();return {center:(r.left+r.right)/2,bottom:r.bottom,width:r.width};})()`);
     assert.ok(Math.abs(dock.center-width/2)<2&&dock.bottom<=800-8&&dock.width<=width-12,'Controls float at the bottom center on '+width+'px');
     assert.ok(await evaluate(`parseFloat(getComputedStyle(document.querySelector('[data-reader-stage]')).paddingBottom)>=document.querySelector('.reading-dock').offsetHeight+16`),'Last document lines can scroll clear of the floating dock');

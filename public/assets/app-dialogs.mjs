@@ -50,7 +50,7 @@ export function bindAppDialogs(doc,{notes}={}){
    if(button.disabled)return;event.preventDefault();event.stopImmediatePropagation();void confirmAction(button,()=>button.click());return;
   }
   const link=event.target.closest('a[href]');
-  if(!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||link.hasAttribute('download')||link.target&&link.target!=='_self'||!notes?.hasUnsavedChanges())return;
+  if(!link||link.matches('[data-read-preview],[data-photo-preview],[data-model-preview]')||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||link.hasAttribute('download')||link.target&&link.target!=='_self'||!notes?.hasUnsavedChanges())return;
   const url=new URL(link.href,doc.baseURI),current=new URL(win.location.href);
   if(!['http:','https:'].includes(url.protocol)||url.origin===current.origin&&url.pathname===current.pathname&&url.search===current.search)return;
   event.preventDefault();event.stopImmediatePropagation();if(busy)return;busy=true;
