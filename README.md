@@ -290,3 +290,7 @@ Auch Foto- und 3D-Vorschau verwenden die schwebende Leiste unten mittig und oben
 Allgemeine Bedienhinweise und Info-Schaltflächen sind aus den Dateivorschauen entfernt. Die Leisten haben feste responsive Breiten; lange Dateinamen werden gekürzt. Tatsächliche Datei-Warnungen (z. B. fehlende GDTF-Geometrien im MVR oder begrenzte Excel-Inhalte), Suchergebnisse und Fehler bleiben als kompakte Hinweise sichtbar. Lange Meldungen scrollen innerhalb eines begrenzten Bereichs und vergrößern die Leiste nicht unbegrenzt.
 
 MVR-Dateihinweise lassen sich über das kleine Warnsymbol ausblenden und wieder öffnen. Der Hinweisbereich schwebt separat über der Steuerleiste; ihre Größe und die 3D-Ansicht bleiben dabei unverändert. Beim Öffnen einer anderen Datei werden deren Hinweise wieder angezeigt.
+
+## Lokale Anmeldung
+
+Bei der lokalen Anmeldung kannst du E-Mail-Adresse oder Benutzername verwenden. Einen optionalen lokalen Benutzernamen legst du unter **Profil / Mein Konto** fest (3–64 Zeichen aus a–z, 0–9, Punkt, Bindestrich oder Unterstrich). Bestehende Konten behalten ihre E-Mail-Anmeldung. Der lokale Benutzername ist unabhängig vom Portal-Konto; SSO-Konten melden sich weiterhin über das Produktionsportal an.

@@ -4,9 +4,12 @@ declare(strict_types=1);
 function login_action(): void {
     $email = strtolower(text_input('email', 190, true));
     $password = (string)($_POST['password'] ?? '');
+    $user = PortalLocalLogin\account(db(), $email);
+    if ($user && portal_user_managed((int)$user['id'])) $user = null;
+    $loginKey = hash('sha256', $user ? 'user:' . $user['id'] : 'email:' . $email);
     $now = time();
     query('DELETE FROM login_attempts WHERE last_attempt < ?', [$now - 86400]);
-    $keys = [hash('sha256', 'ip:' . ($_SERVER['REMOTE_ADDR'] ?? 'local')) => 50, hash('sha256', 'email:' . $email) => 10];
+    $keys = [hash('sha256', 'ip:' . ($_SERVER['REMOTE_ADDR'] ?? 'local')) => 50, $loginKey => 10];
     ksort($keys);
     db()->beginTransaction();
     try {
@@ -19,11 +22,10 @@ function login_action(): void {
         }
         db()->commit();
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
-    $user = one('SELECT * FROM users WHERE email = ? AND active = 1', [$email]);
     $fallback = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi';
     $valid = password_verify($password, $user['password_hash'] ?? $fallback);
-    if (!$user || !$valid) throw new InvalidArgumentException('E-Mail oder Passwort ist falsch.');
-    query('DELETE FROM login_attempts WHERE fingerprint = ?', [hash('sha256', 'email:' . $email)]);
+    if (!$user || !$valid) throw new InvalidArgumentException('Benutzername, E-Mail oder Passwort ist falsch.');
+    query('DELETE FROM login_attempts WHERE fingerprint = ?', [$loginKey]);
     if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
         $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
         query('UPDATE users SET password_hash = ? WHERE id = ?', [$user['password_hash'], $user['id']]);
@@ -130,6 +132,11 @@ function handle_action(?array $user): void {
         unset($_SESSION['portal_service_menu']['refresh_after']);
         portal_sso_service_links($portal);
         redirect(array_intersect_key($_GET, array_flip(['page','view','id','job'])));
+    }
+    if ($action === 'local_username') {
+        if (portal_accounts_locked() || portal_user_managed((int)$user['id'])) throw new InvalidArgumentException('Dieses Konto wird im Produktionsportal verwaltet.');
+        PortalLocalLogin\saveUsername(db(), (int)$user['id'], $_POST['local_username'] ?? '');
+        flash('Benutzername gespeichert.'); redirect(['page' => 'account']);
     }
     if ($action === 'password') {
         if (portal_accounts_locked() || portal_user_managed((int)$user['id'])) throw new InvalidArgumentException('Das Passwort wird im Produktionsportal verwaltet.');
