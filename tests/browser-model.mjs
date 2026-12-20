@@ -28,7 +28,7 @@ const cyclicMvr=zipSync({'GeneralSceneDescription.xml':strToU8(scene(fixture(200
 const requested=[];
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requested.push(url.pathname);
- if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
+ if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.css')?'text/css':url.pathname.endsWith('.svg')?'image/svg+xml':'text/javascript');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
  if(url.pathname==='/legacy.mvr'){res.end(legacyMvr);return;}
  if(url.pathname==='/resources.mvr'){res.end(resourceMvr);return;}
  if(url.pathname==='/fixtures.mvr'){res.end(fixtureMvr);return;}
@@ -56,7 +56,7 @@ try {
   const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
   const evaluate=async(expression)=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
   const click=async selector=>{
-    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
+    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest',behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
     assert.ok(point.width>0&&point.height>0,'Clicked control is visible: '+selector);
     await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
@@ -85,7 +85,8 @@ try {
     const result=await evaluate(`(async()=>{const {loadModel}=await import('/assets/model-loader.mjs');const model=await loadModel(new Uint8Array(await(await fetch('/${file}.mvr')).arrayBuffer()),'mvr');let placeholders=0;model.root.traverse(node=>{if(node.material?.wireframe)placeholders++;});const result={placeholders,warnings:[...model.warnings]};model.dispose();return result;})()`);
     assert.ok(result.placeholders>0&&result.warnings.length>0,'Missing, malformed or cyclic GDTF falls back safely: '+file);
   }
-  for(const width of [1280,390]){
+  for(const width of [1280,390,320]){
+    await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
     await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<500});
     await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
     for(const selector of ['[data-model-format="glb"]','#mvr','#gdtf']){
@@ -95,6 +96,11 @@ try {
       await delay(350);
       assert.match(await evaluate(`document.querySelector('[data-model-status]').textContent`),/geladen/);
       const screenshot=async()=>{const clip=await evaluate(`(()=>{const r=document.querySelector('.model-stage canvas').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1};})()`);return (await send('Page.captureScreenshot',{format:'png',clip})).data;};
+      const layout=await evaluate(`(()=>{const dock=document.querySelector('.model-viewer .reading-dock').getBoundingClientRect(),canvas=document.querySelector('.model-stage canvas').getBoundingClientRect();return {center:(dock.left+dock.right)/2,bottom:dock.bottom,width:dock.width,clear:canvas.bottom<=dock.top-4};})()`);
+      assert.ok(Math.abs(layout.center-width/2)<2&&layout.bottom<=792&&layout.width<=width-12&&layout.clear,'3D controls float centrally below an unobscured canvas at '+width+' '+JSON.stringify(layout));
+      assert.equal(await evaluate(`document.querySelector('.model-viewer .modal-header')===null`),true,'3D preview has no top toolbar');
+      if(width===320)assert.equal(await evaluate(`getComputedStyle(document.querySelector('.model-viewer .reading-dock')).backgroundColor`),'rgb(33, 37, 41)','3D dock follows dark mode');
+      const initial=await screenshot();await click('[data-model-plus]');await delay(150);assert.notEqual(await screenshot(),initial,'Floating zoom-in control changes the model');await click('[data-model-minus]');await click('[data-model-reset]');await delay(150);
       const before=await screenshot();
       await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:width/2,y:450,id:1}]});
       await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:width/2+60,y:500,id:1}]});

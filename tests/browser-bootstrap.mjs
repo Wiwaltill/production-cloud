@@ -240,6 +240,7 @@ try {
       await evaluate(`document.querySelector('[data-photo-preview]').click()`);await delay(100);
       assert.equal(await evaluate(`document.querySelector('.photo-gallery').classList.contains('show')`),true,'Bootstrap photo modal opens');
       assert.ok(await evaluate(`document.querySelector('.photo-gallery-image').getBoundingClientRect().height > 100`),'Photo modal has a usable image surface');
+      assert.equal(await evaluate(`document.querySelector('.photo-gallery .modal-header')===null && Boolean(document.querySelector('.photo-gallery .reading-dock [data-gallery-next]'))`),true,'Photo navigation uses the common floating dock');
 
       assert.ok(await evaluate(`document.querySelector('[data-gallery-next] .bi-chevron-right')!==null && getComputedStyle(document.querySelector('[data-gallery-next] .pc-symbol')).maskImage.includes('bootstrap-icons/chevron-right.svg')`),'Gallery arrows use Bootstrap icon assets');
       const first=await evaluate(`document.querySelector('[data-gallery-caption]').textContent`);

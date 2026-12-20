@@ -77,3 +77,8 @@ test('Cancelled gestures stop panning and portrait images cannot pan into blank 
   emit('touchmove', [touch(100, 100)]);
   assert.equal(image.style.transform, 'translate(0px, 50px) scale(2)');
 });
+
+test('Floating zoom buttons share pinch limits and preserve zoom across layout refreshes',()=>{
+ const {zoom,image}=fixture();zoom.zoomBy(1.25);assert.equal(zoom.scale,1.25);zoom.refresh();assert.equal(zoom.scale,1.25);assert.match(image.style.transform,/scale\(1.25\)/);
+ zoom.zoomBy(100);assert.equal(zoom.scale,5);zoom.zoomBy(.001);assert.equal(zoom.scale,1);zoom.zoomBy(NaN);assert.equal(zoom.scale,1);
+});
