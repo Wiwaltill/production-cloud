@@ -16,6 +16,7 @@ check(str_contains(bootstrap_theme('#ffffff'), '--bs-btn-color:#111111') && str_
 check(!str_contains(bootstrap_theme('invalid; color:red'), 'invalid') && str_contains(bootstrap_theme('invalid; color:red'), '#0d6efd'), 'Bootstrap theme rejects unsafe colors and uses standard primary');
 check(str_contains(bootstrap_theme('#F3941E', '#213D4C'), 'background-color:#213D4C!important') && str_contains(bootstrap_theme('#F3941E', '#213D4C'), '--bs-btn-bg:#F3941E'), 'Header and primary colors remain independent');
 check(!str_contains(bootstrap_theme('#123456', 'red;}evil{'), 'evil'), 'Header color rejects unsafe CSS');
+check(str_contains(bootstrap_theme('#F3941E'), '.btn-outline-primary{--bs-btn-color:#F3941E;--bs-btn-border-color:#F3941E;--bs-btn-hover-bg:#F3941E;') && str_contains(bootstrap_theme('#ffffff'), '--bs-btn-hover-color:#111111') && str_contains(bootstrap_theme('#000000'), '--bs-btn-hover-color:#ffffff'), 'Outline primary buttons use corporate colors and readable hover text');
 check(brand_ink('#ffffff') === '#111111' && brand_ink('#213D4C') === '#ffffff', 'Header contrast selects readable text');
 $portalTest = ['portal_url' => 'https://portal.example.invalid/index.php', 'client_id' => str_repeat('a', 64), 'key' => str_repeat('b', 64)];
 $callback = 'https://cloud.example.invalid/portal-login';
