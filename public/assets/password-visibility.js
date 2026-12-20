@@ -14,7 +14,7 @@
         button.setAttribute('aria-pressed', String(visible));
         button.setAttribute('aria-label', visible ? hide : show);
         button.title = visible ? hide : show;
-        button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + paths[visible ? 'hide' : 'show'] + '</svg>';
+        button.innerHTML = '<svg class="bi bi-' + (visible ? 'eye-slash-fill' : 'eye-fill') + '" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + paths[visible ? 'hide' : 'show'] + '</svg>';
     }
     function init() {
         document.querySelectorAll('input[type="password"]').forEach(input => {
