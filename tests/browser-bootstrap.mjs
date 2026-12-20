@@ -142,6 +142,13 @@ try {
         for(const glyph of ['lightning-charge-fill','people-fill','plug-fill','music-note-beamed'])assert.ok(await evaluate(`Boolean(document.querySelector('.pc-header .dropdown-menu.show .bi-${glyph}'))`),'Services popup preserves portal glyph: '+glyph);
         assert.equal(await evaluate(`document.querySelector('.pc-header button[aria-label="Produktionsportal und Dienste"]').closest('.dropdown').querySelectorAll('form,button.dropdown-item,[role=status]').length`),0,'Services menu contains navigation links without refresh controls or diagnostics');
         assert.equal(await evaluate(`[...document.querySelectorAll('.pc-header .dropdown-menu.show a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer'))`),true,'Portal services open safely in new tabs');
+        await evaluate(`(()=>{const link=document.querySelector('.pc-services-menu li:last-child a').cloneNode(true);link.querySelector('span[dir]').textContent='KB Cheatsheets und Anleitungen';const li=document.createElement('li');li.append(link);document.querySelector('.pc-services-menu').append(li);})()`);
+        assert.equal(await evaluate(`(()=>{const label=document.querySelector('.pc-services-menu li:last-child span[dir]');const range=document.createRange();range.selectNodeContents(label);return range.getClientRects().length;})()`),1,'Long service name stays on one line on desktop');
+        for(const width of [390,320]){
+          await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+          await evaluate(`document.querySelector('.navbar-collapse').classList.add('show')`);
+          assert.equal(await evaluate(`(()=>{const r=document.querySelector('.pc-services-menu').getBoundingClientRect();return r.width<=innerWidth-31&&r.left>=0&&r.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;})()`),true,'Services menu stays inside '+width+'px viewport');
+        }
         await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
       }
     }

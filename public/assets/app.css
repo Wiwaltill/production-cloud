@@ -228,3 +228,14 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 }
 .navbar .navbar-toggler :is(i, svg) { width: 1.5rem; height: 1.5rem; font-size: 1.5rem; line-height: 1; }
 @media (min-width: 1200px) { .navbar.navbar-expand-xl .navbar-toggler { display: none; } }
+
+/* Match the portal menu while allowing longer service names to set its width. */
+.pc-services-menu {
+  width: max-content;
+  min-width: min(20rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: min(22rem, 55vh);
+  overflow-y: auto;
+}
+.pc-services-menu .dropdown-item { white-space: normal; }
+.pc-services-menu .dropdown-item > span { min-width: 0; overflow-wrap: anywhere; }
