@@ -4,12 +4,11 @@
 .icon { width: 1em; height: 1em; flex-shrink: 0; vertical-align: -.15em; }
 .brand-logo { width: auto; height: 2.25rem; max-width: 7.5rem; max-height: 2.25rem; object-fit: contain; }
 .pc-header > .container-xxl { max-width: 1440px; }
-.pc-header .navbar-brand { font-weight: 750; min-width: 0; max-width: calc(100% - 5rem); }
+.pc-header .navbar-brand { font-weight: 750; min-width: 0; max-width: calc(100% - 4rem); }
 .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-header .nav-link { white-space: nowrap; }
 .pc-header .nav-link.active, .pc-header .nav-link:hover { text-decoration: underline; text-underline-offset: .25em; }
-.pc-header .navbar-toggler { color: inherit; }
-.pc-header .navbar-toggler .icon { width: 1.5em; height: 1.5em; }
+
 @media (min-width: 1200px) { .pc-header .navbar-brand { max-width: 30%; } }
 .avatar { width: 2rem; height: 2rem; }
 .avatar-large { width: 6rem; height: 6rem; }
@@ -21,7 +20,7 @@
 .js-only { display: none; }
 .js .js-only { display: inline-flex; }
 .no-js .navbar-collapse { display: block; }
-.no-js .navbar-toggler { display: none; }
+.no-js .navbar .navbar-toggler { display: none; }
 summary { cursor: pointer; }
 details[open] > summary { margin-bottom: 1rem; }
 .drag-over { border-color: var(--bs-primary) !important; background: var(--bs-primary-bg-subtle) !important; }
@@ -217,3 +216,15 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .model-viewer .reading-dock { overflow: visible; }
 .model-warning-panel { position: absolute; bottom: calc(100% + .5rem); left: 0; width: 100%; margin: 0; }
 .pc-symbol.bi-exclamation-triangle-fill { mask-image: url('vendor/bootstrap-icons/exclamation-triangle-fill.svg'); }
+
+/* Consistent mobile navigation across the portal tools. */
+.navbar .navbar-toggler {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .3rem .6rem;
+    color: var(--bs-navbar-color);
+    border-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.navbar .navbar-toggler :is(i, svg) { width: 1.5rem; height: 1.5rem; font-size: 1.5rem; line-height: 1; }
+@media (min-width: 1200px) { .navbar.navbar-expand-xl .navbar-toggler { display: none; } }
