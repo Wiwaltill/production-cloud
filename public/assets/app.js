@@ -1,13 +1,13 @@
 import './document-thumbnails.mjs?v=a40914c7a01f';
 import {bindAppDialogs} from './app-dialogs.mjs?v=92dd7cf06d5c';
 import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';
-import './document-reader.mjs?v=8add3f9b1f1b';
+import './document-reader.mjs?v=8329ea0ef15b';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
-import './model-viewer.mjs?v=c37c9da180ef';
+import './model-viewer.mjs?v=11ae5eeecc8c';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
 import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
 import {bindJobCreation} from './job-tools.mjs';
-import './photo-gallery.mjs?v=7f204efaa1b1';
+import './photo-gallery.mjs?v=2771416de963';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs?v=78166b545bc9';
 
 document.documentElement.classList.remove('no-js');

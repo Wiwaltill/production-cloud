@@ -178,10 +178,6 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .reading-dock .modal-title { max-width: min(45rem,75vw); margin-inline: auto; }
 .reading-control { min-width: 2.5rem; min-height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; }
 .reading-search { display: flex; width: 100%; justify-content: center; }
-.reading-information summary { list-style: none; }
-.reading-information summary::marker, .reading-information summary::-webkit-details-marker { display: none; }
-.reading-information[open] { flex: 1 1 100%; }
-.reading-information[open] [data-reader-status] { max-width: 44rem; }
 .pc-symbol.bi-download { mask-image: url('vendor/bootstrap-icons/download.svg'); }
 .pc-symbol.bi-dash-lg { mask-image: url('vendor/bootstrap-icons/dash-lg.svg'); }
 .pc-symbol.bi-plus-lg { mask-image: url('vendor/bootstrap-icons/plus-lg.svg'); }
@@ -207,3 +203,12 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .pc-symbol.bi-arrow-counterclockwise { mask-image: url('vendor/bootstrap-icons/arrow-counterclockwise.svg'); }
 
 .document-thumbnail { display: block; }
+
+/* Stable dock widths keep captions and notices from moving the controls. */
+.reading-dock { width: min(38rem, calc(100% - 1.5rem)); max-width: calc(100% - 1.5rem); }
+.photo-gallery .reading-dock { width: min(28rem, calc(100% - 1.5rem)); }
+.model-viewer .reading-dock { width: min(26rem, calc(100% - 1.5rem)); }
+.reading-dock .modal-title { width: 100%; max-width: 100%; }
+.reading-notice { margin: .4rem 0 0; padding: .4rem .5rem; max-height: 4.5rem; overflow: auto; overflow-wrap: anywhere; font-size: .75rem; line-height: 1.35; }
+[data-gallery-zoom], [data-reader-info] { font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-gallery-zoom] { width: 3.5rem; text-align: center; }
