@@ -21,7 +21,7 @@ async function readPdf(bytes,session){
  if(pdf.numPages>2000)throw new Error('Das PDF ist für die Vorschau zu umfangreich (maximal 2000 Seiten).');
  el('[data-reader-pdf]').hidden=false;el('[data-pdf-count]').textContent='von '+pdf.numPages;el('[data-pdf-page]').max=String(pdf.numPages);
  const stage=el('[data-reader-stage]'),canvas=document.createElement('canvas');canvas.className='reading-pdf-canvas';canvas.setAttribute('aria-label','PDF-Seite');stage.replaceChildren(canvas);
- let page=1,zoom=1,task,revision=0,searching=false;
+ let page=1,zoom=1,task,revision=0,searching=false,notice='';
  async function render(){
   const token=++revision;const prior=task;prior?.cancel();if(prior)await prior.promise.catch(()=>{});if(token!==revision||session.abort.signal.aborted)return;const current=await pdf.getPage(page);if(token!==revision||session.abort.signal.aborted)return;
   const original=current.getViewport({scale:1}),fit=Math.min(1.7,Math.max(200,stage.clientWidth-32)/original.width),scale=fit*zoom;
@@ -31,19 +31,19 @@ async function readPdf(bytes,session){
   task=current.render({canvas,canvasContext:canvas.getContext('2d'),viewport,transform:resolution!==1?[resolution,0,0,resolution,0,0]:null});
   try{await task.promise;}catch(error){if(error.name==='RenderingCancelledException')return;throw error;}
   if(token!==revision||session.abort.signal.aborted)return;
-  el('[data-pdf-page]').value=String(page);el('[data-pdf-prev]').disabled=page===1;el('[data-pdf-next]').disabled=page===pdf.numPages;stage.scrollTo({top:0,left:0});el('[data-reader-info]').textContent=Math.round(zoom*100)+' %';status('Seite '+page+' von '+pdf.numPages+' · '+Math.round(zoom*100)+' %');
+  el('[data-pdf-page]').value=String(page);el('[data-pdf-prev]').disabled=page===1;el('[data-pdf-next]').disabled=page===pdf.numPages;stage.scrollTo({top:0,left:0});el('[data-reader-info]').textContent=Math.round(zoom*100)+' %';status(notice||'Seite '+page+' von '+pdf.numPages+' · '+Math.round(zoom*100)+' %');
  }
- const run=()=>render().catch(error=>{if(!session.abort.signal.aborted)status('PDF-Seite konnte nicht angezeigt werden.',true,true);});
+ const run=(resetNotice=true)=>{if(resetNotice)notice='';return render().catch(error=>{if(!session.abort.signal.aborted)status('PDF-Seite konnte nicht angezeigt werden.',true,true);});};
  const listen=(selector,event,fn)=>el(selector).addEventListener(event,fn,{signal:session.abort.signal});
  listen('[data-pdf-prev]','click',()=>{page=Math.max(1,page-1);run();});listen('[data-pdf-next]','click',()=>{page=Math.min(pdf.numPages,page+1);run();});
  listen('[data-pdf-page]','change',()=>{page=Math.min(pdf.numPages,Math.max(1,Number(el('[data-pdf-page]').value)||1));run();});
  listen('[data-pdf-minus]','click',()=>{zoom=Math.max(.5,zoom-.25);run();});listen('[data-pdf-plus]','click',()=>{zoom=Math.min(4,zoom+.25);run();});listen('[data-pdf-fit]','click',()=>{zoom=1;run();});
  listen('[data-pdf-search]','submit',async event=>{
-  event.preventDefault();const query=event.target.querySelector('input').value.trim().toLocaleLowerCase('de');if(!query||searching)return;searching=true;const button=event.target.querySelector('button');button.disabled=true;
-  try{for(let offset=0;offset<pdf.numPages;offset++){if(session.abort.signal.aborted)return;const index=(page+offset)%pdf.numPages+1;status('Suche auf Seite '+index+' …');const text=await (await pdf.getPage(index)).getTextContent();if(text.items.map(item=>item.str||'').join(' ').toLocaleLowerCase('de').includes(query)){page=index;await render();status('Suchtext gefunden auf Seite '+page+'.',true);return;}}status('Kein Treffer im durchsuchbaren PDF-Text.',true);}
+  event.preventDefault();const query=event.target.querySelector('input').value.trim().toLocaleLowerCase('de');if(!query||searching)return;notice='';searching=true;const button=event.target.querySelector('button');button.disabled=true;
+  try{for(let offset=0;offset<pdf.numPages;offset++){if(session.abort.signal.aborted)return;const index=(page+offset)%pdf.numPages+1;status('Suche auf Seite '+index+' …');const text=await (await pdf.getPage(index)).getTextContent();if(text.items.map(item=>item.str||'').join(' ').toLocaleLowerCase('de').includes(query)){page=index;notice='Suchtext gefunden auf Seite '+page+'.';await render();status(notice,true);return;}}notice='Kein Treffer im durchsuchbaren PDF-Text.';status(notice,true);}
   catch{if(!session.abort.signal.aborted)status('Der PDF-Text konnte nicht durchsucht werden.');}finally{searching=false;button.disabled=false;}
  });
- let resizeTimer,lastWidth=stage.clientWidth;const observer=new ResizeObserver(()=>{if(Math.abs(stage.clientWidth-lastWidth)<1)return;lastWidth=stage.clientWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(run,120);});observer.observe(stage);session.cleanup.push(()=>{clearTimeout(resizeTimer);observer.disconnect();task?.cancel();});await render();
+ let resizeTimer,lastWidth=stage.clientWidth;const observer=new ResizeObserver(()=>{if(Math.abs(stage.clientWidth-lastWidth)<1)return;lastWidth=stage.clientWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>run(false),120);});observer.observe(stage);session.cleanup.push(()=>{clearTimeout(resizeTimer);observer.disconnect();task?.cancel();});await render();
 }
 async function readSpreadsheet(bytes,session){
  const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=ffce4c6b33dc',import.meta.url),{type:'module'});let next=0,pending=new Map(),sheet=0,page=0,revision=0;
