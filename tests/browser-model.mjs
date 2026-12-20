@@ -93,8 +93,9 @@ try {
       await click(selector);
       for(let i=0;i<150;i++){if(await evaluate(`Boolean(document.querySelector('.model-stage canvas'))`))break;await delay(50);}
       assert.equal(await evaluate(`Boolean(document.querySelector('.model-stage canvas'))`),true,'Real WebGL canvas loads '+selector+' at '+width);
-      await delay(350);
+      for(let i=0;i<60;i++){if(await evaluate(`getComputedStyle(document.querySelector('.model-viewer .modal-dialog')).transform==='none'`))break;await delay(25);}
       assert.match(await evaluate(`document.querySelector('[data-model-status]').textContent`),/geladen/);
+      assert.equal(await evaluate(`document.querySelector('[data-model-status]').hidden && document.querySelector('.model-viewer .reading-information')===null`),true,'Successful 3D loads show no generic instruction panel');
       const screenshot=async()=>{const clip=await evaluate(`(()=>{const r=document.querySelector('.model-stage canvas').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1};})()`);return (await send('Page.captureScreenshot',{format:'png',clip})).data;};
       const layout=await evaluate(`(()=>{const dock=document.querySelector('.model-viewer .reading-dock').getBoundingClientRect(),canvas=document.querySelector('.model-stage canvas').getBoundingClientRect();return {center:(dock.left+dock.right)/2,bottom:dock.bottom,width:dock.width,clear:canvas.bottom<=dock.top-4};})()`);
       assert.ok(Math.abs(layout.center-width/2)<2&&layout.bottom<=792&&layout.width<=width-12&&layout.clear,'3D controls float centrally below an unobscured canvas at '+width+' '+JSON.stringify(layout));
@@ -117,6 +118,16 @@ try {
       assert.equal(await evaluate(`document.querySelectorAll('.model-stage canvas').length`),0,'Closing releases canvas');
     }
   }
+  await evaluate(`document.querySelector('#mvr').dataset.modelUrl='/broken.mvr'`);await click('#mvr');
+  for(let i=0;i<100;i++){if(await evaluate(`Boolean(document.querySelector('.model-stage canvas')) && document.querySelector('[data-model-status]').textContent.includes('GDTF')`))break;await delay(50);}
+  for(let i=0;i<60;i++){if(await evaluate(`getComputedStyle(document.querySelector('.model-viewer .modal-dialog')).transform==='none'`))break;await delay(25);}
+  assert.equal(await evaluate(`document.querySelector('[data-model-status]').hidden`),false,'Actual MVR/GDTF warnings remain visible');
+  const warnings=await evaluate(`(()=>{const notice=document.querySelector('[data-model-status]'),dock=document.querySelector('.model-viewer .reading-dock').getBoundingClientRect(),button=document.querySelector('[data-model-plus]').getBoundingClientRect();return {height:notice.getBoundingClientRect().height,scroll:notice.scrollHeight>notice.clientHeight,width:dock.width,buttonY:button.y};})()`);
+  assert.ok(warnings.height<=74&&warnings.scroll&&warnings.width<=418,'Long MVR warnings are bounded and scrollable');
+  await evaluate(`document.querySelector('[data-model-status]').textContent+=' Weitere Dateihinweise.'.repeat(100)`);await delay(100);
+  assert.equal(await evaluate(`document.querySelector('.model-viewer .reading-dock').getBoundingClientRect().width`),warnings.width,'Warnings do not stretch the control bar');
+  assert.ok(Math.abs(await evaluate(`document.querySelector('[data-model-plus]').getBoundingClientRect().y`)-warnings.buttonY)<1,'Longer warnings do not move the controls');
+  await click('.model-viewer .reading-close');await delay(350);
   assert.equal(await evaluate(`(async()=>{const {loadModel}=await import('/assets/model-loader.mjs');try{await loadModel(new Uint8Array(await(await fetch('/external.glb')).arrayBuffer()),'glb');return false;}catch(error){return error.message.includes('externe');}})()`),true,'External GLB resources are rejected before loading');
   const rejection=await evaluate(`(async()=>{const {loadModel}=await import('/assets/model-loader.mjs');try{await loadModel(new Uint8Array([0,1,2]),'glb');return false;}catch{return true;}})()`);assert.equal(rejection,true,'Malformed models fail safely');
   assert.deepEqual(errors,[],'No uncaught browser errors');

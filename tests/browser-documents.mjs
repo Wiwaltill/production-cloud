@@ -62,12 +62,13 @@ try {
    await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<500});
    for(const kind of ['pdf','docx','xlsx','xls']){
     await click('#'+kind);await delay(600);
-    for(let i=0;i<200;i++){const text=await evaluate(`document.querySelector('[data-reader-status]').textContent`);if(kind==='pdf'?text.startsWith('Seite '):kind==='docx'?text.startsWith('Leseansicht:'):text.startsWith('Leseansicht mit'))break;await delay(50);}
+    for(let i=0;i<200;i++){const text=await evaluate(`document.querySelector('[data-reader-status]').textContent`);if(kind==='pdf'?text.startsWith('Seite '):kind==='docx'?text.startsWith('Word-Vorschau geladen.'):text.startsWith('Tabelle geladen.'))break;await delay(50);}
     const text=await evaluate(`document.querySelector('[data-reader-status]').textContent`);
-    assert.match(text,kind==='pdf'?/^Seite /:kind==='docx'?/^Leseansicht:/:/^Leseansicht mit/,kind+' reader loads: '+text);
+    assert.match(text,kind==='pdf'?/^Seite /:kind==='docx'?/^Word-Vorschau geladen\./:/^Tabelle geladen\./,kind+' reader loads: '+text);
     assert.equal(await evaluate(`document.querySelector('.document-reader').getBoundingClientRect().width>=innerWidth-1`),true,'Preview fills mobile / desktop viewport');
     await delay(60);
     assert.equal(await evaluate(`document.querySelector('.document-reader .modal-header')===null`),true,'Preview has no top toolbar');
+    assert.equal(await evaluate(`document.querySelector('.document-reader .reading-information')===null && document.querySelector('[data-reader-status]').hidden`),true,'No generic document information is shown');
     if(width===320)assert.equal(await evaluate(`getComputedStyle(document.querySelector('.reading-dock')).backgroundColor`),'rgb(33, 37, 41)','Floating controls follow dark mode');
     const dock=await evaluate(`(()=>{const r=document.querySelector('.reading-dock').getBoundingClientRect();return {center:(r.left+r.right)/2,bottom:r.bottom,width:r.width};})()`);
     assert.ok(Math.abs(dock.center-width/2)<2&&dock.bottom<=800-8&&dock.width<=width-12,'Controls float at the bottom center on '+width+'px');
@@ -94,7 +95,7 @@ try {
   await click('#bad');
   for(let i=0;i<60;i++){if(await evaluate(`document.querySelector('.document-reader').classList.contains('show') && getComputedStyle(document.querySelector('.document-reader .modal-dialog')).transform==='none'`))break;await delay(25);}
   for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`))break;await delay(30);}
-  assert.equal(await evaluate(`document.querySelector('.reading-information').open`),true,'Broken document shows an in-app error in the dock');
+  assert.equal(await evaluate(`document.querySelector('[data-reader-status]').hidden`),false,'Broken document shows a compact in-app error in the dock');
   assert.equal(await evaluate(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`),true);await click('.reading-close');await delay(400);assert.equal(await evaluate(`document.querySelector('.document-reader').classList.contains('show')`),false,'Document preview closes before switching to photos');
   for(const width of [1280,390,320]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<500});await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
@@ -102,6 +103,7 @@ try {
    assert.equal(await evaluate(`Boolean(document.querySelector('.photo-gallery.show'))`),true,'Photo modal opens: '+JSON.stringify(errors));
    assert.ok(await evaluate(`document.querySelector('.photo-gallery img').naturalWidth>0&&!document.querySelector('.photo-gallery img').hidden`),'Photo contents load');
    assert.equal(await evaluate(`document.querySelector('.photo-gallery .modal-header')===null`),true,'Photos have no top toolbar');
+   assert.equal(await evaluate(`document.querySelector('.photo-gallery .reading-information')===null`),true,'Photos have no unnecessary instruction panel');
    const layout=await evaluate(`(()=>{const dock=document.querySelector('.photo-gallery .reading-dock').getBoundingClientRect(),surface=document.querySelector('.photo-gallery-image').getBoundingClientRect();return {center:(dock.left+dock.right)/2,bottom:dock.bottom,width:dock.width,clear:surface.bottom<=dock.top-4,height:surface.height};})()`);
    assert.ok(Math.abs(layout.center-width/2)<2&&layout.bottom<=792&&layout.width<=width-12&&layout.clear&&layout.height>150,'Photo controls float below a usable image at '+width+' '+JSON.stringify(layout));
    if(width===320)assert.equal(await evaluate(`getComputedStyle(document.querySelector('.photo-gallery .reading-dock')).backgroundColor`),'rgb(33, 37, 41)','Photo dock follows dark mode');
