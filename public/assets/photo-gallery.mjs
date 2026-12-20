@@ -1,4 +1,4 @@
-import {previewIcon,previewClose,observePreviewDock} from './floating-preview.mjs?v=040fe13655a9';
+import {previewIcon,previewClose,observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {bindPhotoZoom} from './photo-zoom.mjs?v=b051dac05292';
 import {bindPhotoSwipe} from './photo-swipe.mjs';
 

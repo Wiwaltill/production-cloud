@@ -1,4 +1,4 @@
-import {previewIcon,previewClose,observePreviewDock} from './floating-preview.mjs?v=040fe13655a9';
+import {previewIcon,previewClose,observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {formEndpoint} from './form-tools.mjs';
 import {applyUploadedDocuments} from './upload-tools.mjs';
 let modal, current, generation=0, abort;
