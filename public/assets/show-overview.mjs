@@ -1,13 +1,14 @@
-import {panGraphic,inputGainView} from './channel-input.mjs?v=eba68c2db7db';
+import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=f43cd984c955';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=a3dedb834d15';
 import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=8d15fd82f88d';
-import {parseM32} from './m32-scene.mjs?v=74bf348d026b';
+import {parseM32} from './m32-scene.mjs?v=6d633b4daca2';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=value=>['string','number','boolean'].includes(typeof value)?String(value).slice(0,1000):'';
 const yes=value=>value===true||value===1;
+const knownSwitch=value=>value===true||value===1?true:value===false||value===0?false:null;
 const flag=value=>value===undefined?'–':yes(value)?'Ja':'Nein';
 const number=value=>typeof value==='number'&&Number.isFinite(value)?value:null;
 const db=value=>number(value)===null?'–':value<=-144?'−∞':new Intl.NumberFormat('de-DE',{maximumFractionDigits:2}).format(value);
@@ -31,8 +32,9 @@ function wingInput(data,ch){
 function wingHeadamp(data,ch){
  const {group,index,off}=wingInput(data,ch);
  if(off||!['LCL','A','B','C'].includes(group)||!Number.isInteger(Number(index))||Number(index)<1||Number(index)>64)return null;
- return {gain:number(data.io?.in?.[group]?.[index]?.g),source:group+' '+index};
+ return {gain:number(data.io?.in?.[group]?.[index]?.g),source:group+' '+index,phantom:knownSwitch(data.io?.in?.[group]?.[index]?.vph)};
 }
+function wingSourcePolarity(data,ch){const {group,index,off}=wingInput(data,ch);return off?null:knownSwitch(data.io?.in?.[group]?.[index]?.pol);}
 const mixerPreferenceKey='production-cloud-hide-inactive';
 let mixerPreference=false;
 function hiddenPreference(){try{const saved=localStorage.getItem(mixerPreferenceKey);if(saved!==null)mixerPreference=saved==='1';}catch{}return mixerPreference;}
@@ -115,7 +117,7 @@ export function parseWing(bytes){
    for(const [target,send] of Object.entries(ch.send??{}))if(yes(send?.on))routes.push(`${/^MX/.test(target)?routeName('mtx',target.slice(2)):routeName('bus',target)} (${db(send.lvl)} dB${text(send.mode)?', '+text(send.mode):''})`);
    return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?(group==='OFF'?'OFF':`${text(group)} ${text(index)}`):'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
   });
-  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{members:kind==='dca'?dcas.get(String(Number(id)))??[]:undefined,inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&kind==='dca'&&!(dcas.get(String(Number(id)))?.length)?'Unbelegt':complete&&['ch','aux','bus','main','mtx'].includes(kind)&&!(['bus','main','mtx'].includes(kind)&&wingConfigured(ch,id))&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),headamp:wingHeadamp(data,ch),dynamics:wingDynamics(ch,'dyn'),gateSettings:wingDynamics(ch,'gate'),eqCurve:wingEq(ch.eq),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
+  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{members:kind==='dca'?dcas.get(String(Number(id)))??[]:undefined,inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&kind==='dca'&&!(dcas.get(String(Number(id)))?.length)?'Unbelegt':complete&&['ch','aux','bus','main','mtx'].includes(kind)&&!(['bus','main','mtx'].includes(kind)&&wingConfigured(ch,id))&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),headamp:wingHeadamp(data,ch),polarity:knownSwitch(ch.in?.set?.inv),sourcePolarity:wingSourcePolarity(data,ch),dynamics:wingDynamics(ch,'dyn'),gateSettings:wingDynamics(ch,'gate'),eqCurve:wingEq(ch.eq),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
@@ -214,7 +216,7 @@ export function overviewStrips(section,rows,signal){
   const source=element('div','channel-strip-source small text-body-secondary',[value('Eingangsquelle'),value('Quellenname')].filter(v=>v&&v!=='–').join(' · ')||'–');source.title=[value('Eingangsquelle'),value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');header.append(source);strip.append(header);
   const body=element('div','p-2');
   const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(data.inactiveReason?'text-bg-secondary':mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),data.inactiveReason||(mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –'));body.append(state);
-  const inputGain=inputGainView(data.headamp,data.trim);if(inputGain)body.append(inputGain);body.append(panGraphic(data.pan));
+  const inputGain=inputGainView(data.headamp,data.trim);if(inputGain)body.append(inputGain);const inputStatus=inputStatusView(data.headamp,data.polarity,data.sourcePolarity);if(inputStatus)body.append(inputStatus);body.append(panGraphic(data.pan));
   const fader=element('div','channel-fader');fader.setAttribute('role','img');fader.setAttribute('aria-label','Gespeicherter Fader: '+value('Fader (dB)')+' dB');
   const rail=element('div','channel-fader-rail');rail.setAttribute('aria-hidden','true');fader.append(rail);
   for(const [label,position] of [['+10',100],['0',80],['−10',60],['−30',35],['−60',15],['−∞',0]]){const tick=element('span','channel-fader-tick',label);tick.style.bottom=position+'%';tick.setAttribute('aria-hidden','true');fader.append(tick);}

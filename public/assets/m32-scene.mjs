@@ -132,10 +132,10 @@ export function parseM32(bytes){
     routes.push(`${name} (${db(level(send[1]))} dB${send[3]?', '+scalar(send[3]):''})`);
    }
    const input=['ch','auxin'].includes(kind)?sourceInfo(slot,records):null;
-   const headamp=input?.headamp!==null&&input?.headamp!==undefined?{gain:numeric(records.get('/headamp/'+String(input.headamp).padStart(3,'0'))?.[0]),source:input.label}:null;
+   const headamp=input?.headamp!==null&&input?.headamp!==undefined?{gain:numeric(records.get('/headamp/'+String(input.headamp).padStart(3,'0'))?.[0]),source:input.label,phantom:enabled(records.get('/headamp/'+String(input.headamp).padStart(3,'0'))?.[1])??null}:null;
    const label=kind==='main'?(id==='st'?'LR':'Mono'):String(Number(id));
    rows.push([label,scalar(config?.[0])||`${title} ${label}`,kind==='auxin'&&Number(id)>=7&&slot===0?'USB '+(id==='07'?'L':'R'):input?.label??'–','–','–',on===undefined?'–':on?'Nein':'Ja',db(fader),routes.join(' · ')||'–']);
-   stripData[label]={headamp,dynamics:m32Dynamics(records,path,'dyn'),gateSettings:m32Dynamics(records,path,'gate'),eqCurve:m32Eq(records,path),fader,pan:numeric(mix?.[kind==='main'&&id==='st'?2:3]),color:scalar(config?.[2]),trim:numeric(records.get(path+'/preamp')?.[0]),eq:enabled(records.get(path+'/eq')?.[0]),dyn:enabled(records.get(path+'/dyn')?.[0]),gate:enabled(records.get(path+'/gate')?.[0])};
+   stripData[label]={headamp,polarity:enabled(records.get(path+'/preamp')?.[1])??null,dynamics:m32Dynamics(records,path,'dyn'),gateSettings:m32Dynamics(records,path,'gate'),eqCurve:m32Eq(records,path),fader,pan:numeric(mix?.[kind==='main'&&id==='st'?2:3]),color:scalar(config?.[2]),trim:numeric(records.get(path+'/preamp')?.[0]),eq:enabled(records.get(path+'/eq')?.[0]),dyn:enabled(records.get(path+'/dyn')?.[0]),gate:enabled(records.get(path+'/gate')?.[0])};
   }
   if(rows.length)sections.push({title,columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows,stripData});
  }

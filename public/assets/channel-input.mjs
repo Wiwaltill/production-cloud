@@ -19,3 +19,15 @@ export function inputGainView(headamp,trim){
  const add=(label,value,source)=>{const row=document.createElement('div');row.className='d-flex justify-content-between gap-1';const term=document.createElement('dt');term.className='text-body-secondary fw-normal';term.textContent=label;const detail=document.createElement('dd');detail.className='text-body-emphasis fw-semibold text-break mb-0';detail.style.minWidth='0';detail.textContent=numeric(value)?format(value)+' dB':'–';if(source)row.title='Gespeicherter Vorverstärker: '+source;row.append(term,detail);list.append(row);};
  if(headamp)add('Gain',headamp.gain,headamp.source);if(hasTrim)add('Trim',trim);return list;
 }
+export function inputStatusView(headamp,polarity,sourcePolarity){
+ const known=value=>value===true||value===false;
+ if(!headamp&&!known(polarity)&&!known(sourcePolarity))return null;
+ const box=document.createElement('div');box.className='d-flex flex-wrap justify-content-center gap-1 mb-2';box.dataset.inputStatus='';
+ const state=value=>value===true?'an':value===false?'aus':'unbekannt';
+ const badge=(label,value,key,title,tone)=>{const item=document.createElement('span');item.className='badge border px-1 '+(value===true?'text-bg-'+tone:'bg-body-tertiary text-body-secondary');item.textContent=label+' '+(known(value)?state(value):'–');item.dataset.inputFlag=key;item.dataset.state=known(value)?state(value):'unknown';item.title=title;item.setAttribute('aria-label',title);box.append(item);};
+ if(headamp)badge('48V',headamp.phantom,'phantom','Gespeicherte 48V-Phantomspeisung: '+state(headamp.phantom)+(headamp.source?' · '+headamp.source:''),'danger');
+ badge('Ø',polarity,'polarity','Gespeicherte Kanalpolarität invertiert: '+state(polarity)+(known(sourcePolarity)?' · Quellenpolarität zusätzlich invertiert: '+state(sourcePolarity):''),'warning');
+ // Keep the two switches distinct: a source inversion must not masquerade as the channel switch.
+ if(sourcePolarity===true)badge('Ø SRC',true,'source-polarity','Gespeicherte Quellenpolarität invertiert: an (unabhängig vom Kanalschalter)','warning');
+ return box;
+}

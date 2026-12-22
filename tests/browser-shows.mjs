@@ -12,9 +12,9 @@ files.scn=Buffer.concat([files.scn,Buffer.from('\n/ch/01/eq/1 PEQ 1k97 -3.00 2.0
 let auxFixture='';for(let i=1;i<=8;i++){const id=String(i).padStart(2,'0'),usb=i>=7,name=usb?'USB '+(i===7?'L':'R'):'';auxFixture+=`/auxin/${id}/config "${name}" 55 GN ${usb?0:32+i}\n/auxin/${id}/preamp +0.0 OFF\n/auxin/${id}/eq OFF\n/auxin/${id}/mix ON -oo ON ${usb?(i===7?-100:100):0} OFF -oo\n/auxin/${id}/mix/01 ON -oo 0 POST 0\n/auxin/${id}/grp %00000000 %000000\n`;}
 for(let i=3;i<=12;i++){const id=String(i).padStart(2,'0');auxFixture+=`/bus/${id}/config "MixBus ${i}" 71 CY\n/bus/${id}/mix ON -oo OFF 0 OFF -oo\n/bus/${id}/eq OFF\n/bus/${id}/dyn OFF\n`;}
 files.scn=Buffer.concat([files.scn,Buffer.from(auxFixture)]);
-const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].pan=-75;eqSnapshot.ae_data.ch['1'].in.set.trim=2;eqSnapshot.ae_data.io.in.LCL['1'].g=24;eqSnapshot.ae_data.ch['2'].pan=100;eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};eqSnapshot.ae_data.ch['1'].dyn={on:true,mdl:'COMP',thr:-10,ratio:3,knee:3,att:50,hld:20,rel:150,gain:2,mix:80,auto:false};eqSnapshot.ae_data.ch['1'].dynsc={type:'OFF',f:1000,q:2,src:'SELF'};eqSnapshot.ae_data.ch['1'].gate={on:false,mdl:'GATE',thr:-40,range:40,ratio:'1:3',gain:0,mix:100,att:10,hld:10,rel:200};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
+const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].pan=-75;eqSnapshot.ae_data.ch['1'].in.set.trim=2;eqSnapshot.ae_data.io.in.LCL['1'].g=24;eqSnapshot.ae_data.io.in.LCL['1'].vph=true;eqSnapshot.ae_data.io.in.LCL['1'].pol=true;eqSnapshot.ae_data.ch['1'].in.set.inv=true;eqSnapshot.ae_data.io.in.A['2'].vph=false;eqSnapshot.ae_data.io.in.A['2'].pol=false;eqSnapshot.ae_data.ch['2'].in.set.inv=false;eqSnapshot.ae_data.ch['2'].pan=100;eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};eqSnapshot.ae_data.ch['1'].dyn={on:true,mdl:'COMP',thr:-10,ratio:3,knee:3,att:50,hld:20,rel:150,gain:2,mix:80,auto:false};eqSnapshot.ae_data.ch['1'].dynsc={type:'OFF',f:1000,q:2,src:'SELF'};eqSnapshot.ae_data.ch['1'].gate={on:false,mdl:'GATE',thr:-40,range:40,ratio:'1:3',gain:0,mix:100,att:10,hld:10,rel:200};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
 files.fx=Buffer.from(m32FxFixture().replace('/ch/01/mix/15 ON -oo 0 POST 0','/ch/01/mix/15 ON -12 0 POST 0').replace('/fxrtn/07/config \"\"','/fxrtn/07/config \"Custom return\"'));
-files.scn=Buffer.concat([files.scn,Buffer.from('\n/headamp/032 +30.0 OFF\n')]);
+files.scn=Buffer.concat([files.scn,Buffer.from('\n/headamp/032 +30.0 ON\n')]);
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
@@ -81,6 +81,8 @@ try {
      await click('.eq-detail .btn-close');
      assert.equal(await evaluate(`document.querySelector('.channel-strip [data-pan-position]').getAttribute('data-pan-position')`),'12.5','WING pan marker visualises the saved left position');
      assert.match(await evaluate(`document.querySelector('.channel-strip [data-channel-gain]').textContent`),/Gain\+24 dBTrim\+2 dB/,'WING headamp gain and trim are separate');
+     assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.channel-strip:first-child [data-input-flag]')).map(el=>[el.dataset.inputFlag,el.dataset.state])`),[['phantom','an'],['polarity','an'],['source-polarity','an']],'WING keeps phantom, channel inversion and source inversion distinct');
+     assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.channel-strip:nth-child(2) [data-input-flag]')).map(el=>[el.dataset.inputFlag,el.dataset.state])`),[['phantom','aus'],['polarity','aus']],'Saved OFF remains explicit and additional source badge stays hidden');
      assert.match(content,/Lead Vocal/);assert.match(content,/Gitarre/);assert.match(content,/Monitor/);
      await click('.show-overview-sections button:nth-child(2)');
      assert.match(await evaluate(`document.querySelector('.show-overview [data-overview-results]').textContent`),/Monitor/);
@@ -88,6 +90,8 @@ try {
      assert.match(content,/Lead Vocal/);assert.match(content,/AES50-A 1/);
      assert.equal(await evaluate(`document.querySelector('.channel-strip [data-pan-position]').getAttribute('data-pan-position')`),'50','M32 centre pan has a centred marker');
      assert.match(await evaluate(`document.querySelector('.channel-strip [data-channel-gain]').textContent`),/Gain\+30 dBTrim\+3 dB/,'M32 gain comes from AES50-A headamp, not local gain or trim');
+     assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.channel-strip:first-child [data-input-flag]')).map(el=>[el.dataset.inputFlag,el.dataset.state])`),[['phantom','an'],['polarity','aus']],'M32 48V follows the routed headamp independently of channel phase');
+     assert.equal(await evaluate(`document.querySelector('.channel-strip:nth-child(2) [data-input-flag=phantom]').dataset.state`),'unknown','Missing headamp phantom is unknown, not OFF');
      assert.ok(await evaluate(`Boolean(document.querySelector('.channel-strip[data-tone=red] .channel-fader-knob'))`),'M32 strip retains channel color and static fader');
      assert.equal(await evaluate(`document.querySelectorAll('.channel-fader input,.channel-fader button').length`),0,'Faders are read-only snapshot graphics');
      await click('[data-eq-preview]');
@@ -137,6 +141,7 @@ try {
      assert.equal(await evaluate(`document.querySelectorAll('[data-inactive-state=off]').length`),0,'USB return is not labelled source OFF');
      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('[data-pan-position]')).map(el=>el.getAttribute('data-pan-position'))`),['0','100'],'USB stereo returns show hard-left/right pan markers');
      assert.equal(await evaluate(`Array.from(document.querySelectorAll('[data-channel-gain] dt')).some(el=>el.textContent==='Gain')`),false,'USB does not get a fictional analogue gain');
+     assert.equal(await evaluate(`document.querySelectorAll('[data-input-flag=phantom]').length`),0,'Digital USB returns never borrow a 48V state');
      await click('.show-overview-sections button:nth-child(3)');
      assert.equal(await evaluate(`document.querySelectorAll('.channel-strip').length`),1,'Unused MixBus 3–12 hide while named Monitor stays');
      await click('[data-overview-mode=table]');
