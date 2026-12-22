@@ -126,11 +126,14 @@ function render_documents(array $p, ?array $j, array $user): void {
     $edit = editor($user); ?>
 <section class="card card-body mb-4" id="dateien" data-documents><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h5">Dateien & Versionen <span class="badge text-bg-secondary ms-1" data-document-count><?= count($documents) ?></span></h2><p class="text-body-secondary"><?= $j ? 'Dokumentation für diesen Unterjob.' : 'Übergreifende Dokumente. Jobbezogene Dateien findest du im jeweiligen Unterjob.' ?></p></div></div>
 <div class="upload-feedback alert alert-info" data-upload-feedback role="status" aria-live="polite" hidden><p class="mb-0" data-upload-message></p><div class="progress mt-2" data-upload-progress role="progressbar" aria-label="Uploadfortschritt" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar"></div></div></div>
-<?php if ($edit): ?><details class="upload-box border rounded p-3 mb-3 bg-body-tertiary" data-auto-upload-zone><summary class="text-primary small"><?= icon('plus') ?>Dateien hochladen <small class="d-block text-body-secondary">Dateien hier ablegen · bis <?= e(bytes_label((int)config()['max_upload_bytes'])) ?> je Datei</small><span class="upload-status d-block small text-body-secondary mt-2" data-drop-status role="status" aria-live="polite"></span></summary>
-<?php form_start('upload', $p, $j, true); ?><div class="row row-cols-1 row-cols-md-2 g-3 mb-3"><?php field('title', 'Dokumentname (optional, für eine Datei)'); ?><label class="form-label d-block mb-3">Kategorie<select class="form-select" name="category"><?php options(['auto' => 'Automatisch erkennen'] + CATEGORIES, 'auto'); ?></select></label></div>
-<?php render_file_input('file[]', 'Dateien auswählen', true, true); ?>
-<p class="category-hint small text-body-secondary" data-category-hint aria-live="polite">Die Kategorie wird aus Dateityp und Dateinamen vorgeschlagen. Du kannst sie jederzeit ändern.</p>
-<?php field('version_note', 'Versionsnotiz', max: 500); ?><p class="small text-body-secondary">Mehrere Dateien auf einmal auswählen. Ohne eigenen Dokumentnamen wird der Dateiname verwendet. Die Auswahl wird im Hintergrund Datei für Datei übertragen und einzeln bestätigt.</p><button class="btn btn-primary">Dateien speichern</button></form></details><?php endif ?>
+<?php if ($edit): ?><div class="upload-box mb-3" data-auto-upload-zone data-compact-upload>
+<?php form_start('upload', $p, $j, true); ?><input type="hidden" name="category" value="auto">
+<label class="upload-drop-target border rounded bg-body-tertiary d-flex flex-column align-items-center justify-content-center gap-1 p-3 text-center position-relative">
+<span class="text-primary d-flex align-items-center gap-2"><?= icon('plus') ?><strong>Dateien hochladen</strong></span>
+<span class="small text-body-secondary">Hier ablegen oder antippen und auswählen · bis <?= e(bytes_label((int)config()['max_upload_bytes'])) ?> je Datei</span>
+<input class="form-control upload-drop-input" type="file" name="file[]" multiple required aria-label="Dateien zum Hochladen auswählen">
+</label><span class="upload-status d-block small text-body-secondary mt-2" data-drop-status role="status" aria-live="polite"></span>
+<button class="btn btn-primary upload-fallback mt-2">Dateien hochladen</button></form></div><?php endif ?>
 <div class="row g-3 align-items-start" data-document-list>
 <?php if (!$documents): ?><div class="file-empty col-12 text-center text-body-secondary py-4"><?= icon('file') ?><p>Noch keine Dateien in diesem Bereich.</p><small class="d-block text-body-secondary">Pläne, Künstler-Rider, Fotos und Showfiles bekommen hier ihren festen Platz.</small></div><?php endif ?>
 <?php foreach ($documents as $d) render_document_card($d, $user); ?></div></section>

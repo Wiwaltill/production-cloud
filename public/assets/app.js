@@ -71,7 +71,7 @@ function showFileSelection(input) {
 function bindDropZones(root = document) {
 for (const zone of root.querySelectorAll('[data-auto-upload-zone], [data-drop-zone]')) {
   if (zone.dataset.dropBound) continue;
-  // The enclosing document area handles drops even when its form is collapsed.
+  // The enclosing document area handles file drops.
   if (zone.matches('[data-drop-zone]') && zone.closest('[data-auto-upload-zone]')) continue;
   zone.dataset.dropBound = 'true';
   const input = zone.querySelector('input[type="file"]');
@@ -92,7 +92,11 @@ for (const zone of root.querySelectorAll('[data-auto-upload-zone], [data-drop-zo
     event.preventDefault(); event.stopPropagation(); depth = 0; zone.classList.remove('drag-over');
     try {
       if (zone.matches('[data-auto-upload-zone]')) {
-        submitDroppedDocuments(zone, event.dataTransfer.files);
+        if (zone.hasAttribute('data-compact-upload')) {
+          if (zone.dataset.uploading === 'true') return;
+          setDroppedFiles(input, event.dataTransfer.files);
+          input.dispatchEvent(new Event('change', {bubbles: true}));
+        } else submitDroppedDocuments(zone, event.dataTransfer.files);
         return;
       }
       setDroppedFiles(input, event.dataTransfer.files);
@@ -108,7 +112,11 @@ for (const type of ['dragover', 'drop']) document.addEventListener(type, event =
 });
 document.addEventListener('dragend', () => document.querySelectorAll('.drop-zone.drag-over, .upload-box.drag-over').forEach(zone => zone.classList.remove('drag-over')));
 document.addEventListener('change', event => {
-  if (event.target.matches('input[type="file"]')) showFileSelection(event.target);
+  if (event.target.matches('input[type="file"]')) {
+    showFileSelection(event.target);
+    const zone=event.target.closest('[data-compact-upload]');
+    if(zone && event.target.files.length && zone.dataset.uploading!=='true') event.target.form.requestSubmit();
+  }
   if (event.target.matches('select[name="category"]')) {
     const input = event.target.form.querySelector('input[type="file"]'); if (input) showFileSelection(input);
   }

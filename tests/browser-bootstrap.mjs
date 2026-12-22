@@ -152,6 +152,9 @@ try {
         await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
       }
     }
+    if(page==='job'){
+      assert.deepEqual(await evaluate(`(()=>{const zone=document.querySelector('[data-compact-upload]'),input=zone.querySelector('input[type=file]'),form=input.form;let submitted=0;const intercept=event=>{if(event.target===form){event.preventDefault();submitted++;}};document.addEventListener('submit',intercept,true);const files=new DataTransfer();files.items.add(new File(['photo'],'photo.jpg',{type:'image/jpeg'}));input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));zone.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:files}));document.removeEventListener('submit',intercept,true);input.value='';return {submitted,category:form.querySelector('[name=category]').value,visible:input.getBoundingClientRect().height>0,collapsed:zone.tagName==='DETAILS'};})()`),{submitted:2,category:'auto',visible:true,collapsed:false},'Compact picker and file drop each trigger exactly one automatic upload');
+    }
     if(page==='portal-profile')assert.equal(await evaluate(`document.querySelectorAll('#content form').length`),0,'Coupled profile is entirely read-only');
     if(page==='settings'){
       await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});

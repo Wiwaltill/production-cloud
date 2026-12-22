@@ -70,11 +70,10 @@ try {
     verify(str_contains($html, 'Keine passenden Produktionen'), 'Search treats percent as literal');
     $_GET = ['id' => 1, 'job' => 1]; ob_start(); render_production($admin); $html = ob_get_clean();
     verify(str_contains($html, 'Traverse 2 m') && str_contains($html, 'dach.vwx'), 'Job renders material list and versioned files');
-    preg_match('/<details\b[^>]*class="[^"]*\bupload-box\b[^"]*"[^>]*>/', $html, $uploadTag);
-    verify(isset($uploadTag[0]) && !preg_match('/\sopen(?:[=\s>])/', $uploadTag[0]) && str_contains($uploadTag[0], 'data-auto-upload-zone'), 'Common upload area starts collapsed and accepts direct drops');
-    verify(!str_contains($html, 'Rider-PDF hinzufügen') && !str_contains($html, 'rider-upload-hint') && str_contains($html, '<option value="rider">'), 'Riders use ordinary document category without a separate upload slot');
+    verify(str_contains($html, 'data-compact-upload') && str_contains($html, 'class="form-control upload-drop-input"') && !str_contains($html, '<details class="upload-box') && !str_contains($html, 'Dokumentname (optional, für eine Datei)'), 'Common upload area is a directly accessible compact file drop and picker');
+    verify(!str_contains($html, 'Rider-PDF hinzufügen') && !str_contains($html, 'rider-upload-hint') && str_contains($html, 'data-category-labels'), 'Riders use ordinary document category without a separate upload slot');
     $_GET['upload'] = 'rider'; ob_start(); render_production($admin); $legacyUploadHtml = ob_get_clean();
-    verify(!str_contains($legacyUploadHtml, 'accept="application/pdf,.pdf"') && str_contains($legacyUploadHtml, '<option value="auto" selected>'), 'Legacy rider URLs keep shared upload unrestricted and automatic');
+    verify(!str_contains($legacyUploadHtml, 'accept="application/pdf,.pdf"') && str_contains($legacyUploadHtml, 'name="category" value="auto"'), 'Legacy rider URLs keep shared upload unrestricted and automatic');
     $_GET = []; ob_start(); render_settings(); $html = ob_get_clean(); verify(str_contains($html, 'Production Cloud'), 'Neutral instance defaults render');
     verify((bool)preg_match('~^/assets/app\.css\?v=[a-f0-9]{12}$~', asset('app.css')), 'Stylesheet URLs change with asset content to prevent stale update caches');
     verify(settings()['app_name'] === 'Production Cloud' && settings()['company_name'] === '', 'WebApp name has an independent default and company starts empty');
