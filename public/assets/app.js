@@ -69,12 +69,15 @@ function showFileSelection(input) {
 }
 
 function bindDropZones(root = document) {
-for (const zone of root.querySelectorAll('[data-auto-upload-zone], [data-drop-zone]')) {
+for (const zone of root.querySelectorAll('[data-document-drop], [data-auto-upload-zone], [data-drop-zone]')) {
   if (zone.dataset.dropBound) continue;
   // The enclosing document area handles file drops.
   if (zone.matches('[data-drop-zone]') && zone.closest('[data-auto-upload-zone]')) continue;
+  if (zone.matches('[data-compact-upload]') && zone.closest('[data-document-drop]')) continue;
   zone.dataset.dropBound = 'true';
-  const input = zone.querySelector('input[type="file"]');
+  const uploadZone = zone.matches('[data-document-drop]') ? zone.querySelector('[data-compact-upload]') : zone;
+  const input = uploadZone?.querySelector('input[type="file"]');
+  if (!input) continue;
   let depth = 0;
   zone.addEventListener('dragenter', event => {
     if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
@@ -91,12 +94,12 @@ for (const zone of root.querySelectorAll('[data-auto-upload-zone], [data-drop-zo
     if (!event.dataTransfer?.files?.length) return;
     event.preventDefault(); event.stopPropagation(); depth = 0; zone.classList.remove('drag-over');
     try {
-      if (zone.matches('[data-auto-upload-zone]')) {
-        if (zone.hasAttribute('data-compact-upload')) {
-          if (zone.dataset.uploading === 'true') return;
+      if (uploadZone.matches('[data-auto-upload-zone]')) {
+        if (uploadZone.hasAttribute('data-compact-upload')) {
+          if (uploadZone.dataset.uploading === 'true') return;
           setDroppedFiles(input, event.dataTransfer.files);
           input.dispatchEvent(new Event('change', {bubbles: true}));
-        } else submitDroppedDocuments(zone, event.dataTransfer.files);
+        } else submitDroppedDocuments(uploadZone, event.dataTransfer.files);
         return;
       }
       setDroppedFiles(input, event.dataTransfer.files);
@@ -110,7 +113,7 @@ bindDropZones();
 for (const type of ['dragover', 'drop']) document.addEventListener(type, event => {
   if (Array.from(event.dataTransfer?.types || []).includes('Files')) event.preventDefault();
 });
-document.addEventListener('dragend', () => document.querySelectorAll('.drop-zone.drag-over, .upload-box.drag-over').forEach(zone => zone.classList.remove('drag-over')));
+document.addEventListener('dragend', () => document.querySelectorAll('[data-document-drop].drag-over, .drop-zone.drag-over, .upload-box.drag-over').forEach(zone => zone.classList.remove('drag-over')));
 document.addEventListener('change', event => {
   if (event.target.matches('input[type="file"]')) {
     showFileSelection(event.target);
