@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const requests=[],network=[];
 const files={scn:await readFile(new URL('./fixtures/shows/sample.scn',import.meta.url)),snap:await readFile(new URL('./fixtures/shows/sample.snap',import.meta.url)),shw:await readFile(new URL('./fixtures/shows/sample.shw',import.meta.url)),cws:await readFile(new URL('./fixtures/shows/sample.cws',import.meta.url))};
 files.scn=Buffer.concat([files.scn,Buffer.from('\n/ch/01/eq/1 PEQ 1k97 -3.00 2.0\n/ch/01/eq/4 HShv 10k02 2.00 0.7\n/ch/01/dyn OFF COMP RMS LOG -18.0 4.0 3 2.00 15 20.0 150 POST 7 80 OFF\n/ch/01/dyn/filter ON LC12 1k97\n/ch/01/gate ON GATE -40 60 10 50.2 258 0\n')]);
-const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};eqSnapshot.ae_data.ch['1'].dyn={on:true,mdl:'COMP',thr:-10,ratio:3,att:50,hld:20,rel:150,gain:2,mix:80,auto:false};eqSnapshot.ae_data.ch['1'].dynsc={type:'OFF',f:1000,q:2,src:'SELF'};eqSnapshot.ae_data.ch['1'].gate={on:false,mdl:'GATE',thr:-40,range:40,ratio:'1:3',gain:0,mix:100,att:10,hld:10,rel:200};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
+const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};eqSnapshot.ae_data.ch['1'].dyn={on:true,mdl:'COMP',thr:-10,ratio:3,knee:3,att:50,hld:20,rel:150,gain:2,mix:80,auto:false};eqSnapshot.ae_data.ch['1'].dynsc={type:'OFF',f:1000,q:2,src:'SELF'};eqSnapshot.ae_data.ch['1'].gate={on:false,mdl:'GATE',thr:-40,range:40,ratio:'1:3',gain:0,mix:100,att:10,hld:10,rel:200};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
@@ -95,11 +95,17 @@ try {
      assert.ok(await evaluate(`Boolean(document.querySelector('[data-dynamics-preview=dyn]'))`),'Dynamics have a compact clickable summary');
      for(const processor of ['dyn','gate']){
       assert.ok(await evaluate(`Boolean(document.querySelector('[data-dynamics-preview=${processor}] svg[data-dynamics-curve]'))`),'Each processor has a miniature transfer curve');
+      if(processor==='dyn')assert.equal(await evaluate(`document.querySelector('[data-dynamics-preview=dyn] svg').dataset.knee`),'3','Miniature curve uses the same saved knee');
       await click('[data-dynamics-preview='+processor+']');
       assert.ok(await evaluate(`Boolean(document.querySelector('dialog.dynamics-detail[open]'))`),'Dynamics details open inside the reader');
       assert.ok(await evaluate(`Boolean(document.querySelector('.dynamics-detail svg[data-dynamics-curve]'))`),'Detail includes enlarged transfer curve');
       assert.ok(await evaluate(`Array.from(document.querySelectorAll('.dynamics-detail svg path')).every(p=>!/(NaN|Infinity)/.test(p.getAttribute('d')))`),'Transfer SVG paths contain finite points');
       assert.ok(await evaluate(`Boolean(document.querySelector('.dynamics-detail svg path[stroke-dasharray]'))`),'Reference diagonal is visible');
+      if(processor==='dyn'){
+       assert.equal(await evaluate(`document.querySelector('.dynamics-detail svg').dataset.knee`),'3','Saved knee stage reaches the enlarged chart');
+       assert.ok(await evaluate(`Boolean(document.querySelector('.dynamics-detail [data-knee-region]'))`),'Soft transition region is visible');
+       assert.match(await evaluate(`document.querySelector('.dynamics-detail figcaption').textContent`),/nicht pultkalibriert/,'Estimated width is labelled honestly');
+      }
       const pairs=await evaluate(`Array.from(document.querySelectorAll('.dynamics-detail dt')).map(dt=>[dt.textContent,dt.nextElementSibling.textContent])`);
       if(kind==='snap'&&processor==='gate'||kind==='scn'&&processor==='dyn')assert.ok(await evaluate(`Boolean(document.querySelector('.dynamics-detail svg path[opacity=\"0.65\"]'))`),'Bypassed processor curve is dashed');
       assert.ok(pairs.some(([key,value])=>key==='Threshold'&&value===(processor==='gate'?'-40 dB':kind==='snap'?'-10 dB':'-18 dB')),'Threshold keeps its saved value and unit');

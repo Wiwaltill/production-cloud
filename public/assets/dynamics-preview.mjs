@@ -1,4 +1,4 @@
-import {dynamicsGraphic} from './dynamics-curve.mjs?v=bb0852ffea8f';
+import {dynamicsGraphic} from './dynamics-curve.mjs?v=b4c0a684ae37';
 import {openShowDetail} from './show-detail.mjs?v=81ab6c61fbe6';
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const scalar=value=>['string','number','boolean'].includes(typeof value)?String(value).slice(0,1000):'';
