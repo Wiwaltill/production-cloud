@@ -167,7 +167,8 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 [data-note-field] { cursor: text; min-height: 1.5em; }
 [data-note-field]:empty::before { content: attr(data-placeholder); opacity: .6; pointer-events: none; }
 [data-note-field]:focus { outline: 1px dashed currentColor; outline-offset: 3px; border-radius: 2px; }
-.note-heading .note-title { align-self: flex-start; }
+.note-heading { grid-template-columns: minmax(0, 1fr) auto; }
+.note-heading .note-title { align-self: start; }
 @media print { [data-note-field]:empty::before { content: none; } [data-note-field]:focus { outline: 0; } }
 
 .document-reader .modal-content { position: relative; }
