@@ -136,7 +136,7 @@ HTTPS und die PHP-Erweiterung cURL sind erforderlich.
 2. Als lokaler Administrator **System → Single Sign-on** über die öffentliche HTTPS-Adresse öffnen.
 3. Im Portal unter **System → Dienste koppeln** einen eigenen Dienst für Production Cloud anlegen.
    Die in Production Cloud angezeigte Rücksprungadresse exakt übernehmen
-   (bei Installation im Domain-Stamm: `https://deine-domain/portal-login`).
+   (bei Installation im Domain-Stamm: `https://cloud.example.org/portal-login`).
 4. Portal-Adresse, Dienst-ID und den neuen Kopplungsschlüssel eintragen und SSO aktivieren.
    Den Dienstschlüssel des Stromplaners nicht wiederverwenden: dessen Rücksprungadresse ist anders.
 5. Gewünschte Konten im Portal für diesen Dienst freigeben. Bei Bedarf vor der ersten Anmeldung

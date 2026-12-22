@@ -5,7 +5,7 @@
 Beispielstruktur:
 
 ```text
-<project-root>/
+production-cloud/
   config.local.php
   app/
   bin/
@@ -24,7 +24,7 @@ Für die empfohlene Web-Installation ist kein SSH nötig. SFTP oder der Hosting-
 
 1. Domain auf `public/` richten und HTTPS aktivieren. Noch keine `config.local.php` aus dem Beispiel erstellen.
 2. Im Hetzner-Panel eine leere MariaDB-Datenbank und einen eigenen Datenbankbenutzer anlegen. Host, Port (meist 3306), Datenbankname, Benutzer und Passwort bereithalten.
-3. `https://DEINE-DOMAIN/install.php` öffnen. Ohne Konfiguration führt auch die Startseite automatisch dorthin. Die Serverprüfung und das Datenbankformular sind direkt verfügbar.
+3. `https://cloud.example.org/install.php` öffnen. Ohne Konfiguration führt auch die Startseite automatisch dorthin. Die Serverprüfung und das Datenbankformular sind direkt verfügbar.
 4. Datenbankzugang und persönliches Administratorkonto ausfüllen. Den Speicherpfad unter „Privaten Dateispeicher festlegen“ nur bei Bedarf ändern.
 5. Installation abschließen und zur Anmeldung wechseln. Dein selbst gewähltes Administratorpasswort gilt sofort; es ist kein zusätzlicher temporärer Passwortwechsel nötig.
 
@@ -53,7 +53,7 @@ return [
         'user' => 'DATENBANKBENUTZER',
         'password' => 'DEIN_PRIVATES_PASSWORT',
     ],
-    'storage' => '<project-root>/storage',
+    'storage' => __DIR__ . '/storage',
     'base_path' => '',
     'secure_cookies' => true,
     'max_upload_bytes' => 100 * 1024 * 1024,
