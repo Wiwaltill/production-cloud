@@ -92,11 +92,14 @@ function render_production(array $user): void {
     $j = !empty($_GET['job']) ? job((int)$_GET['job'], (int)$p['id']) : null; $edit = editor($user);
 ?>
 <?php render_production_heading($p); ?>
-<?php render_job_tabs($p, $jobs, $j); ?>
+<?php if (!$j): ?><div class="d-lg-none"><?php render_job_tabs($p, $jobs, $j); ?></div><?php else: render_job_tabs($p, $jobs, $j); endif; ?>
 <?php if (!$j): ?>
-<?php render_job_summary(production_note_scope($p),$user); ?>
-<div class="row g-3 align-items-start mb-3 production-workspace"><div class="col-12 col-xl-4 order-2 order-xl-1"><details class="card card-body"><summary class="fw-semibold">Produktionsdetails</summary><?php render_production_summary($p); ?><?php if($edit): ?><details class="editor border-top pt-3 mt-3"><summary class="text-primary small">Produktionsdetails bearbeiten</summary><?php form_start('production_update',$p);production_fields($p); ?><button class="btn btn-primary">Details speichern</button></form></details><?php endif ?></details></div>
-<div class="col-12 col-xl-8 order-1 order-xl-2"><section class="card card-body" data-jobs><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="h5 mb-0">Unterjobs</h2><span class="badge text-bg-secondary" data-job-count><?= count($jobs) ?></span></div><p class="alert alert-info py-2" data-job-feedback role="status" aria-live="polite" hidden></p><div class="list-group list-group-flush" data-job-list><?php render_job_rows($p,$jobs); ?></div><?php if($edit): ?><details class="production-job-create mt-2"<?= !$jobs?' open':'' ?>><summary class="text-primary small">Unterjob hinzufügen</summary><?php render_job_create($p,!$jobs,$jobs); ?></details><?php endif ?></section></div></div>
+<div class="row g-3 align-items-start mb-3 production-workspace">
+<aside class="col-12 col-lg-3 order-2 order-lg-1" aria-label="Unterjobs"><section class="card card-body" data-jobs><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="h5 mb-0">Unterjobs</h2><span class="badge text-bg-secondary" data-job-count><?= count($jobs) ?></span></div><p class="alert alert-info py-2" data-job-feedback role="status" aria-live="polite" hidden></p><div class="list-group list-group-flush" data-job-list><?php render_job_rows($p,$jobs); ?></div><?php if($edit): ?><details class="production-job-create mt-2"<?= !$jobs?' open':'' ?>><summary class="text-primary small">Unterjob hinzufügen</summary><?php render_job_create($p,!$jobs,$jobs); ?></details><?php endif ?></section></aside>
+<div class="col-12 col-lg-9 order-1 order-lg-2" data-production-content>
+<?php render_job_summary(production_note_scope($p),$user); render_documents($p, null, $user); ?>
+<details class="card card-body mb-3" data-production-details><summary class="fw-semibold">Produktionsdetails</summary><?php render_production_summary($p); ?><?php if($edit): ?><details class="editor border-top pt-3 mt-3"><summary class="text-primary small">Produktionsdetails bearbeiten</summary><?php form_start('production_update',$p);production_fields($p); ?><button class="btn btn-primary">Details speichern</button></form></details><?php endif ?></details>
+</div></div>
 <?php else: ?>
 <?php render_job_heading($j); render_job_summary($j,$user); ?>
 <nav class="d-flex d-xl-none flex-wrap gap-2 mb-3" aria-label="Unterjob-Bereiche"><a class="btn btn-outline-secondary btn-sm" href="#dateien" data-job-jump>Dateien</a><a class="btn btn-outline-secondary btn-sm" href="#job-notes" data-job-jump>Notizen</a><a class="btn btn-outline-secondary btn-sm" href="#job-materials" data-job-jump>Material</a></nav>
@@ -107,7 +110,7 @@ function render_production(array $user): void {
 </details><?php endif ?>
 <details class="card card-body mb-3 job-materials" id="job-materials"><summary class="fw-semibold">Materialliste</summary><?php render_materials($p, $j, $edit); ?></details>
 <?php if ($edit) render_scope_delete($p, $j); ?></aside></div>
-<?php endif; if (!$j) render_documents($p, null, $user); ?>
+<?php endif; ?>
 <?php if (!$j && $edit): ?><details class="card card-body production-management mb-3"><summary class="fw-semibold">Verwaltung & Freigaben</summary><div class="row g-3 mb-3"><div class="col-12 col-lg-6"><section class="card card-body h-100"><h2 class="h5">Für das nächste Mal</h2><p class="text-body-secondary">Übernimm Unterjobs, Notizen und Materiallisten. Dateien einschließlich Rider-PDFs werden optional mit ihrer jeweils neuesten Version übernommen; Freigaben bleiben beim Original.</p><details class="editor border-top pt-3 mt-3"><summary class="text-primary small">Als neue Produktion duplizieren</summary><?php form_start('duplicate', $p); field('title', 'Neuer Produktionsname *', $p['title'] . ' – Kopie', required: true); ?><div class="row row-cols-1 row-cols-md-2 g-3 mb-3"><?php field('start_date', 'Neuer Beginn', type: 'date'); field('end_date', 'Neues Ende', type: 'date'); ?></div><label class="form-check d-flex align-items-center gap-2 mb-3"><input class="form-check-input m-0 flex-shrink-0" type="checkbox" name="include_files">Aktuelle Dateiversionen übernehmen</label><button class="btn btn-primary">Produktion duplizieren</button></form></details></section></div><?php render_production_archive($p); ?></div><?php endif ?>
 <?php if ($edit && !$j) render_scope_delete($p, null); ?>
 <?php if (!$j && $user['role'] === 'admin') render_access($p); ?>

@@ -224,7 +224,13 @@ try {
       assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),false,'Production details start collapsed');
       assert.equal(await evaluate(`document.querySelector('.production-management').open`),false,'Production management starts collapsed');
       assert.equal(await evaluate(`document.querySelector('.production-job-create').open`),false,'Job creation does not fill the overview when jobs exist');
-      assert.ok(await evaluate(`(()=>{const gap=document.querySelector('[data-documents]').getBoundingClientRect().top-document.querySelector('.production-workspace').getBoundingClientRect().bottom;return gap>=0&&gap<=24;})()`),'Production files follow the job overview without excess spacing on mobile');
+      assert.ok(await evaluate(`document.querySelector('[data-documents]').getBoundingClientRect().bottom <= document.querySelector('[data-production-details]').getBoundingClientRect().top`),'Production files appear before production details');
+      assert.ok(await evaluate(`document.querySelector('[data-production-content]').getBoundingClientRect().bottom <= document.querySelector('.production-workspace > aside').getBoundingClientRect().top`),'Mobile files and details precede the expanded job management');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-job-tabs]').parentElement).display`),'block','Mobile job navigation remains available above the files');
+      await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
+      assert.ok(await evaluate(`(()=>{const side=document.querySelector('.production-workspace > aside').getBoundingClientRect(),main=document.querySelector('[data-production-content]').getBoundingClientRect();return side.right<=main.left && Math.abs(side.top-main.top)<2 && side.width<main.width/2;})()`),'Desktop jobs form a narrow left sidebar beside the main content');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-job-tabs]').parentElement).display`),'none','Desktop overview avoids duplicating the sidebar as tabs');
+      await send('Emulation.setDeviceMetricsOverride',{width:390,height:1000,deviceScaleFactor:1,mobile:false});
       await evaluate(`window.dispatchEvent(new Event('beforeprint'))`);
       assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),true,'Print includes collapsed production notes');
       await evaluate(`window.dispatchEvent(new Event('afterprint'))`);
