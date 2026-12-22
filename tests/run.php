@@ -17,6 +17,7 @@ check(!str_contains(bootstrap_theme('invalid; color:red'), 'invalid') && str_con
 check(str_contains(bootstrap_theme('#F3941E', '#213D4C'), 'background-color:#213D4C!important') && str_contains(bootstrap_theme('#F3941E', '#213D4C'), '--bs-btn-bg:#F3941E'), 'Header and primary colors remain independent');
 check(!str_contains(bootstrap_theme('#123456', 'red;}evil{'), 'evil'), 'Header color rejects unsafe CSS');
 check(str_contains(bootstrap_theme('#F3941E'), '.btn-outline-primary{--bs-btn-color:#F3941E;--bs-btn-border-color:#F3941E;--bs-btn-hover-bg:#F3941E;') && str_contains(bootstrap_theme('#ffffff'), '--bs-btn-hover-color:#111111') && str_contains(bootstrap_theme('#000000'), '--bs-btn-hover-color:#ffffff'), 'Outline primary buttons use corporate colors and readable hover text');
+check(str_contains(bootstrap_theme('#F3941E'), '.history-suggestions{--bs-dropdown-link-active-bg:#F3941E;--bs-dropdown-link-active-color:#111111;}') && str_contains(bootstrap_theme('#213D4C'), '--bs-dropdown-link-active-color:#ffffff'), 'Active history suggestions use the configured accent and readable text');
 check(brand_ink('#ffffff') === '#111111' && brand_ink('#213D4C') === '#ffffff', 'Header contrast selects readable text');
 $portalTest = ['portal_url' => 'https://portal.example.invalid/index.php', 'client_id' => str_repeat('a', 64), 'key' => str_repeat('b', 64)];
 $callback = 'https://cloud.example.invalid/portal-login';
