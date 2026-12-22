@@ -284,7 +284,7 @@ function render_production_location(string $location, string $fallback = 'Ort no
 
 function read_preview_format(array $version): string {
     $format=$version['mime']==='application/pdf'?'pdf':strtolower(pathinfo($version['original_name'],PATHINFO_EXTENSION));
-    return in_array($format,['pdf','docx','xlsx','xls'],true)?$format:'';
+    return ['snap'=>'wing','snip'=>'wing','shw'=>'wwb','cws'=>'wwb'][$format] ?? (in_array($format,['pdf','docx','xlsx','xls'],true)?$format:'');
 }
 function render_read_thumbnail(array $version,string $title): void {
     $format=read_preview_format($version);if($format==='')return; ?>
@@ -292,7 +292,7 @@ function render_read_thumbnail(array $version,string $title): void {
 <?php }
 function render_read_preview(array $version, string $title): void {
     $format=read_preview_format($version);if($format==='')return; ?>
-<a class="btn btn-outline-secondary btn-sm" data-read-preview="<?= e($format) ?>" data-read-title="<?= e($title) ?>" href="<?= e(url(['page'=>'download','version'=>$version['id']])) ?>">Ansehen</a>
+<a class="btn btn-outline-secondary btn-sm" data-read-preview="<?= e($format) ?>" data-read-title="<?= e($title) ?>" href="<?= e(url(['page'=>'download','version'=>$version['id']])) ?>"><?= in_array($format,['wing','wwb'],true)?'Übersicht':'Ansehen' ?></a>
 <?php }
 
 function job_note_color_dots(array $note,array $j): void { $selected=note_scope_call($j,'note_color',(int)$note['id']); ?>

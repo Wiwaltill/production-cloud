@@ -1,0 +1,81 @@
+import {createServer} from 'node:http';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+const requests=[],network=[];
+const files={snap:await readFile(new URL('./fixtures/shows/sample.snap',import.meta.url)),shw:await readFile(new URL('./fixtures/shows/sample.shw',import.meta.url)),cws:await readFile(new URL('./fixtures/shows/sample.cws',import.meta.url))};
+const server=createServer(async(req,res)=>{try{
+ const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
+ if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
+ if(url.pathname.startsWith('/show.')){res.setHeader('Content-Type','application/octet-stream');res.end(files[url.pathname.slice(6)]||'invalid');return;}
+ res.setHeader('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self';img-src 'self' data:;connect-src 'self';object-src 'none';base-uri 'none'");
+ const thumb=(kind,format)=>`<a id="${kind}" class="document-preview-thumbnail ratio ratio-16x9" data-document-thumb data-document-size="${files[kind].length}" data-read-preview="${format}" href="/show.${kind}"><div data-document-thumb-content></div><span data-document-thumb-fallback>${format}</span></a>`;
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row"><div class="col-4">'+thumb('snap','wing')+'</div><div class="col-4">'+thumb('shw','wwb')+'</div><div class="col-4">'+thumb('cws','wwb')+'</div></div><a id="bad" data-read-preview="wwb" href="/show.bad">Invalid file</a></main>');
+ }catch(error){res.statusCode=500;res.end(error.message);}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const profile=await mkdtemp(join(tmpdir(),'pc-bootstrap-browser-'));
+const chrome=process.env.CHROME_BIN || (process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
+const child=spawn(chrome,['--headless','--disable-gpu','--disable-background-networking','--no-first-run','--disable-sync','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+let ws;const timer=setTimeout(()=>child.kill('SIGKILL'),60000);
+try {
+  let port;
+  for(let i=0;i<100;i++){try{const candidate=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0].trim();if(/^[0-9]+$/.test(candidate)){port=candidate;break;}}catch{}await delay(100);}
+  assert.ok(port,'Chrome remote debugging started');
+  const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+  ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
+  await new Promise(r=>ws.addEventListener('open',r,{once:true}));
+  let id=0;const pending=new Map(),errors=[];
+  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}if(m.method==='Network.requestWillBeSent')network.push(m.params.request.url);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);});
+  const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+  const evaluate=async(expression)=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
+  const click=async selector=>{
+    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest',behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
+    assert.ok(point.width>0&&point.height>0,'Clicked control is visible: '+selector);
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+  };
+  await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
+  await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
+  for(let i=0;i<100;i++){if(await evaluate(`document.querySelectorAll('[data-thumb-ready=true]').length===3`))break;await delay(50);}
+  assert.equal(await evaluate(`document.querySelectorAll('[data-thumb-ready=true]').length`),3,'Show thumbnails render real table contents');
+  assert.ok(await evaluate(`document.querySelector('#shw').textContent.includes('470,150')`),'WWB thumbnail renders kHz as MHz');
+  for(const width of [1280,390,320]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<500});
+   await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
+   for(const kind of ['snap','shw','cws']){
+    await click('#'+kind);await delay(550);
+    for(let i=0;i<100;i++){if(await evaluate(`Boolean(document.querySelector('.show-overview table'))`))break;await delay(30);}
+    assert.ok(await evaluate(`Boolean(document.querySelector('.show-overview table'))`),kind+' table opens in the existing reader');
+    const content=await evaluate(`document.querySelector('.show-overview').textContent`);
+    if(kind==='snap'){
+     assert.match(content,/Lead Vocal/);assert.match(content,/Gitarre/);assert.match(content,/Monitor/);
+     await evaluate(`(()=>{const select=document.querySelector('[data-sheet-select]');select.value='1';select.dispatchEvent(new Event('change'));})()`);
+     assert.match(await evaluate(`document.querySelector('.show-overview table').textContent`),/Monitor/);
+    }else if(kind==='shw'){
+     assert.match(content,/470,150/);assert.match(content,/Nicht gesetzt/);assert.match(content,/Gesang & Moderation/);
+     assert.equal(await evaluate(`document.querySelectorAll('.show-overview img,.show-overview script').length`),0,'File text is rendered inertly');
+     assert.equal(await evaluate(`document.querySelector('.show-overview table').textContent.includes('471,475')`),false,'Inventory and candidates stay separate');
+     await evaluate(`(()=>{const select=document.querySelector('[data-sheet-select]');select.value='1';select.dispatchEvent(new Event('change'));})()`);
+     assert.match(await evaluate(`document.querySelector('.show-overview').textContent`),/471,475/);
+    }else{assert.match(content,/475,025/);assert.match(content,/keine Belegung/);}
+    await evaluate(`(()=>{const search=document.querySelector('.show-overview input');search.value='unfindable';search.dispatchEvent(new Event('input'));})()`);
+    assert.equal(await evaluate(`document.querySelectorAll('.show-overview tbody tr').length`),0,'Search filters the current section');
+    assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').scrollWidth<=document.querySelector('[data-reader-stage]').clientWidth`),true,'Tables fit the reading area at '+width+'px');
+    const bounds=await evaluate(`(()=>{const r=document.querySelector('.reading-dock').getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom};})()`);
+    assert.ok(bounds.left>=0&&bounds.right<=width&&bounds.bottom<=800,'Shared floating controls stay within viewport');
+    assert.equal(await evaluate(`location.pathname`),'/','Preview opens without a new page');
+    await click('.reading-close');await delay(350);
+    assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0,'Closing releases overview contents');
+   }
+  }
+  const checks=await evaluate(`(async()=>{const {parseWorkbench,parseWing,showOverview}=await import('/assets/show-overview.mjs');const encode=text=>new TextEncoder().encode(text);const malformed=['<show>','<html/>','<!DOCTYPE show [<!ENTITY x SYSTEM "https://evil.invalid">]><show/>'];let rejected=0;for(const value of malformed){try{parseWorkbench(encode(value));}catch{rejected++;}}const source=await(await fetch('/show.cws')).text();const mhz=parseWorkbench(encode(source.replace('units="khz"','units="mhz"').replace('475025','475.025'))).sections[0].rows[0][5];const model=parseWorkbench(encode(source));const div=document.createElement('div'),select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span');model.sections[0].rows=Array.from({length:105},()=>model.sections[0].rows[0]);const control=new AbortController();showOverview(model,div,{select,prev,next,page},control.signal);const first=div.querySelectorAll('tbody tr').length;next.click();const second=div.querySelectorAll('tbody tr').length;control.abort();return {rejected,mhz,first,second};})()`);
+  assert.deepEqual(checks,{rejected:3,mhz:'475,025',first:100,second:5},'XML validation, explicit units and pagination');
+  await click('#bad');await delay(550);
+  for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`))break;await delay(30);}
+  assert.equal(await evaluate(`document.querySelector('[data-reader-status]').hidden`),false,'Unsupported files show an in-app error with download available');
+  assert.deepEqual(errors,[],'No uncaught browser errors');assert.equal(network.some(url=>url.includes('evil.invalid')),false,'No external file references fetched');
+  console.log('PASS WING / WWB: native JSON and XML, thumbnails, routing, units, candidate separation, search, pagination, mobile and safe errors.');
+} finally {clearTimeout(timer);ws?.close();child.kill();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}

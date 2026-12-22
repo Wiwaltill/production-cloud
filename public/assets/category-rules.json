@@ -1,8 +1,8 @@
 {
   "extensions": {
     "drawing": [".vwx", ".dwg", ".dxf", ".mvr", ".glb"],
-    "wireless": [".shw"],
-    "console": [".show.gz", ".show", ".snap", ".scn"]
+    "wireless": [".shw", ".cws"],
+    "console": [".show.gz", ".show", ".snap", ".snip", ".scn"]
   },
   "keywords": {
     "rider": ["rider", "stageplot", "stage plot"],

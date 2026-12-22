@@ -96,6 +96,13 @@ try {
     foreach(['pdf','docx','xlsx','xls'] as $format){ob_start();render_read_preview(['id'=>1,'original_name'=>'sample.'.$format,'mime'=>'application/octet-stream'],'Document');$readerHtml=ob_get_clean();verify(str_contains($readerHtml,'data-read-preview="'.$format.'"') && !str_contains($readerHtml,'target="_blank"'),'Protected in-app reading link for '.$format);}
     ob_start();render_job_note(['id'=>999,'title'=>'Test','body'=>'Pinned <note>','revision'=>1],['id'=>1,'production_id'=>1],['role'=>'freelancer']);$noteHtml=ob_get_clean();verify(str_contains($noteHtml,'job-note')&&str_contains($noteHtml,'Pinned &lt;note&gt;')&&!str_contains($noteHtml,'<details'),'Pinned notes are visible and safely escaped');
     foreach(['pdf','docx','xlsx','xls'] as $format){ob_start();render_read_thumbnail(['id'=>1,'original_name'=>'sample.'.$format,'mime'=>'application/octet-stream','size'=>1234],'Preview <name>');$thumb=ob_get_clean();verify(str_contains($thumb,'data-document-thumb')&&str_contains($thumb,'data-read-preview="'.$format.'"')&&str_contains($thumb,'Preview &lt;name&gt;')&&!str_contains($thumb,'target="_blank"'),'Protected local thumbnail link for '.$format);}
+    foreach(['snap'=>'wing','snip'=>'wing','shw'=>'wwb','cws'=>'wwb'] as $extension=>$format){
+        $version=['id'=>1,'original_name'=>'sample.'.$extension,'mime'=>'application/octet-stream','size'=>123];
+        ob_start();render_read_preview($version,'Show');$preview=ob_get_clean();
+        verify(str_contains($preview,'data-read-preview="'.$format.'"')&&str_contains($preview,'Übersicht')&&!str_contains($preview,'target="_blank"'),'Protected in-app show overview for '.$extension);
+        ob_start();render_read_thumbnail($version,'Show');$thumbnail=ob_get_clean();
+        verify(str_contains($thumbnail,'data-document-thumb')&&str_contains($thumbnail,'data-read-preview="'.$format.'"'),'Local show thumbnail for '.$extension);
+    }
     require __DIR__ . '/production-status.php'; run_production_status_checks();
     if ($mysql) { require __DIR__ . '/job-notes.php'; run_job_note_checks($admin); run_production_note_checks($admin); }
     if ($mysql) { require __DIR__ . '/model-preview.php'; run_model_preview_checks($admin, $key); }

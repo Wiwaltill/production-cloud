@@ -8,5 +8,7 @@
   ["Materialliste.pdf", "application/pdf", "material"],
   ["Foto.JPG", "image/jpeg", "photo"],
   ["rider-scan.png", "image/png", "photo"],
-  ["Unbekannt.pdf", "application/pdf", "other"]
+  ["Unbekannt.pdf", "application/pdf", "other"],
+  ["Festival.cws", "application/xml", "wireless"],
+  ["Monitor.snip", "application/json", "console"]
 ]

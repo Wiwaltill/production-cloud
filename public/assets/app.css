@@ -258,3 +258,8 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .upload-drop-target:has([data-upload-cancel]:not([hidden])) [data-upload-message] { max-height: 2.7em; }
 .upload-drop-target .upload-feedback { pointer-events: none; }
 .upload-drop-target [data-upload-cancel] { pointer-events: auto; }
+
+.show-overview { max-width: 80rem; }
+.show-overview-table { font-size: .9rem; }
+.show-overview-table :is(th,td) { min-width: 5rem; max-width: 24rem; overflow-wrap: anywhere; }
+.show-overview-table th { white-space: nowrap; }
