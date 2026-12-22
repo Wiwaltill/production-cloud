@@ -9,7 +9,7 @@ test('SCN scene fields preserve dB, routing, quoted names and inverted mute sema
  assert.equal(view.kind,'mixer');assert.equal(view.metadata[0][1],'Festival Test');
  assert.deepEqual(channel.rows[0],['1','Lead Vocal','AES50-A 1','–','–','Nein','-3','Main LR · Monitor (-6 dB, PRE)']);
  assert.equal(channel.rows[1][1],'Guitar "One"');assert.equal(channel.rows[1][2],'Local 9');assert.equal(channel.rows[1][5],'Ja');assert.equal(channel.rows[1][6],'−∞');
- const {dynamics,gateSettings,headamp,polarity,...meta}=channel.stripData['1'];assert.equal(polarity,false);assert.equal(headamp?.source,'AES50-A 1');assert.equal(headamp?.gain,null);assert.equal(dynamics.on,false);assert.equal(gateSettings.on,true);assert.deepEqual(meta,{eqCurve:null,fader:-3,pan:0,color:'RDi',trim:3,eq:true,dyn:false,gate:true,inactiveReason:''});
+ const {dynamics,gateSettings,headamp,polarity,lowCut,...meta}=channel.stripData['1'];assert.deepEqual(lowCut,{on:false,frequency:100,slope:24});assert.equal(polarity,false);assert.equal(headamp?.source,'AES50-A 1');assert.equal(headamp?.gain,null);assert.equal(dynamics.on,false);assert.equal(gateSettings.on,true);assert.deepEqual(meta,{eqCurve:null,fader:-3,pan:0,color:'RDi',trim:3,eq:true,dyn:false,gate:true,inactiveReason:''});
  assert.equal(view.sections.find(section=>section.title==='DCAs').rows[0][6],'-2');
 });
 test('SCN PLAY bank, explicit unresolved user routing and missing banks are distinguished',()=>{
