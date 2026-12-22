@@ -22,19 +22,52 @@ function wingInput(data,ch){
  // A saved global Main selection suppresses individual Alt selections.
  const alt=yes(settings.altsrc)&&data.io?.altsw!==false&&data.io?.altsw!==0;
  const group=alt?conn.altgrp:conn.grp,index=alt?conn.altin:conn.in;
- const explicitMain=settings.altsrc===false||settings.altsrc===0||data.io?.altsw===false||data.io?.altsw===0;
- const explicitAlt=yes(settings.altsrc)&&yes(data.io?.altsw);
- const off=group==='OFF'&&(explicitMain||explicitAlt||conn.grp==='OFF'&&conn.altgrp==='OFF');
+ const off=group==='OFF';
  return {settings,group,index,off};
 }
-function wingUsage(data){
- const used=new Set();
- const add=(group,id)=>{if(/^\d+$/.test(String(id)))used.add(group+':'+Number(id));};
- for(const kind of ['ch','aux','bus','main','mtx'])for(const [id,strip] of entries(data[kind])){
-  for(const [target,send] of Object.entries(strip.send??{}))if(yes(send?.on))add(/^MX/.test(target)?'MTX':'BUS',target.replace(/^MX/,''));
-  if(['bus','mtx'].includes(kind)&&yes(strip.dir?.on)&&strip.dir?.in!=='OFF')add(kind==='bus'?'BUS':'MTX',id);
+function wingStandard(data,id,ch){
+ const {settings,group,index}=wingInput(data,ch),source=data.io?.in?.[group]?.[index];
+ const generic=(value,number)=>{value=text(value).trim();return !value||new RegExp('^(?:ch|channel|kanal|input|aux)\\s*0*'+Number(number)+'$','i').test(value);};
+ if(!generic(ch.name,id)||!generic(source?.name,index)&&text(source?.name).replace(/\s/g,'').toUpperCase()!==String(group)+String(index))return false;
+ if(!group||['OFF','BUS','MAIN','MTX','USR'].includes(group))return false;
+ if(number(ch.fdr)===null||ch.fdr>-144||number(ch.pan)!==0||number(settings.trim)!==0||![false,0].includes(ch.mute))return false;
+ if(!object(ch.eq)||![false,0].includes(ch.eq.on)||!object(ch.dyn)||![false,0].includes(ch.dyn.on))return false;
+ if([ch.gate,ch.peq,ch.preins,ch.postins].some(node=>yes(node?.on))||[ch.flt?.lc,ch.flt?.hc,ch.flt?.tf,settings.inv,settings.dlyon,source?.vph,source?.mute,source?.pol].some(yes))return false;
+ if(Object.entries(ch.eq).some(([key,value])=>/^(?:lg|hg|tilt|\d+g)$/.test(key)&&number(value)!==null&&value!==0))return false;
+ if([settings.bal,source?.g].some(value=>number(value)!==null&&value!==0)||text(ch.tags).trim()||text(source?.tags).trim())return false;
+ if([ch.col,source?.col].some(value=>number(value)!==null&&value!==1)||[ch.icon,source?.icon].some(value=>number(value)!==null&&![0,1].includes(value)))return false;
+ if(Object.values(ch.send??{}).some(send=>yes(send?.on)&&(send.mode==='GRP'||number(send.lvl)===null||send.lvl>-144)))return false;
+ if(Object.entries(ch.main??{}).some(([target,send])=>yes(send?.on)&&(target!=='1'||number(send.lvl)!==0||yes(send.pre))))return false;
+ return true;
+}
+function wingUsage(data,standard){
+ // Propagate potential feeds from real/unknown inputs. Mute and fader positions
+ // do not erase assignments; an explicitly closed send does not feed its target.
+ const nodes=new Map(),edges=new Map(),live=new Set();
+ const key=(group,id)=>/^\d+$/.test(String(id))?group+':'+Number(id):null;
+ const link=(from,to)=>{if(!to)return;if(!edges.has(from))edges.set(from,new Set());edges.get(from).add(to);};
+ for(const kind of ['ch','aux','bus','main','mtx'])for(const [id,strip] of entries(data[kind]))nodes.set(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id),{kind,id,strip});
+ for(const [id,{kind,strip}] of nodes){
+  if(['ch','aux'].includes(kind)){
+   const {group,index,off}=wingInput(data,strip);
+   if(!off&&!standard.has(id)){if(['BUS','MAIN','MTX'].includes(group)){const source=key(group,index);if(source&&nodes.has(source))link(source,id);else live.add(id);}else if(group==='USR'){
+     const user=data.io?.in?.USR?.[index]?.user;
+     if(!user||user.grp===undefined)live.add(id);else if(user.grp!=='OFF'){
+      const source=key(user.grp,user.in);if(['BUS','MAIN','MTX'].includes(user.grp)&&source&&nodes.has(source))link(source,id);else live.add(id);
+     }
+    }else{
+     const catalog=data.io?.in?.[group],position=Number(index);
+     const invalidIndex=index!==undefined&&(!Number.isInteger(position)||position<1);
+     const missingSource=object(catalog)&&index!==undefined&&!Object.hasOwn(catalog,String(index));
+     if(!invalidIndex&&!missingSource)live.add(id);
+    }}
+  }
+  if(yes(strip.dir?.on)&&strip.dir?.in!=='OFF')live.add(id);
+  for(const [target,send] of Object.entries(strip.send??{}))if(yes(send?.on)&&(send.mode==='GRP'||number(send.lvl)===null||send.lvl>-144))link(id,key(/^MX/.test(target)?'MTX':'BUS',target.replace(/^MX/,'')));
+  for(const [target,send] of Object.entries(strip.main??{}))if(yes(send?.on))link(id,key('MAIN',target));
  }
- return used;
+ const queue=[...live];for(let i=0;i<queue.length;i++)for(const target of edges.get(queue[i])??[])if(!live.has(target)){live.add(target);queue.push(target);}
+ return {live,nodes};
 }
 export function parseWing(bytes){
  let root;try{root=JSON.parse(decode(bytes));}catch(error){if(error instanceof SyntaxError)throw new Error('Kein lesbarer WING-Snapshot. Unterstützt werden JSON-Dateien im SNAP-/SNIP-Format.');throw error;}
@@ -42,7 +75,8 @@ export function parseWing(bytes){
  if(!object(root)||!object(root.ae_data)||!/^snapshot\.|^snippet\./i.test(text(root.type)))throw new Error('Dieses WING-Dateiformat wird noch nicht unterstützt. Bitte einen SNAP-/SNIP-Export verwenden.');
  const data=root.ae_data,sections=[],warnings=[];
  const complete=/^snapshot\./i.test(root.type)&&['ch','aux','bus','main','mtx'].every(kind=>object(data[kind]))&&object(data.io?.in)&&object(data.io?.out);
- const used=wingUsage(data);
+ const standard=new Set();if(complete)for(const kind of ['ch','aux'])for(const [id,ch] of entries(data[kind]))if(wingStandard(data,id,ch))standard.add((kind==='ch'?'CH':'AUX')+':'+Number(id));
+ const usage=wingUsage(data,standard);
  const routeName=(kind,id)=>text(data[kind]?.[id]?.name)||`${kind==='bus'?'Bus':kind==='main'?'Main':'Matrix'} ${id}`;
  for(const [kind,label] of [['ch','Kanäle'],['aux','Aux-Kanäle'],['bus','Busse'],['main','Main'],['mtx','Matrizen'],['dca','DCAs']]){
   if(entries(data[kind]).length>512)throw new Error('Die WING-Datei enthält zu viele Channel-Strips (maximal 512 pro Bereich).');
@@ -54,11 +88,11 @@ export function parseWing(bytes){
    for(const [target,send] of Object.entries(ch.send??{}))if(yes(send?.on))routes.push(`${/^MX/.test(target)?routeName('mtx',target.slice(2)):routeName('bus',target)} (${db(send.lvl)} dB${text(send.mode)?', '+text(send.mode):''})`);
    return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?(group==='OFF'?'OFF':`${text(group)} ${text(index)}`):'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
   });
-  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':complete&&['bus','mtx'].includes(kind)&&!used.has((kind==='bus'?'BUS':'MTX')+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
+  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&['ch','aux','bus','mtx'].includes(kind)&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
- return {kind:'mixer',title:'WING',metadata:[['Pult',text(root.creator_name)],['Modell',text(root.creator_model)],['Firmware',text(root.creator_fw??root.creator_vers)],['Dateityp',text(root.type)],['Erstellt',text(root.created)]].filter(([,v])=>v),sections,warnings};
+ return {kind:'mixer',inactiveFilter:true,title:'WING',metadata:[['Pult',text(root.creator_name)],['Modell',text(root.creator_model)],['Firmware',text(root.creator_fw??root.creator_vers)],['Dateityp',text(root.type)],['Erstellt',text(root.created)]].filter(([,v])=>v),sections,warnings};
 }
 const children=(node,name)=>[...node.children].filter(child=>child.localName===name);
 const field=(node,name)=>text(children(node,name)[0]?.textContent?.trim());
@@ -146,7 +180,7 @@ export function overviewStrips(section,rows){
  for(const row of rows){
   const value=name=>cardValue(section,row,name),data=section.stripData?.[value('Nr.')]??{},name=value('Name');
   const strip=element('article','card channel-strip show-overview-entry'+(data.inactiveReason?' channel-strip-inactive':''));
-  if(data.inactiveReason)strip.dataset.inactiveState=data.inactiveReason==='OFF'?'off':'unused';
+  if(data.inactiveReason)strip.dataset.inactiveState=data.inactiveReason==='OFF'?'off':data.inactiveReason==='Standard'?'standard':'unused';
   const tone=({RD:'red',GN:'green',YE:'yellow',BL:'blue',MG:'purple',CY:'cyan',WH:'white'})[String(data.color??'').replace(/i$/,'')];if(tone)strip.dataset.tone=tone;
   const header=element('div','channel-strip-header bg-body-tertiary p-2');
   header.append(element('span','small text-body-secondary','#'+value('Nr.')),Object.assign(element('h3','channel-strip-name mb-1 text-body-emphasis',name),{title:name}));
@@ -177,7 +211,12 @@ export function showOverview(model,stage,controls,signal){
  const modes=element('div','btn-group ms-auto');modes.setAttribute('role','group');modes.setAttribute('aria-label','Darstellung');
  const mixer=model.kind==='mixer';
  const buttons=[mixer?'Channel-Strips':'Karten','Tabelle'].map((name,index)=>{const button=element('button','btn btn-outline-secondary btn-sm',name);button.type='button';button.dataset.overviewMode=index?'table':mixer?'strips':'cards';modes.append(button);return button;});
- const content=document.createElement('div');content.dataset.overviewResults='';toolbar.append(search,modes);shell.append(title,meta,tabs,toolbar,content);stage.replaceChildren(shell);
+ const content=document.createElement('div');content.dataset.overviewResults='';toolbar.append(search,modes);
+ const filter=element('div','d-flex flex-wrap align-items-center gap-2 mb-3'),filterLabel=element('label','form-check form-switch m-0 small');
+ const hideInactive=document.createElement('input');hideInactive.type='checkbox';hideInactive.className='form-check-input';hideInactive.setAttribute('role','switch');hideInactive.dataset.hideInactive='';
+ const hiddenCount=element('span','small text-body-secondary');hiddenCount.dataset.inactiveCount='';hiddenCount.setAttribute('aria-live','polite');
+ filterLabel.append(hideInactive,element('span','form-check-label','Ausgegraute ausblenden'));filter.append(filterLabel,hiddenCount);filter.hidden=!model.inactiveFilter;
+ shell.append(title,meta,tabs,toolbar,filter,content);stage.replaceChildren(shell);
  controls.select.setAttribute('aria-label','Bereich der Showübersicht');controls.select.replaceChildren();
  let sectionIndex=0,page=0,mode=mixer?'strips':'cards';
  const selectSection=index=>{sectionIndex=index;page=0;controls.select.value=String(index);render();stage.scrollTo(0,0);};
@@ -187,8 +226,11 @@ export function showOverview(model,stage,controls,signal){
  });
  function render(){
   const section=model.sections[sectionIndex],query=search.value.trim().toLocaleLowerCase('de');
-  const rows=section.rows.filter(row=>!query||row.some(value=>text(value).toLocaleLowerCase('de').includes(query))),pageSize=mode==='strips'?Math.max(rows.length,1):100,start=page*pageSize;
-  [...tabs.children].forEach((button,index)=>{button.classList.toggle('active',index===sectionIndex);button.setAttribute('aria-current',index===sectionIndex?'true':'false');});
+  const inactive=(section,row)=>Boolean(section.stripData?.[row[section.columns.indexOf('Nr.')]]?.inactiveReason);
+  const unused=section.rows.filter(row=>inactive(section,row)).length;
+  hiddenCount.textContent=unused?`${unused} ${hideInactive.checked?'ausgeblendet':'ausgegraut'}`:'Keine ausgegrauten Einträge';
+  const rows=section.rows.filter(row=>(!hideInactive.checked||!inactive(section,row))&&(!query||[...row,section.stripData?.[row[section.columns.indexOf('Nr.')]]?.inactiveReason].some(value=>text(value).toLocaleLowerCase('de').includes(query)))),pageSize=mode==='strips'?Math.max(rows.length,1):100,start=page*pageSize;
+  [...tabs.children].forEach((button,index)=>{button.classList.toggle('active',index===sectionIndex);button.setAttribute('aria-current',index===sectionIndex?'true':'false');const total=model.sections[index].rows.length,shown=hideInactive.checked?model.sections[index].rows.filter(row=>!inactive(model.sections[index],row)).length:total;button.querySelector('.badge').textContent=shown===total?String(total):`${shown} / ${total}`;});
   buttons.forEach(button=>{const active=button.dataset.overviewMode===mode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
   const stats=element('div','d-flex flex-wrap gap-2 mb-3');
   const metrics=[['Einträge',rows.length]];
@@ -202,10 +244,10 @@ export function showOverview(model,stage,controls,signal){
   if(mode==='strips')content.append(overviewStrips(section,rows.slice(start,start+pageSize)));
   else if(mode==='cards')content.append(overviewCards(section,rows.slice(start,start+pageSize)));
   else{const wrap=element('div','table-responsive');wrap.append(overviewTable(section,rows.slice(start,start+pageSize)));content.append(wrap);}
-  if(!rows.length)content.append(element('p','text-body-secondary mt-3','Keine passenden Einträge.'));
+  if(!rows.length)content.append(element('p','text-body-secondary mt-3',hideInactive.checked&&!query?'Keine sichtbaren Einträge. Zum Einblenden den Schalter ausschalten.':'Keine passenden Einträge.'));
   controls.prev.hidden=controls.next.hidden=rows.length<=pageSize;
   controls.prev.disabled=page===0;controls.next.disabled=start+pageSize>=rows.length;controls.page.textContent=`${rows.length?start+1:0}–${Math.min(start+pageSize,rows.length)} von ${rows.length}`;
  }
  controls.select.addEventListener('change',()=>selectSection(Number(controls.select.value)),{signal});
- controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});buttons.forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.overviewMode;page=0;render();},{signal}));render();
+ controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});hideInactive.addEventListener('change',()=>{page=0;render();},{signal});buttons.forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.overviewMode;page=0;render();},{signal}));render();
 }
