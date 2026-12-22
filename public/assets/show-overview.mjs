@@ -1,3 +1,4 @@
+import {parseM32} from './m32-scene.mjs?v=65e5ef61a1fc';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -31,11 +32,11 @@ export function parseWing(bytes){
    for(const [target,send] of Object.entries(ch.send??{}))if(yes(send?.on))routes.push(`${/^MX/.test(target)?routeName('mtx',target.slice(2)):routeName('bus',target)} (${db(send.lvl)} dB${text(send.mode)?', '+text(send.mode):''})`);
    return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?`${text(group)} ${text(index)}`:'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
   });
-  if(rows.length)sections.push({title:label,columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
+  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
- return {title:'WING',metadata:[['Pult',text(root.creator_name)],['Modell',text(root.creator_model)],['Firmware',text(root.creator_fw??root.creator_vers)],['Dateityp',text(root.type)],['Erstellt',text(root.created)]].filter(([,v])=>v),sections,warnings};
+ return {kind:'mixer',title:'WING',metadata:[['Pult',text(root.creator_name)],['Modell',text(root.creator_model)],['Firmware',text(root.creator_fw??root.creator_vers)],['Dateityp',text(root.type)],['Erstellt',text(root.created)]].filter(([,v])=>v),sections,warnings};
 }
 const children=(node,name)=>[...node.children].filter(child=>child.localName===name);
 const field=(node,name)=>text(children(node,name)[0]?.textContent?.trim());
@@ -63,7 +64,7 @@ export function parseWorkbench(bytes){
  if(!sections.length)throw new Error('Die WWB-Datei enthält kein lesbares Geräteinventar und keine unterstützte Frequenzliste.');
  return {title:'Shure Wireless Workbench',metadata:[['Softwareversion',text(root.getAttribute('appl_version'))],['Dateiversion',text(root.getAttribute('version'))]].filter(([,v])=>v),sections,warnings};
 }
-export function parseShow(bytes,format){if(format==='wing')return parseWing(bytes);if(format==='wwb')return parseWorkbench(bytes);throw new Error('Unbekanntes Showformat.');}
+export function parseShow(bytes,format){if(format==='m32')return parseM32(bytes);if(format==='wing')return parseWing(bytes);if(format==='wwb')return parseWorkbench(bytes);throw new Error('Unbekanntes Showformat.');}
 export function overviewTable(section,rows=section.rows){
  const table=document.createElement('table');table.className='table table-sm table-striped align-middle mb-0 show-overview-table';
  const head=table.createTHead().insertRow();for(const name of section.columns){const cell=document.createElement('th');cell.scope='col';cell.textContent=name;head.append(cell);}
@@ -111,6 +112,38 @@ export function overviewCards(section,rows){
  }
  return result;
 }
+function faderPosition(value){
+ if(value===null||value===undefined)return null;if(value===-Infinity)return 0;
+ const scale=[[-90,0],[-60,15],[-30,35],[-10,60],[0,80],[10,100]];
+ if(value<=-90)return 0;if(value>=10)return 100;
+ for(let i=1;i<scale.length;i++)if(value<=scale[i][0])return scale[i-1][1]+(value-scale[i-1][0])/(scale[i][0]-scale[i-1][0])*(scale[i][1]-scale[i-1][1]);
+ return null;
+}
+export function overviewStrips(section,rows){
+ const bank=element('div','channel-bank');bank.tabIndex=0;bank.setAttribute('role','region');bank.setAttribute('aria-label',section.title+' – Channel-Strips');
+ for(const row of rows){
+  const value=name=>cardValue(section,row,name),data=section.stripData?.[value('Nr.')]??{},name=value('Name');
+  const strip=element('article','card channel-strip show-overview-entry');
+  const tone=({RD:'red',GN:'green',YE:'yellow',BL:'blue',MG:'purple',CY:'cyan',WH:'white'})[String(data.color??'').replace(/i$/,'')];if(tone)strip.dataset.tone=tone;
+  const header=element('div','channel-strip-header bg-body-tertiary p-2');
+  header.append(element('span','small text-body-secondary','#'+value('Nr.')),Object.assign(element('h3','channel-strip-name mb-1 text-body-emphasis',name),{title:name}));
+  const source=element('div','channel-strip-source small text-body-secondary',[value('Eingangsquelle'),value('Quellenname')].filter(v=>v&&v!=='–').join(' · ')||'–');source.title=[value('Eingangsquelle'),value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');header.append(source);strip.append(header);
+  const body=element('div','p-2');
+  const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –');body.append(state);
+  const pan=element('div','small text-center text-body-secondary mb-2',data.pan===null||data.pan===undefined?'Pan –':data.pan===0?'Pan C':`Pan ${data.pan<0?'L':'R'} ${Math.abs(data.pan).toLocaleString('de-DE',{maximumFractionDigits:0})}`);body.append(pan);
+  const fader=element('div','channel-fader');fader.setAttribute('role','img');fader.setAttribute('aria-label','Gespeicherter Fader: '+value('Fader (dB)')+' dB');
+  const rail=element('div','channel-fader-rail');rail.setAttribute('aria-hidden','true');fader.append(rail);
+  for(const [label,position] of [['+10',100],['0',80],['−10',60],['−30',35],['−60',15],['−∞',0]]){const tick=element('span','channel-fader-tick',label);tick.style.bottom=position+'%';tick.setAttribute('aria-hidden','true');fader.append(tick);}
+  const position=faderPosition(data.fader);if(position!==null){const knob=element('span','channel-fader-knob');knob.style.bottom=position+'%';knob.setAttribute('aria-hidden','true');rail.append(knob);}else fader.append(element('span','channel-fader-unknown small text-body-secondary','–'));
+  body.append(fader,element('strong','d-block text-center small channel-level',value('Fader (dB)')==='–'?'–':value('Fader (dB)')+' dB'));
+  const processors=element('div','d-flex flex-wrap justify-content-center gap-1 mt-2');
+  for(const [label,key] of [['EQ','eq'],['DYN','dyn'],['GATE','gate']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
+  if(data.trim!==null&&data.trim!==undefined)body.append(element('div','small text-center text-body-secondary mt-2','Trim '+db(data.trim)+' dB'));
+  const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
+  strip.append(body);bank.append(strip);
+ }
+ return bank;
+}
 export function showOverview(model,stage,controls,signal){
  const shell=element('div','show-overview mx-auto');
  const title=element('h1','h4',model.title);
@@ -119,10 +152,11 @@ export function showOverview(model,stage,controls,signal){
  const toolbar=element('div','d-flex flex-wrap align-items-center gap-2 mb-3');
  const search=document.createElement('input');search.type='search';search.className='form-control show-overview-search';search.placeholder='In dieser Übersicht suchen …';search.setAttribute('aria-label','Übersicht durchsuchen');search.maxLength=200;
  const modes=element('div','btn-group ms-auto');modes.setAttribute('role','group');modes.setAttribute('aria-label','Darstellung');
- const buttons=['Karten','Tabelle'].map((name,index)=>{const button=element('button','btn btn-outline-secondary btn-sm',name);button.type='button';button.dataset.overviewMode=index?'table':'cards';modes.append(button);return button;});
+ const mixer=model.kind==='mixer';
+ const buttons=[mixer?'Channel-Strips':'Karten','Tabelle'].map((name,index)=>{const button=element('button','btn btn-outline-secondary btn-sm',name);button.type='button';button.dataset.overviewMode=index?'table':mixer?'strips':'cards';modes.append(button);return button;});
  const content=document.createElement('div');content.dataset.overviewResults='';toolbar.append(search,modes);shell.append(title,meta,tabs,toolbar,content);stage.replaceChildren(shell);
  controls.select.setAttribute('aria-label','Bereich der Showübersicht');controls.select.replaceChildren();
- let sectionIndex=0,page=0,mode='cards';
+ let sectionIndex=0,page=0,mode=mixer?'strips':'cards';
  const selectSection=index=>{sectionIndex=index;page=0;controls.select.value=String(index);render();stage.scrollTo(0,0);};
  model.sections.forEach((section,index)=>{
   const option=document.createElement('option');option.value=String(index);option.textContent=`${section.title} (${section.rows.length})`;controls.select.append(option);
@@ -130,7 +164,7 @@ export function showOverview(model,stage,controls,signal){
  });
  function render(){
   const section=model.sections[sectionIndex],query=search.value.trim().toLocaleLowerCase('de');
-  const rows=section.rows.filter(row=>!query||row.some(value=>text(value).toLocaleLowerCase('de').includes(query))),start=page*100;
+  const rows=section.rows.filter(row=>!query||row.some(value=>text(value).toLocaleLowerCase('de').includes(query))),pageSize=mode==='strips'?8:100,start=page*pageSize;
   [...tabs.children].forEach((button,index)=>{button.classList.toggle('active',index===sectionIndex);button.setAttribute('aria-current',index===sectionIndex?'true':'false');});
   buttons.forEach(button=>{const active=button.dataset.overviewMode===mode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
   const stats=element('div','d-flex flex-wrap gap-2 mb-3');
@@ -142,12 +176,13 @@ export function showOverview(model,stage,controls,signal){
   for(const [label,value] of metrics){const item=element('div','show-overview-metric bg-body-tertiary border rounded px-3 py-2');item.append(element('strong','d-block fs-5 lh-sm text-body-emphasis',value),element('span','small text-body-secondary',label));stats.append(item);}
   content.replaceChildren(stats);
   if(section.note)content.append(element('p','small text-body-secondary',section.note));
-  if(mode==='cards')content.append(overviewCards(section,rows.slice(start,start+100)));
-  else{const wrap=element('div','table-responsive');wrap.append(overviewTable(section,rows.slice(start,start+100)));content.append(wrap);}
+  if(mode==='strips')content.append(overviewStrips(section,rows.slice(start,start+pageSize)));
+  else if(mode==='cards')content.append(overviewCards(section,rows.slice(start,start+pageSize)));
+  else{const wrap=element('div','table-responsive');wrap.append(overviewTable(section,rows.slice(start,start+pageSize)));content.append(wrap);}
   if(!rows.length)content.append(element('p','text-body-secondary mt-3','Keine passenden Einträge.'));
-  controls.prev.hidden=controls.next.hidden=rows.length<=100;
-  controls.prev.disabled=page===0;controls.next.disabled=start+100>=rows.length;controls.page.textContent=`${rows.length?start+1:0}–${Math.min(start+100,rows.length)} von ${rows.length}`;
+  controls.prev.hidden=controls.next.hidden=rows.length<=pageSize;
+  controls.prev.disabled=page===0;controls.next.disabled=start+pageSize>=rows.length;controls.page.textContent=`${rows.length?start+1:0}–${Math.min(start+pageSize,rows.length)} von ${rows.length}`;
  }
  controls.select.addEventListener('change',()=>selectSection(Number(controls.select.value)),{signal});
- controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});buttons.forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.overviewMode;render();},{signal}));render();
+ controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});buttons.forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.overviewMode;page=0;render();},{signal}));render();
 }

@@ -1,4 +1,4 @@
-# WING und Wireless Workbench: Dateivorschauen
+# WING, M32/X32 und Wireless Workbench: Dateivorschauen
 
 Die Schaltfläche **Übersicht** öffnet den vorhandenen In-App-Viewer. Das funktioniert an Produktion und Unterjob, auch für ältere Dateiversionen. Kleine Tabellenminiaturen erscheinen in der Dateiübersicht. Die Verarbeitung erfolgt im Browser über den geschützten Download derselben Instanz; es werden keine Dateien an andere Dienste übertragen. Das Original und seine Versionen werden nicht verändert. Eine Datenbankmigration ist nicht nötig.
 
@@ -27,6 +27,16 @@ Pro Vorschau gelten 8 MB, maximal 64 Strukturebenen, 250.000 JSON-Werte bzw. 100
 
 ## Prüfungen
 
-`node --test tests/show-overview.test.mjs` prüft WING-Quellen, Routing, fehlende Werte und Dateigrenzen. `node tests/browser-shows.mjs` prüft JSON-/XML-Vorschau, Frequenzeinheiten, Trennung von Inventar und Koordination, Suche, Seitennavigation, Miniaturen, Fehlerbehandlung und Desktop-/Mobilansicht. Die PHP-Integration prüft die geschützten Vorschau- und Miniaturverknüpfungen aller vier Erweiterungen.
+`node --test tests/show-overview.test.mjs` prüft WING-Quellen, Routing, fehlende Werte und Dateigrenzen. `node tests/browser-shows.mjs` prüft JSON-/XML-Vorschau, Frequenzeinheiten, Trennung von Inventar und Koordination, Suche, Seitennavigation, Miniaturen, Fehlerbehandlung und Desktop-/Mobilansicht. Die PHP-Integration prüft die geschützten Vorschau- und Miniaturverknüpfungen aller unterstützten Erweiterungen.
 
-Die Leseansicht startet mit kompakten Kanalkarten, Kennzahlen und direkter Bereichsauswahl. Funkdaten werden nach Zone, Modell bzw. Serie, Band und Modus gruppiert; Frequenzen sind hervorgehoben. WING-Karten zeigen Quelle, Mute-Status, Fader und aktive Sends. Die vollständige Tabelle bleibt über „Tabelle“ erreichbar. Suche und Seitennavigation funktionieren in beiden Darstellungen.
+Die Funk-Leseansicht startet mit kompakten Kanalkarten, Kennzahlen und direkter Bereichsauswahl. Funkdaten werden nach Zone, Modell bzw. Serie, Band und Modus gruppiert; Frequenzen sind hervorgehoben. WING- und M32-Szenen verwenden die unten beschriebenen Channel-Strips. Die vollständige Tabelle bleibt über „Tabelle“ erreichbar. Suche und Seitennavigation funktionieren in beiden Darstellungen.
+
+## Channel-Strips und M32/X32-Szenen
+
+Mischpultdateien öffnen schmale Channel-Strips mit jeweils acht Kanälen pro Bank. Auf dem Handy lassen sie sich horizontal scrollen; die untere Steuerleiste wechselt zur nächsten Bank. Sichtbar sind Kanalname, Quelle, Mute-Status, Pan, gespeicherter Faderwert und – sofern vorhanden – EQ/Dynamik/Gate sowie digitaler Trim. Routingdetails sind pro Strip aufklappbar. Die Fadergrafik ist statisch, ohne Signalpegel oder Verbindung zum Pult. Die Tabelle bleibt als Detailansicht erhalten. Die WWB-Funkansicht behält ihre Karten.
+
+M32-/X32-`.scn`-Szenen werden als Text mit Versionskopf (`#2.7#`, `#4.0#` etc.) gelesen. Unterstützt sind Kanal-, Aux-, FX-Return-, Bus-, Matrix-, Main- und DCA-Abschnitte, konfigurierte Namen/Farben, gespeicherte dB-Werte einschließlich `-oo`, der invertierte ON-/Mute-Zustand und aktivierte Sends. Unicode und CRLF werden unterstützt. Die Grenzen sind 8 MB, 10.000 Zeilen und 16.384 Zeichen je Zeile.
+
+Eingangs-Slots werden anhand des gespeicherten REC-/PLAY-Schalters und der IN-/PLAY-Routingblöcke für Local, AES50-A/B, Card und Aux aufgelöst. User-In-Zuweisungen bleiben ausdrücklich als `User In …` bezeichnet; fehlt eine Routingbank, erscheint der Slot mit einem entsprechenden Hinweis. Analoger Gain und Phantomspannung werden nicht aus dem Kanal-Preamp abgeleitet: dieser enthält digitalen Trim. Headamp- und vollständige User-In-/Output-Patch-Auflösung gehören noch nicht zu dieser Vorschau. Die Darstellung ist ein gespeicherter Stand, keine Prüfung der Recall-Safes oder des aktuellen Pultzustands.
+
+Formatreferenzen: [Patrick-Gilles Maillot: X32/M32](https://sites.google.com/site/patrickmaillot/x32), [SCN-Feldbeschreibung](https://github.com/phierceweb/x32scene/blob/main/docs/format.md), [Routingreferenz](https://github.com/phierceweb/x32scene/blob/main/docs/routing.md). Es werden eigene synthetische Szenen zum Testen verwendet; keine Showdateien Dritter werden ausgeliefert.

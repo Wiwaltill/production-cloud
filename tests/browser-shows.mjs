@@ -6,14 +6,14 @@ import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 const requests=[],network=[];
-const files={snap:await readFile(new URL('./fixtures/shows/sample.snap',import.meta.url)),shw:await readFile(new URL('./fixtures/shows/sample.shw',import.meta.url)),cws:await readFile(new URL('./fixtures/shows/sample.cws',import.meta.url))};
+const files={scn:await readFile(new URL('./fixtures/shows/sample.scn',import.meta.url)),snap:await readFile(new URL('./fixtures/shows/sample.snap',import.meta.url)),shw:await readFile(new URL('./fixtures/shows/sample.shw',import.meta.url)),cws:await readFile(new URL('./fixtures/shows/sample.cws',import.meta.url))};
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
  if(url.pathname.startsWith('/show.')){res.setHeader('Content-Type','application/octet-stream');res.end(files[url.pathname.slice(6)]||'invalid');return;}
  res.setHeader('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self';img-src 'self' data:;connect-src 'self';object-src 'none';base-uri 'none'");
  const thumb=(kind,format)=>`<a id="${kind}" class="document-preview-thumbnail ratio ratio-16x9" data-document-thumb data-document-size="${files[kind].length}" data-read-preview="${format}" href="/show.${kind}"><div data-document-thumb-content></div><span data-document-thumb-fallback>${format}</span></a>`;
- res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row"><div class="col-4">'+thumb('snap','wing')+'</div><div class="col-4">'+thumb('shw','wwb')+'</div><div class="col-4">'+thumb('cws','wwb')+'</div></div><a id="bad" data-read-preview="wwb" href="/show.bad">Invalid file</a></main>');
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row"><div class="col-4">'+thumb('scn','m32')+'</div><div class="col-4">'+thumb('snap','wing')+'</div><div class="col-4">'+thumb('shw','wwb')+'</div><div class="col-4">'+thumb('cws','wwb')+'</div></div><a id="bad" data-read-preview="wwb" href="/show.bad">Invalid file</a></main>');
  }catch(error){res.statusCode=500;res.end(error.message);}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const profile=await mkdtemp(join(tmpdir(),'pc-bootstrap-browser-'));
@@ -39,13 +39,13 @@ try {
   };
   await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
   await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
-  for(let i=0;i<100;i++){if(await evaluate(`document.querySelectorAll('[data-thumb-ready=true]').length===3`))break;await delay(50);}
-  assert.equal(await evaluate(`document.querySelectorAll('[data-thumb-ready=true]').length`),3,'Show thumbnails render real table contents');
+  for(let i=0;i<100;i++){if(await evaluate(`document.querySelectorAll('[data-thumb-ready=true]').length===4`))break;await delay(50);}
+  assert.equal(await evaluate(`document.querySelectorAll('[data-thumb-ready=true]').length`),4,'Show thumbnails render real table contents');
   assert.ok(await evaluate(`document.querySelector('#shw').textContent.includes('470,150')`),'WWB thumbnail renders kHz as MHz');
   for(const width of [1280,390,320]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<500});
    await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
-   for(const kind of ['snap','shw','cws']){
+   for(const kind of ['snap','scn','shw','cws']){
     await click('#'+kind);await delay(550);
     for(let i=0;i<100;i++){if(await evaluate(`Boolean(document.querySelector('.show-overview-entry'))`))break;await delay(30);}
     assert.ok(await evaluate(`Boolean(document.querySelector('.show-overview-entry'))`),kind+' table opens in the existing reader');
@@ -54,6 +54,10 @@ try {
      assert.match(content,/Lead Vocal/);assert.match(content,/Gitarre/);assert.match(content,/Monitor/);
      await click('.show-overview-sections button:nth-child(2)');
      assert.match(await evaluate(`document.querySelector('.show-overview [data-overview-results]').textContent`),/Monitor/);
+    }else if(kind==='scn'){
+     assert.match(content,/Lead Vocal/);assert.match(content,/AES50-A 1/);
+     assert.ok(await evaluate(`Boolean(document.querySelector('.channel-strip[data-tone=red] .channel-fader-knob'))`),'M32 strip retains channel color and static fader');
+     assert.equal(await evaluate(`document.querySelectorAll('.channel-fader input,.channel-fader button').length`),0,'Faders are read-only snapshot graphics');
     }else if(kind==='shw'){
      assert.match(content,/470,150/);assert.match(content,/Nicht gesetzt/);assert.match(content,/Gesang & Moderation/);
      assert.equal(await evaluate(`document.querySelectorAll('.show-overview img,.show-overview script').length`),0,'File text is rendered inertly');
@@ -61,11 +65,11 @@ try {
      await click('.show-overview-sections button:nth-child(2)');
      assert.match(await evaluate(`document.querySelector('.show-overview').textContent`),/471,475/);
     }else{assert.match(content,/475,025/);assert.match(content,/Frequenzkoordination/);assert.equal(content.includes('Frequenzkandidaten'),false);assert.match(content,/keine Belegung|Geräteinventar/);}
-    assert.equal(await evaluate(`document.querySelector('[data-overview-mode=cards]').getAttribute('aria-pressed')`),'true','Cards are the default view');
+    assert.equal(await evaluate(`document.querySelector('[data-overview-mode=${['snap','scn'].includes(kind)?'strips':'cards'}]').getAttribute('aria-pressed')`),'true','Cards are the default view');
     assert.ok(await evaluate(`document.querySelectorAll('.show-overview-metric').length>0`),'Compact summary metrics are visible');
     await click('[data-overview-mode=table]');
     assert.ok(await evaluate(`Boolean(document.querySelector('.show-overview table'))`),'Full table remains available');
-    await click('[data-overview-mode=cards]');
+    await click('[data-overview-mode='+(['snap','scn'].includes(kind)?'strips':'cards')+']');
     await evaluate(`(()=>{const search=document.querySelector('.show-overview input');search.value='unfindable';search.dispatchEvent(new Event('input'));})()`);
     assert.equal(await evaluate(`document.querySelectorAll('.show-overview-entry').length`),0,'Search filters the current section');
     assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').scrollWidth<=document.querySelector('[data-reader-stage]').clientWidth`),true,'Tables fit the reading area at '+width+'px');
@@ -79,6 +83,8 @@ try {
   }
   const checks=await evaluate(`(async()=>{const {parseWorkbench,parseWing,showOverview}=await import('/assets/show-overview.mjs');const encode=text=>new TextEncoder().encode(text);const malformed=['<show>','<html/>','<!DOCTYPE show [<!ENTITY x SYSTEM "https://evil.invalid">]><show/>'];let rejected=0;for(const value of malformed){try{parseWorkbench(encode(value));}catch{rejected++;}}const source=await(await fetch('/show.cws')).text();const mhz=parseWorkbench(encode(source.replace('units="khz"','units="mhz"').replace('475025','475.025'))).sections[0].rows[0][5];const model=parseWorkbench(encode(source));const div=document.createElement('div'),select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span');model.sections[0].rows=Array.from({length:105},()=>model.sections[0].rows[0]);const control=new AbortController();showOverview(model,div,{select,prev,next,page},control.signal);const first=div.querySelectorAll('.show-overview-entry').length;next.click();const second=div.querySelectorAll('.show-overview-entry').length;control.abort();return {rejected,mhz,first,second};})()`);
   assert.deepEqual(checks,{rejected:3,mhz:'475,025',first:100,second:5},'XML validation, explicit units and pagination');
+  const bank=await evaluate(`(async()=>{const {parseShow,showOverview}=await import('/assets/show-overview.mjs');const model=parseShow(new Uint8Array(await(await fetch('/show.scn')).arrayBuffer()),'m32');model.sections=model.sections.slice(0,1);const original=model.sections[0].rows[0];model.sections[0].rows=Array.from({length:17},(_,index)=>[String(index+1),...original.slice(1)]);const div=document.createElement('div');div.style.width='280px';document.body.append(div);const select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span'),controller=new AbortController();showOverview(model,div,{select,prev,next,page},controller.signal);const first=div.querySelectorAll('.channel-strip').length,bank=div.querySelector('.channel-bank');bank.scrollLeft=140;const scroll=bank.scrollWidth>bank.clientWidth&&bank.scrollLeft>0;next.click();const second=div.querySelectorAll('.channel-strip').length;next.click();const third=div.querySelectorAll('.channel-strip').length;controller.abort();div.remove();return {first,second,third,scroll};})()`);
+  assert.deepEqual(bank,{first:8,second:8,third:1,scroll:true},'Mixer banks contain eight read-only strips with horizontal mobile scrolling');
   await click('#bad');await delay(550);
   for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`))break;await delay(30);}
   assert.equal(await evaluate(`document.querySelector('[data-reader-status]').hidden`),false,'Unsupported files show an in-app error with download available');

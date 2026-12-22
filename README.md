@@ -297,8 +297,10 @@ Bei der lokalen Anmeldung kannst du E-Mail-Adresse oder Benutzername verwenden. 
 
 Laufende Datei-Uploads lassen sich direkt im Uploadfeld abbrechen. Die aktuelle Übertragung und die restliche Warteschlange stoppen; bereits bestätigte Dateien bleiben erhalten. Bei einer noch nicht bestätigten Datei kann der Server die Speicherung bereits begonnen haben. Der Abbruchhinweis fordert deshalb zur Prüfung der Dateiliste vor einem erneuten Upload auf.
 
-WING-Snapshots (`.snap`, `.snip`) und native Wireless-Workbench-Dateien (`.shw`, `.cws`) öffnen eine lokale **Übersicht** mit Kanal-/Routing- bzw. Geräte-/Frequenzdaten. Geräteinventar und Frequenzkoordination bleiben getrennt. Kompakte Kanalkarten mit Kennzahlen und Funkgruppen sind die Standardansicht; die Tabelle bleibt umschaltbar. Suche, Bereichsauswahl und mobile Seitennavigation sind integriert. Unterstützte Varianten und Grenzen: [Show-Vorschauen](docs/show-previews.md).
+WING-Snapshots (`.snap`, `.snip`) und native Wireless-Workbench-Dateien (`.shw`, `.cws`) öffnen eine lokale **Übersicht** mit Kanal-/Routing- bzw. Geräte-/Frequenzdaten. Geräteinventar und Frequenzkoordination bleiben getrennt. Funkübersichten starten mit kompakten Kanalkarten, Kennzahlen und Funkgruppen; die Tabelle bleibt umschaltbar. Suche, Bereichsauswahl und mobile Seitennavigation sind integriert. Unterstützte Varianten und Grenzen: [Show-Vorschauen](docs/show-previews.md).
 
 ## Suchmaschinen und geschützte Bereiche
 
 Login, Einrichtung, SSO-Einstiege und interne Verwaltungsbereiche senden `X-Robots-Tag: noindex, nofollow`, auch bei Weiterleitungen und Fehlerantworten. Dies ersetzt keine Zugriffskontrolle. Keine zusätzliche Crawl-Sperre per `robots.txt` setzen, damit Suchmaschinen den Header lesen können. Bereits indexierte URLs werden erst nach erneutem Crawlen entfernt.
+
+Mischpult-Vorschauen öffnen Channel-Strips mit statischer Faderanzeige, Kanalnamen, Quellen und Mute-Status. Neben WING werden M32-/X32-Szenen (`.scn`) unterstützt, einschließlich üblicher REC-/PLAY-Eingangsblöcke und benannter Sends. Acht Kanäle pro Bank und horizontales Scrollen halten die mobile Ansicht kompakt; die vollständige Tabelle bleibt wählbar.
