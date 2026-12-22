@@ -1,0 +1,22 @@
+#4.0# "Festival Test" "Synthetic scene" %000000000 1
+/config/routing REC
+/config/routing/IN A1-8 AN9-16 CARD1-8 UIN1-8 AUX1-4
+/config/routing/PLAY CARD1-8 CARD9-16 CARD17-24 CARD25-32 AUX1-4
+/ch/01/config "Lead Vocal" 1 RDi 1
+/ch/01/preamp +3.0 OFF OFF 24 100
+/ch/01/eq ON
+/ch/01/dyn OFF
+/ch/01/gate ON
+/ch/01/mix ON -3.0 ON +0 OFF -oo
+/ch/01/mix/01 ON -6.0 +0 PRE
+/ch/02/config "Guitar \"One\"" 2 GN 9
+/ch/02/mix OFF -oo ON -50 OFF -oo
+/bus/01/config "Monitor" 1 BL
+/bus/01/mix ON 0.0 ON +0 OFF -oo
+/main/st/config "PA" 1 WH
+/main/st/mix ON +0.0 +0
+/mtx/01/config "Delay" 1 CY
+/mtx/01/mix ON -10.0
+/dca/1/config "Vocals" 1 YE
+/dca/1 ON -2.0
+/headamp/000 +48.0 ON
