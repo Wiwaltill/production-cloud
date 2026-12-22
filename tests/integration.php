@@ -29,7 +29,7 @@ try {
     query('INSERT INTO productions (title, customer, location, contact, start_date, end_date, status, notes, rider, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ['Weihnachtsmarkt 2026', 'Stadt', 'Marktplatz', 'Kontakt', '2026-12-01', '2026-12-24', 'archived', 'Aufbauplan', 'CEE 32 A', 1]);
     $p = production(1, $admin);
     ob_start(); production_fields($p); $suggestionsHtml = ob_get_clean();
-    verify(str_contains($suggestionsHtml, 'list="production-customers"') && str_contains($suggestionsHtml, 'list="production-contacts"') && str_contains($suggestionsHtml, '<option value="Stadt">') && str_contains($suggestionsHtml, '<option value="Kontakt">'), 'Customer and contact fields suggest existing archived production values');
+    verify(str_contains($suggestionsHtml, 'data-history-field="customer"') && str_contains($suggestionsHtml, 'data-history-field="contact"') && str_contains($suggestionsHtml, '<option value="Stadt">') && str_contains($suggestionsHtml, 'data-customer="Stadt" value="Kontakt"'), 'Customer and contact fields suggest existing archived production values');
     query('UPDATE productions SET customer = ?, contact = ? WHERE id = 1', ['  Example & Partners  ', '<Alex "Contact">']);
     ob_start(); render_production_suggestions(); $suggestionsHtml = ob_get_clean();
     verify(str_contains($suggestionsHtml, 'value="Example &amp; Partners"') && str_contains($suggestionsHtml, '&lt;Alex &quot;Contact&quot;&gt;') && !str_contains($suggestionsHtml, '<Alex'), 'Saved suggestions trim whitespace and safely escape customer and contact names');

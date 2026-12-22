@@ -1,3 +1,5 @@
+import {bindProductionHistory} from './production-history.mjs?v=80af3e0e4ef6';
+bindProductionHistory();
 import './document-thumbnails.mjs?v=0dcf74c35ffb';
 import {bindAppDialogs} from './app-dialogs.mjs?v=92dd7cf06d5c';
 import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';

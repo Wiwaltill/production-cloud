@@ -62,17 +62,19 @@ function render_footer(): void { global $user; ?>
 </div></body></html>
 <?php }
 function production_fields(array $p = []): void { ?>
-<div class="row row-cols-1 row-cols-md-2 g-3 mb-3"><?php field('title', 'Produktionsname *', $p['title'] ?? '', required: true); field('customer', 'Kunde / Veranstalter', $p['customer'] ?? '', list: 'production-customers'); render_place_field($p['location'] ?? ''); field('contact', 'Ansprechpartner / Kontakt', $p['contact'] ?? '', max: 255, list: 'production-contacts'); field('start_date', 'Beginn', $p['start_date'] ?? '', 'date'); field('end_date', 'Ende', $p['end_date'] ?? '', 'date'); ?><label class="form-label d-block mb-3">Status<select class="form-select" name="status"><?php options(STATUSES, $p['status'] ?? 'planning'); ?></select><small class="d-block text-body-secondary mt-1">Ab Beginn automatisch in Durchführung, nach dem Enddatum abgeschlossen. Ohne Enddatum bleibt die Produktion in Durchführung. Archivierte und bereits abgeschlossene Produktionen bleiben erhalten.</small></label></div><?php render_production_suggestions(); if(empty($p['id']))textarea('notes', 'Produktionsnotizen', $p['notes'] ?? ''); }
+<div class="row row-cols-1 row-cols-md-2 g-3 mb-3"><?php field('title', 'Produktionsname *', $p['title'] ?? '', required: true); render_production_history_field('customer', 'Kunde / Veranstalter', $p['customer'] ?? ''); render_place_field($p['location'] ?? ''); render_production_history_field('contact', 'Ansprechpartner / Kontakt', $p['contact'] ?? ''); field('start_date', 'Beginn', $p['start_date'] ?? '', 'date'); field('end_date', 'Ende', $p['end_date'] ?? '', 'date'); ?><label class="form-label d-block mb-3">Status<select class="form-select" name="status"><?php options(STATUSES, $p['status'] ?? 'planning'); ?></select><small class="d-block text-body-secondary mt-1">Ab Beginn automatisch in Durchführung, nach dem Enddatum abgeschlossen. Ohne Enddatum bleibt die Produktion in Durchführung. Archivierte und bereits abgeschlossene Produktionen bleiben erhalten.</small></label></div><?php render_production_suggestions(); if(empty($p['id']))textarea('notes', 'Produktionsnotizen', $p['notes'] ?? ''); }
+function render_production_history_field(string $name, string $label, string $value): void { ?>
+<div class="mb-3" data-history-field="<?= e($name) ?>"><label class="form-label" for="production-<?= e($name) ?>"><?= e($label) ?></label><div class="position-relative"><input id="production-<?= e($name) ?>" class="form-control" name="<?= e($name) ?>" value="<?= e($value) ?>" maxlength="<?= $name === 'contact' ? 255 : 200 ?>" autocomplete="off"><div class="dropdown-menu shadow history-suggestions" data-history-menu hidden></div></div></div>
+<?php }
 function render_production_suggestions(): void {
-    echo '<div data-production-suggestions>';
-    foreach (['customer' => 'production-customers', 'contact' => 'production-contacts'] as $column => $id) {
-        // Fixed column names only. Include archived productions; never unsaved input.
-        $values = all("SELECT TRIM($column) AS value FROM productions WHERE TRIM($column) <> '' GROUP BY TRIM($column) ORDER BY MAX(id) DESC LIMIT 200");
-        echo '<datalist id="' . $id . '">';
-        foreach ($values as $row) echo '<option value="' . e($row['value']) . '"></option>';
-        echo '</datalist>';
-    }
-    echo '</div>';
+    echo '<div data-production-suggestions hidden><datalist id="production-customers">';
+    $customers = all("SELECT TRIM(customer) AS value FROM productions WHERE TRIM(customer) <> '' GROUP BY TRIM(customer) ORDER BY MAX(id) DESC LIMIT 200");
+    foreach ($customers as $row) echo '<option value="' . e($row['value']) . '"></option>';
+    echo '</datalist><datalist id="production-contacts">';
+    // Retain the customer/contact association, including archived productions.
+    $contacts = all("SELECT TRIM(customer) AS customer, TRIM(contact) AS value FROM productions WHERE TRIM(customer) <> '' AND TRIM(contact) <> '' GROUP BY TRIM(customer), TRIM(contact) ORDER BY MAX(id) DESC LIMIT 2000");
+    foreach ($contacts as $row) echo '<option data-customer="' . e($row['customer']) . '" value="' . e($row['value']) . '"></option>';
+    echo '</datalist></div>';
 }
 function render_new(): void { ?>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4"><div><p class="small text-body-secondary mb-2">DER NÄCHSTE AUFBAU BEGINNT HIER</p><h1 class="h2">Neue Produktion</h1><p class="text-body-secondary">Lege den Rahmen fest. Unterjobs und Dokumente kommen danach.</p></div></div><section class="card card-body mb-4 col-12 col-xl-9"><?php form_start('production_create'); production_fields($_POST); ?><div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary">Produktion anlegen</button><a class="btn btn-outline-secondary" href="<?= e(url()) ?>">Abbrechen</a></div></form></section>

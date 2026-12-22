@@ -298,3 +298,9 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .channel-strip-inactive { filter: grayscale(1); background: var(--bs-tertiary-bg); border-top-color: var(--bs-border-color); }
 .channel-strip-inactive .channel-strip-header { background: var(--bs-secondary-bg) !important; }
 .channel-strip-inactive .channel-strip-name { color: var(--bs-secondary-color) !important; }
+
+/* Saved production values follow the Tourlabel Creator suggestion menu. */
+.history-suggestions { display: block; top: calc(100% + .25rem); width: 100%; min-width: 0; max-height: min(15rem, 35dvh); overflow-y: auto; overscroll-behavior: contain; z-index: 1020; }
+.history-suggestions[hidden] { display: none; }
+.history-suggestions.above { top: auto; bottom: calc(100% + .25rem); }
+.history-suggestions .dropdown-item { padding: .5rem .75rem; cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
