@@ -1,0 +1,1 @@
+<coord_workspace_ex_root version="0.1"><coordinated_data_root><mic_channels units="khz"><freq_entry><compat_key><zone>FOH</zone><series>PSM</series><mode>Standard</mode></compat_key><source_name>IEM</source_name><manufacturer>Shure</manufacturer><value>475025</value><gr_ch>G:1 Ch:2</gr_ch></freq_entry></mic_channels></coordinated_data_root></coord_workspace_ex_root>
