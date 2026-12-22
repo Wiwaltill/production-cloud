@@ -1,6 +1,7 @@
+import {panGraphic,inputGainView} from './channel-input.mjs?v=eba68c2db7db';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=a3dedb834d15';
 import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=8d15fd82f88d';
-import {parseM32} from './m32-scene.mjs?v=82b91387325a';
+import {parseM32} from './m32-scene.mjs?v=74bf348d026b';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -26,6 +27,11 @@ function wingInput(data,ch){
  const group=alt?conn.altgrp:conn.grp,index=alt?conn.altin:conn.in;
  const off=group==='OFF';
  return {settings,group,index,off};
+}
+function wingHeadamp(data,ch){
+ const {group,index,off}=wingInput(data,ch);
+ if(off||!['LCL','A','B','C'].includes(group)||!Number.isInteger(Number(index))||Number(index)<1||Number(index)>64)return null;
+ return {gain:number(data.io?.in?.[group]?.[index]?.g),source:group+' '+index};
 }
 const mixerPreferenceKey='production-cloud-hide-inactive';
 let mixerPreference=false;
@@ -109,7 +115,7 @@ export function parseWing(bytes){
    for(const [target,send] of Object.entries(ch.send??{}))if(yes(send?.on))routes.push(`${/^MX/.test(target)?routeName('mtx',target.slice(2)):routeName('bus',target)} (${db(send.lvl)} dB${text(send.mode)?', '+text(send.mode):''})`);
    return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?(group==='OFF'?'OFF':`${text(group)} ${text(index)}`):'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
   });
-  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{members:kind==='dca'?dcas.get(String(Number(id)))??[]:undefined,inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&kind==='dca'&&!(dcas.get(String(Number(id)))?.length)?'Unbelegt':complete&&['ch','aux','bus','main','mtx'].includes(kind)&&!(['bus','main','mtx'].includes(kind)&&wingConfigured(ch,id))&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),dynamics:wingDynamics(ch,'dyn'),gateSettings:wingDynamics(ch,'gate'),eqCurve:wingEq(ch.eq),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
+  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{members:kind==='dca'?dcas.get(String(Number(id)))??[]:undefined,inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&kind==='dca'&&!(dcas.get(String(Number(id)))?.length)?'Unbelegt':complete&&['ch','aux','bus','main','mtx'].includes(kind)&&!(['bus','main','mtx'].includes(kind)&&wingConfigured(ch,id))&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),headamp:wingHeadamp(data,ch),dynamics:wingDynamics(ch,'dyn'),gateSettings:wingDynamics(ch,'gate'),eqCurve:wingEq(ch.eq),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
@@ -208,7 +214,7 @@ export function overviewStrips(section,rows,signal){
   const source=element('div','channel-strip-source small text-body-secondary',[value('Eingangsquelle'),value('Quellenname')].filter(v=>v&&v!=='–').join(' · ')||'–');source.title=[value('Eingangsquelle'),value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');header.append(source);strip.append(header);
   const body=element('div','p-2');
   const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(data.inactiveReason?'text-bg-secondary':mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),data.inactiveReason||(mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –'));body.append(state);
-  const pan=element('div','small text-center text-body-secondary mb-2',data.pan===null||data.pan===undefined?'Pan –':data.pan===0?'Pan C':`Pan ${data.pan<0?'L':'R'} ${Math.abs(data.pan).toLocaleString('de-DE',{maximumFractionDigits:0})}`);body.append(pan);
+  const inputGain=inputGainView(data.headamp,data.trim);if(inputGain)body.append(inputGain);body.append(panGraphic(data.pan));
   const fader=element('div','channel-fader');fader.setAttribute('role','img');fader.setAttribute('aria-label','Gespeicherter Fader: '+value('Fader (dB)')+' dB');
   const rail=element('div','channel-fader-rail');rail.setAttribute('aria-hidden','true');fader.append(rail);
   for(const [label,position] of [['+10',100],['0',80],['−10',60],['−30',35],['−60',15],['−∞',0]]){const tick=element('span','channel-fader-tick',label);tick.style.bottom=position+'%';tick.setAttribute('aria-hidden','true');fader.append(tick);}
@@ -218,7 +224,6 @@ export function overviewStrips(section,rows,signal){
   for(const [label,key] of [['EQ','eq']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
   const curve=eqGraphic(data.eqCurve,yes(data.eq));if(curve){if(!data.eqCurve.unsupported){const button=element('button','btn p-0 border-0 w-100 text-body');button.type='button';button.setAttribute('aria-label','EQ vergrößern: '+name);button.setAttribute('aria-haspopup','dialog');button.dataset.eqPreview='';button.append(curve.querySelector('svg'));curve.prepend(button);button.addEventListener('click',()=>eqDetail(data.eqCurve,yes(data.eq),name,button,signal));}body.append(curve);}
   const dynamics=element('div','d-grid gap-1 mt-2');for(const settings of [data.dynamics,data.gateSettings]){const button=dynamicsButton(settings,name,signal);if(button)dynamics.append(button);}if(dynamics.childElementCount)body.append(dynamics);
-  if(data.trim!==null&&data.trim!==undefined)body.append(element('div','small text-center text-body-secondary mt-2','Trim '+db(data.trim)+' dB'));
   const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
   if(data.members){const details=element('details','small border-top mt-2 pt-2');details.append(element('summary','text-body-secondary','Zuweisungen ('+data.members.length+')'));for(const member of data.members)details.append(element('div','mt-1 text-break',member));body.append(details);}
   strip.append(body);bank.append(strip);

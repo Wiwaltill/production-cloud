@@ -20,23 +20,25 @@ function tokens(line){
  }
  return result;
 }
-function sourceSlot(slot,records){
- if(slot===null||!Number.isInteger(slot)||slot<0||slot>64)return '–';
- if(slot===0)return 'OFF';
- if(slot>=39&&slot<=40)return 'USB '+(slot===39?'L':'R');
- if(slot>=41&&slot<=48)return 'FX '+Math.ceil((slot-40)/2)+' '+(slot%2?'L':'R');
- if(slot>=49)return 'Bus '+(slot-48);
+function sourceInfo(slot,records){
+ const result=(label,headamp=null)=>({label,headamp});
+ if(slot===null||!Number.isInteger(slot)||slot<0||slot>64)return result('–');
+ if(slot===0)return result('OFF');
+ if(slot>=39&&slot<=40)return result('USB '+(slot===39?'L':'R'));
+ if(slot>=41&&slot<=48)return result('FX '+Math.ceil((slot-40)/2)+' '+(slot%2?'L':'R'));
+ if(slot>=49)return result('Bus '+(slot-48));
  const switchMode=records.get('/config/routing')?.[0];
  const blocks=records.get('/config/routing/'+(switchMode==='PLAY'?'PLAY':'IN'));
- if(!['REC','PLAY'].includes(switchMode)||!blocks)return 'Input-Slot '+slot+' (Routing fehlt)';
+ if(!['REC','PLAY'].includes(switchMode)||!blocks)return result('Input-Slot '+slot+' (Routing fehlt)');
  const aux=slot>=33,bank=aux?4:Math.floor((slot-1)/8),offset=aux?slot-33:(slot-1)%8,token=blocks[bank];
  const match=/^(AN|A|B|CARD|UIN|AUX)(\d+)-(\d+)$/.exec(token??'');
- if(!match)return 'Input-Slot '+slot+' (Routing unbekannt)';
+ if(!match)return result('Input-Slot '+slot+' (Routing unbekannt)');
  const index=Number(match[2])+offset,end=Number(match[3]);
- if(aux&&match[1]==='AUX'&&token==='AUX1-4')return 'Aux '+(offset+1);
- if(index>end)return aux?'Aux '+(offset+1):'Input-Slot '+slot+' (Routing unbekannt)';
- if(match[1]==='UIN')return 'User In '+index+' (Input-Slot '+slot+')';
- return ({AN:'Local',A:'AES50-A',B:'AES50-B',CARD:'Card',AUX:'Aux'})[match[1]]+' '+index;
+ if(aux&&match[1]==='AUX'&&token==='AUX1-4')return result('Aux '+(offset+1));
+ if(index>end)return result(aux?'Aux '+(offset+1):'Input-Slot '+slot+' (Routing unbekannt)');
+ if(match[1]==='UIN')return result('User In '+index+' (Input-Slot '+slot+')');
+ const group=match[1],headamp=group==='AN'&&index>=1&&index<=32?index-1:group==='A'&&index>=1&&index<=48?32+index-1:group==='B'&&index>=1&&index<=48?80+index-1:null;
+ return result(({AN:'Local',A:'AES50-A',B:'AES50-B',CARD:'Card',AUX:'Aux'})[group]+' '+index,headamp);
 }
 const named=(name,id)=>Boolean(scalar(name).trim())&&!new RegExp('^(?:ch|channel|kanal|kanäle|input|aux|mix\\s*bus(?:se)?|bus|busse|main|matrix|matrizen|mtx|dca|dcas)\\s*0*'+Number(id)+'$','i').test(name.trim());
 function mask(value){if(/^%[01]{1,8}$/.test(value??''))return parseInt(value.slice(1),2);const number=numeric(value);return Number.isInteger(number)&&number>=0&&number<=255?number:null;}
@@ -129,9 +131,11 @@ export function parseM32(bytes){
     const name=scalar(targetConfig?.[0])||`${targetKind==='mtx'?'Matrix':'Bus'} ${target}`;
     routes.push(`${name} (${db(level(send[1]))} dB${send[3]?', '+scalar(send[3]):''})`);
    }
+   const input=['ch','auxin'].includes(kind)?sourceInfo(slot,records):null;
+   const headamp=input?.headamp!==null&&input?.headamp!==undefined?{gain:numeric(records.get('/headamp/'+String(input.headamp).padStart(3,'0'))?.[0]),source:input.label}:null;
    const label=kind==='main'?(id==='st'?'LR':'Mono'):String(Number(id));
-   rows.push([label,scalar(config?.[0])||`${title} ${label}`,kind==='auxin'&&Number(id)>=7&&slot===0?'USB '+(id==='07'?'L':'R'):['ch','auxin'].includes(kind)?sourceSlot(slot,records):'–','–','–',on===undefined?'–':on?'Nein':'Ja',db(fader),routes.join(' · ')||'–']);
-   stripData[label]={dynamics:m32Dynamics(records,path,'dyn'),gateSettings:m32Dynamics(records,path,'gate'),eqCurve:m32Eq(records,path),fader,pan:numeric(mix?.[kind==='main'&&id==='st'?2:3]),color:scalar(config?.[2]),trim:numeric(records.get(path+'/preamp')?.[0]),eq:enabled(records.get(path+'/eq')?.[0]),dyn:enabled(records.get(path+'/dyn')?.[0]),gate:enabled(records.get(path+'/gate')?.[0])};
+   rows.push([label,scalar(config?.[0])||`${title} ${label}`,kind==='auxin'&&Number(id)>=7&&slot===0?'USB '+(id==='07'?'L':'R'):input?.label??'–','–','–',on===undefined?'–':on?'Nein':'Ja',db(fader),routes.join(' · ')||'–']);
+   stripData[label]={headamp,dynamics:m32Dynamics(records,path,'dyn'),gateSettings:m32Dynamics(records,path,'gate'),eqCurve:m32Eq(records,path),fader,pan:numeric(mix?.[kind==='main'&&id==='st'?2:3]),color:scalar(config?.[2]),trim:numeric(records.get(path+'/preamp')?.[0]),eq:enabled(records.get(path+'/eq')?.[0]),dyn:enabled(records.get(path+'/dyn')?.[0]),gate:enabled(records.get(path+'/gate')?.[0])};
   }
   if(rows.length)sections.push({title,columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows,stripData});
  }
