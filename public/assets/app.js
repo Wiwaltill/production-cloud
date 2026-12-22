@@ -152,6 +152,7 @@ document.addEventListener('click', event => {
 });
 
 
+const uploadFeedbackTimers = new WeakMap();
 async function uploadDocumentForm(form) {
   const deleting = form.matches('[data-document-delete]');
   const section = form.closest('[data-documents]');
@@ -159,6 +160,8 @@ async function uploadDocumentForm(form) {
   section.dataset.uploading = 'true';
   const zone = section.querySelector('[data-auto-upload-zone]');
   const feedback = section.querySelector('[data-upload-feedback]');
+  clearTimeout(uploadFeedbackTimers.get(feedback));
+  uploadFeedbackTimers.delete(feedback);
   const message = feedback.querySelector('[data-upload-message]');
   const progress = feedback.querySelector('[data-upload-progress]');
   const setProgress = percent => { progress.setAttribute('aria-valuenow', String(Math.round(percent))); progress.querySelector('.progress-bar').style.width = percent + '%'; };
@@ -190,6 +193,11 @@ async function uploadDocumentForm(form) {
     form.querySelectorAll('[data-drop-status]').forEach(status => { status.textContent = ''; });
     if (zone.contains(form)) zone.open = false;
     message.textContent = result.message;
+    uploadFeedbackTimers.set(feedback, setTimeout(() => {
+      feedback.hidden = true;
+      message.textContent = '';
+      uploadFeedbackTimers.delete(feedback);
+    }, 3000));
   } catch (error) {
     feedback.classList.remove('alert-info'); feedback.classList.add('alert-danger');
     message.textContent = error.message;
