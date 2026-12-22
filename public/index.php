@@ -30,7 +30,7 @@ try {
         $portal = portal_sso_config();
         $binding = $portal && is_string($_SESSION['portal_subject'] ?? null) ? one('SELECT setting_value FROM settings WHERE setting_key = ?', [portal_identity_key($portal, $_SESSION['portal_subject'])]) : null;
         $binding = json_decode($binding['setting_value'] ?? '', true);
-        if (!portal_sso_enabled($portal) || !hash_equals($_SESSION['portal_auth'], portal_sso_fingerprint($portal)) || ($binding['id'] ?? null) !== (int)$user['id'] || ($binding['email'] ?? null) !== $user['email']) {
+        if (!portal_sso_enabled($portal) || !hash_equals($_SESSION['portal_auth'], portal_sso_fingerprint($portal)) || ($binding['id'] ?? null) !== (int)$user['id'] || ($binding['email'] ?? null) !== $user['email'] || !PortalSessionAccess\allowed($portal, $_SESSION['portal_subject'] ?? null, portal_sso_fingerprint($portal), 'portal_sso_request')) {
             $_SESSION = ['csrf' => bin2hex(random_bytes(32))]; $user = null; session_regenerate_id(true);
         }
     }

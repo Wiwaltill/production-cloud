@@ -2,7 +2,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {GLTFLoader} from './vendor/three/loaders/GLTFLoader.js';
 import {TDSLoader} from './vendor/three/loaders/TDSLoader.js';
 import {parseGdtf,buildGdtf} from './gdtf-loader.mjs?v=40c48a633c5f';
-import {unzipSync} from './vendor/fflate/fflate.mjs';
+import {unzipSync} from './vendor/fflate/fflate.mjs?v=0.8.3';
 
 const MAX_EXPANDED = 256 * 1024 * 1024;
 export function unpackMvr(bytes, budget = {total:0,count:0}) {

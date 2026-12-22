@@ -1,4 +1,4 @@
-import {unzipSync} from './vendor/fflate/fflate.mjs';
+import {unzipSync} from './vendor/fflate/fflate.mjs?v=0.8.3';
 export const MAX_PREVIEW_BYTES=50*1024*1024;
 export function officeArchive(bytes,extract=true,media=true,maxUnpacked=128*1024*1024){
   let total=0,count=0;
