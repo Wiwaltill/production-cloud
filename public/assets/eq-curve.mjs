@@ -1,3 +1,4 @@
+import {openShowDetail} from './show-detail.mjs?v=81ab6c61fbe6';
 // Read-only, approximate parametric EQ response. No audio or show data is changed.
 const valid=(value,min,max)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max;
 function band(type,f,g,q){return ['bell','lowShelf','highShelf','lowCut','highCut'].includes(type)&&valid(f,10,24000)&&valid(g,-30,30)&&valid(q,.05,30)?{type,f,g,q}:null;}
@@ -65,19 +66,14 @@ const bandColor=index=>['var(--bs-primary)','var(--bs-success)','var(--bs-danger
 const format=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 export function eqDetail(eq,on,name,trigger,signal){
  if(signal?.aborted)return;
- const dialog=document.createElement('dialog');dialog.className='eq-detail border rounded-4 shadow bg-body text-body p-3';dialog.setAttribute('aria-labelledby','eq-detail-title');
- Object.assign(dialog.style,{width:'calc(100% - 1.5rem)',maxWidth:'960px',maxHeight:'calc(100dvh - 1.5rem)',margin:'auto'});
  const create=(tag,cls,text)=>{const el=document.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;};
- const header=create('div','d-flex align-items-start gap-3 mb-2'),heading=create('h2','h5 mb-0 text-break flex-grow-1','EQ · '+name);heading.id='eq-detail-title';heading.style.minWidth='0';
- const close=create('button','btn-close ms-auto flex-shrink-0');close.type='button';close.setAttribute('aria-label','EQ-Ansicht schließen');header.append(heading,close);dialog.append(header,eqGraphic(eq,on,true));
+ const content=document.createElement('div');content.append(eqGraphic(eq,on,true));
  const wrapper=create('div','table-responsive'),table=create('table','table table-sm align-middle small mb-0'),caption=create('caption','visually-hidden','Gespeicherte EQ-Bänder für '+name);table.append(caption);
  const head=table.createTHead().insertRow();for(const label of ['Band','Typ','Frequenz','Gain','Q']){const th=create('th','text-nowrap',label);th.scope='col';head.append(th);}
  const body=table.createTBody();for(const [index,b] of eq.bands.entries()){
   const row=body.insertRow(),label=create('th','text-nowrap',b.label??String(index+1));label.scope='row';label.style.color=bandColor(index);row.append(label);
   for(const value of [({bell:'Bell',lowShelf:'Low Shelf',highShelf:'High Shelf',lowCut:'Low Cut',highCut:'High Cut'})[b.type],format(b.f)+' Hz',['lowCut','highCut'].includes(b.type)?'–':(b.g>0?'+':'')+format(b.g)+' dB',format(b.q)])row.append(create('td','text-nowrap',value));
  }
- wrapper.append(table);dialog.append(wrapper,create('p','small text-body-secondary mt-3 mb-0','Gespeicherte Einstellungen · Kurven näherungsweise · gestrichelt: einzelne Bänder.'));
- const finish=()=>{signal?.removeEventListener('abort',finish);if(dialog.open)dialog.close();dialog.remove();if(trigger?.isConnected&&!signal?.aborted)trigger.focus({preventScroll:true});};
- close.addEventListener('click',finish);dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});dialog.addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation();});dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)finish();}});
- signal?.addEventListener('abort',finish,{once:true});(trigger?.closest('.modal-content')??document.body).append(dialog);dialog.showModal();close.focus();
+ wrapper.append(table);content.append(wrapper,create('p','small text-body-secondary mt-3 mb-0','Gespeicherte Einstellungen · Kurven näherungsweise · gestrichelt: einzelne Bänder.'));
+ openShowDetail('EQ · '+name,content,trigger,signal,'eq');
 }

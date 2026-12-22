@@ -1,4 +1,5 @@
-import {m32Eq} from './eq-curve.mjs?v=0660dca70cec';
+import {m32Dynamics} from './dynamics-preview.mjs?v=b7e4244be4d6';
+import {m32Eq} from './eq-curve.mjs?v=8d15fd82f88d';
 // Read-only M32/X32 SCN exports. See docs/show-previews.md for format references.
 const scalar=value=>typeof value==='string'?value.slice(0,1000):'';
 const enabled=value=>value==='ON'?true:value==='OFF'?false:undefined;
@@ -89,7 +90,7 @@ export function parseM32(bytes){
    }
    const label=kind==='main'?(id==='st'?'LR':'Mono'):String(Number(id));
    rows.push([label,scalar(config?.[0])||`${title} ${label}`,['ch','auxin'].includes(kind)?sourceSlot(slot,records):'–','–','–',on===undefined?'–':on?'Nein':'Ja',db(fader),routes.join(' · ')||'–']);
-   stripData[label]={eqCurve:m32Eq(records,path),fader,pan:numeric(mix?.[kind==='main'&&id==='st'?2:3]),color:scalar(config?.[2]),trim:numeric(records.get(path+'/preamp')?.[0]),eq:enabled(records.get(path+'/eq')?.[0]),dyn:enabled(records.get(path+'/dyn')?.[0]),gate:enabled(records.get(path+'/gate')?.[0])};
+   stripData[label]={dynamics:m32Dynamics(records,path,'dyn'),gateSettings:m32Dynamics(records,path,'gate'),eqCurve:m32Eq(records,path),fader,pan:numeric(mix?.[kind==='main'&&id==='st'?2:3]),color:scalar(config?.[2]),trim:numeric(records.get(path+'/preamp')?.[0]),eq:enabled(records.get(path+'/eq')?.[0]),dyn:enabled(records.get(path+'/dyn')?.[0]),gate:enabled(records.get(path+'/gate')?.[0])};
   }
   if(rows.length)sections.push({title,columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows,stripData});
  }
