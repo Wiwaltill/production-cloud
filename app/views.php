@@ -125,12 +125,12 @@ function render_documents(array $p, ?array $j, array $user): void {
     $documents = all('SELECT d.* FROM documents d WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL') . ' ORDER BY category, id DESC', $j ? [$p['id'], $j['id']] : [$p['id']]);
     $edit = editor($user); ?>
 <section class="card card-body mb-4" id="dateien" data-documents><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h5">Dateien & Versionen <span class="badge text-bg-secondary ms-1" data-document-count><?= count($documents) ?></span></h2><p class="text-body-secondary"><?= $j ? 'Dokumentation für diesen Unterjob.' : 'Übergreifende Dokumente. Jobbezogene Dateien findest du im jeweiligen Unterjob.' ?></p></div></div>
-<div class="upload-feedback alert alert-info" data-upload-feedback role="status" aria-live="polite" hidden><p class="mb-0" data-upload-message></p><div class="progress mt-2" data-upload-progress role="progressbar" aria-label="Uploadfortschritt" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar"></div></div></div>
 <?php if ($edit): ?><div class="upload-box mb-3" data-auto-upload-zone data-compact-upload>
 <?php form_start('upload', $p, $j, true); ?><input type="hidden" name="category" value="auto">
 <label class="upload-drop-target border rounded bg-body-tertiary d-flex flex-column align-items-center justify-content-center gap-1 p-3 text-center position-relative">
-<span class="text-primary d-flex align-items-center gap-2"><?= icon('plus') ?><strong>Dateien hochladen</strong></span>
+<span class="d-flex flex-column align-items-center gap-1" data-upload-idle><span class="text-primary d-flex align-items-center gap-2"><?= icon('plus') ?><strong>Dateien hochladen</strong></span>
 <span class="small text-body-secondary">Hier ablegen oder antippen und auswählen · bis <?= e(bytes_label((int)config()['max_upload_bytes'])) ?> je Datei</span>
+</span><span class="upload-feedback alert alert-info border-0 rounded m-0 p-3 position-absolute top-0 start-0 w-100 h-100" data-upload-feedback role="status" aria-live="polite" hidden><span class="d-block small" data-upload-message></span><span class="progress mt-2" data-upload-progress role="progressbar" aria-label="Uploadfortschritt" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span class="progress-bar"></span></span></span>
 <input class="form-control upload-drop-input" type="file" name="file[]" multiple required aria-label="Dateien zum Hochladen auswählen">
 </label><span class="upload-status d-block small text-body-secondary mt-2" data-drop-status role="status" aria-live="polite"></span>
 <button class="btn btn-primary upload-fallback mt-2">Dateien hochladen</button></form></div><?php endif ?>

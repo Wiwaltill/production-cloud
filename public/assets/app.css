@@ -246,3 +246,9 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .upload-drop-target:focus-within { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
 .upload-box.drag-over .upload-drop-target { border-color: var(--bs-primary) !important; }
 .js .upload-fallback { display: none; }
+
+.upload-drop-target:has([data-upload-feedback]:not([hidden])) [data-upload-idle] { visibility: hidden; }
+.upload-drop-target .upload-feedback { display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+.upload-drop-target [data-upload-message] { overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
+.upload-drop-target .progress { flex-shrink: 0; }
+.upload-drop-input:disabled { pointer-events: none; }
