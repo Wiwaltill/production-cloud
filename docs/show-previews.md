@@ -62,3 +62,9 @@ Die SCN-Vorschau unterstützt den gleichen Filter. Eingänge mit Source-Slot 0 s
 Die Erkennung bleibt eine Übersicht der gespeicherten Konfiguration, keine Messung angeschlossener Instrumente oder Live-Audiosignale. Alle Einträge lassen sich jederzeit wieder einblenden. WING-Dateien sind auf 512 Strips je Bereich begrenzt; innerhalb eines Bereichs gibt es keine Strip-Seitennavigation. Tabellen und Funkkarten behalten ihre Seitennavigation.
 
 Formatreferenz für WING-DCA-Tags: [WING Remote Protocols](https://mediadl.musictribe.com/download/software/behringer/WING/WING%20Remote%20Protocols.pdf). In automatischen Tests werden ausschließlich eigene synthetische Fixtures verwendet. Private Beispieldateien werden nicht veröffentlicht.
+
+### EQ-Kurven in den Channel-Strips
+
+WING-Standard-EQs und die parametrischen M32-/X32-EQs erscheinen als kompakte SVG-Kurve direkt im Strip. Die Frequenzachse reicht logarithmisch von 20 Hz bis 20 kHz; der sichtbare Pegelbereich beträgt ±18 dB. Bei ausgeschaltetem EQ zeigt eine gestrichelte graue Linie die gespeicherten Einstellungen. Die Bandwerte stehen zusätzlich im SVG-Titel. Fehlende Banddaten erzeugen keine erfundene Kurve; unbekannte Modelle, Bandtypen, WING-Tilt und abweichender paralleler EQ-Mix werden als nicht darstellbar gekennzeichnet.
+
+Die Darstellung ist eine Näherung aus den gespeicherten Frequenz-, Gain- und Q-Werten mit üblichen Biquad-Filtern bei 48 kHz. Sie ist keine exakte Emulation der herstellerspezifischen DSP-Algorithmen. Separate Eingangsfilter (Low-/High-Cut außerhalb des EQ-Blocks), grafische EQs und dynamische EQ-Anteile sind nicht Bestandteil dieser Kurve. M32-EQ-Bandtypen PEQ, LShv, HShv, LCut und HCut werden unterstützt. Die Originaldatei bleibt unverändert und auf der eigenen Instanz.

@@ -1,4 +1,5 @@
-import {parseM32} from './m32-scene.mjs?v=de82626ccb84';
+import {wingEq,eqGraphic} from './eq-curve.mjs?v=fac185cb2944';
+import {parseM32} from './m32-scene.mjs?v=48425e1498e3';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -107,7 +108,7 @@ export function parseWing(bytes){
    for(const [target,send] of Object.entries(ch.send??{}))if(yes(send?.on))routes.push(`${/^MX/.test(target)?routeName('mtx',target.slice(2)):routeName('bus',target)} (${db(send.lvl)} dB${text(send.mode)?', '+text(send.mode):''})`);
    return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?(group==='OFF'?'OFF':`${text(group)} ${text(index)}`):'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
   });
-  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{members:kind==='dca'?dcas.get(String(Number(id)))??[]:undefined,inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&kind==='dca'&&!(dcas.get(String(Number(id)))?.length)?'Unbelegt':complete&&['ch','aux','bus','main','mtx'].includes(kind)&&!(['bus','main','mtx'].includes(kind)&&wingConfigured(ch,id))&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
+  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{members:kind==='dca'?dcas.get(String(Number(id)))??[]:undefined,inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&kind==='dca'&&!(dcas.get(String(Number(id)))?.length)?'Unbelegt':complete&&['ch','aux','bus','main','mtx'].includes(kind)&&!(['bus','main','mtx'].includes(kind)&&wingConfigured(ch,id))&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eqCurve:wingEq(ch.eq),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
@@ -214,6 +215,7 @@ export function overviewStrips(section,rows){
   body.append(fader,element('strong','d-block text-center small channel-level',value('Fader (dB)')==='–'?'–':value('Fader (dB)')+' dB'));
   const processors=element('div','d-flex flex-wrap justify-content-center gap-1 mt-2');
   for(const [label,key] of [['EQ','eq'],['DYN','dyn'],['GATE','gate']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
+  const curve=eqGraphic(data.eqCurve,yes(data.eq));if(curve)body.append(curve);
   if(data.trim!==null&&data.trim!==undefined)body.append(element('div','small text-center text-body-secondary mt-2','Trim '+db(data.trim)+' dB'));
   const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
   if(data.members){const details=element('details','small border-top mt-2 pt-2');details.append(element('summary','text-body-secondary','Zuweisungen ('+data.members.length+')'));for(const member of data.members)details.append(element('div','mt-1 text-break',member));body.append(details);}

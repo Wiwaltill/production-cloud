@@ -7,6 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 const requests=[],network=[];
 const files={scn:await readFile(new URL('./fixtures/shows/sample.scn',import.meta.url)),snap:await readFile(new URL('./fixtures/shows/sample.snap',import.meta.url)),shw:await readFile(new URL('./fixtures/shows/sample.shw',import.meta.url)),cws:await readFile(new URL('./fixtures/shows/sample.cws',import.meta.url))};
+const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
@@ -51,6 +52,9 @@ try {
     assert.ok(await evaluate(`Boolean(document.querySelector('.show-overview-entry'))`),kind+' table opens in the existing reader');
     const content=await evaluate(`document.querySelector('.show-overview').textContent`);
     if(kind==='snap'){
+     assert.equal(await evaluate(`document.querySelectorAll('.channel-strip svg[role=img]').length`),2,'Active and bypassed EQ curves render in strips');
+     assert.ok(await evaluate(`Boolean(document.querySelector('.channel-strip svg path[stroke-dasharray]'))`),'Bypassed EQ is dashed');
+     assert.ok(await evaluate(`Array.from(document.querySelectorAll('.channel-strip svg path')).every(p=>!p.getAttribute('d').includes('NaN'))`),'EQ paths have finite coordinates');
      assert.match(content,/Lead Vocal/);assert.match(content,/Gitarre/);assert.match(content,/Monitor/);
      await click('.show-overview-sections button:nth-child(2)');
      assert.match(await evaluate(`document.querySelector('.show-overview [data-overview-results]').textContent`),/Monitor/);
