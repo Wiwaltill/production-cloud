@@ -36,6 +36,32 @@ function sourceSlot(slot,records){
  if(match[1]==='UIN')return 'User In '+index+' (Input-Slot '+slot+')';
  return ({AN:'Local',A:'AES50-A',B:'AES50-B',CARD:'Card',AUX:'Aux'})[match[1]]+' '+index;
 }
+const named=(name,id)=>Boolean(scalar(name).trim())&&!new RegExp('^(?:ch|channel|kanal|kanäle|input|aux|bus|busse|main|matrix|matrizen|mtx|dca|dcas)\\s*0*'+Number(id)+'$','i').test(name.trim());
+function mask(value){if(/^%[01]{1,8}$/.test(value??''))return parseInt(value.slice(1),2);const number=numeric(value);return Number.isInteger(number)&&number>=0&&number<=255?number:null;}
+function classifyScene(sections,records){
+ const strips=[],assigned=new Map(),fed=new Set();let membershipKnown=false;
+ for(const section of sections)for(const row of section.rows){
+  const kind=({'Kanäle':'ch','Aux-Kanäle':'auxin','FX-Returns':'fxrtn','Busse':'bus','Matrizen':'mtx','Main':'main','DCAs':'dca'})[section.title];
+  const id=kind==='main'?(row[0]==='LR'?'st':'m'):kind==='dca'?row[0]:row[0].padStart(2,'0'),path='/'+kind+'/'+id,config=records.get(path+'/config')??[],mix=records.get(kind==='dca'?path:path+'/mix')??[],meta=section.stripData[row[0]],groups=mask(records.get(path+'/grp/dca')?.[0]??records.get(path+'/grp')?.[0]);
+  const edited=['eq','dyn','gate','insert'].some(key=>records.get(path+'/'+key)?.[0]==='ON');
+  const sends=Array.from({length:16},(_,i)=>records.get(path+'/mix/'+String(i+1).padStart(2,'0'))).filter(Boolean);
+  const usable=send=>send[0]==='ON'&&(send[3]==='GRP'||level(send[1])!==-Infinity);
+  const preamp=records.get(path+'/preamp');
+  const standard=['ch','auxin','fxrtn'].includes(kind)&&!named(config[0],row[0])&&meta.fader===-Infinity&&meta.pan===0&&mix[0]==='ON'&&preamp&&numeric(preamp[0])===0&&preamp[1]==='OFF'&&preamp[2]==='OFF'&&['eq','dyn'].every(key=>records.has(path+'/'+key))&&!edited&&!sends.some(usable)&&mix[4]!=='ON'&&!(groups>0);
+  strips.push({kind,id,path,config,mix,meta,row,standard,edited,usable});
+  if(groups!==null){membershipKnown=true;for(let bit=0;bit<8;bit++)if(groups&(1<<bit)){const dca=String(bit+1);if(!assigned.has(dca))assigned.set(dca,[]);assigned.get(dca).push(row[1]);}}
+ }
+ for(const strip of strips){
+  const {kind,path,mix,standard,usable,meta}=strip;if(standard||['ch','auxin'].includes(kind)&&strip.row[2]==='OFF')continue;
+  if(['ch','auxin','fxrtn','bus'].includes(kind)){if(mix[2]==='ON')fed.add('main:st');if(mix[4]==='ON')fed.add('main:m');}
+  if(kind!=='dca'&&kind!=='mtx')for(let target=1;target<=(['bus','main'].includes(kind)?6:16);target++)if(usable(records.get(path+'/mix/'+String(target).padStart(2,'0'))??[]))fed.add((['bus','main'].includes(kind)?'mtx:':'bus:')+String(target).padStart(2,'0'));
+ }
+ for(const {kind,id,config,meta,row,standard,edited} of strips){
+  meta.inactiveReason=['ch','auxin'].includes(kind)&&row[2]==='OFF'?'OFF':standard?'Standard':'';
+  if(kind==='dca'){meta.members=assigned.get(id)??[];if(membershipKnown&&!meta.members.length)meta.inactiveReason='Unbelegt';}
+  else if(['bus','mtx','main'].includes(kind)&&!named(config[0],row[0])&&!edited&&!fed.has(kind+':'+id))meta.inactiveReason='Unbelegt';
+ }
+}
 export function parseM32(bytes){
  if(bytes.byteLength>8*1024*1024)throw new Error('Die SCN-Vorschau unterstützt Dateien bis 8 MB.');
  let source;try{source=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,'');}catch{throw new Error('Die SCN-Datei ist kein lesbarer UTF-8-Text.');}
@@ -66,6 +92,7 @@ export function parseM32(bytes){
   }
   if(rows.length)sections.push({title,columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows,stripData});
  }
+ classifyScene(sections,records);
  if(!sections.length)throw new Error('Die SCN-Datei enthält keine unterstützten Kanal- oder Busdaten.');
- return {kind:'mixer',title:'M32 / X32',metadata:[['Szene',scalar(parts[1])],['Dateiversion',scalar(parts[0]).replaceAll('#','')]].filter(([,v])=>v),sections,warnings:[]};
+ return {kind:'mixer',inactiveFilter:true,title:'M32 / X32',metadata:[['Szene',scalar(parts[1])],['Dateiversion',scalar(parts[0]).replaceAll('#','')]].filter(([,v])=>v),sections,warnings:[]};
 }
