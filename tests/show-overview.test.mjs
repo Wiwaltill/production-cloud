@@ -20,3 +20,25 @@ test('Unsupported, malformed, oversized and excessively nested show files fail c
  assert.throws(()=>parseWing(new Uint8Array(8*1024*1024+1)),/8 MB/);
  let root={};for(let i=0;i<70;i++)root={nested:root};assert.throws(()=>parseWing(encode(root)),/komplex/);
 });
+function completeWing(){return {type:'snapshot.11',ae_data:{io:{altsw:false,in:{USR:{'1':{user:{grp:'BUS',in:4}}}},out:{LCL:{'1':{grp:'BUS',in:3}}}},ch:{'1':{name:'Off',in:{set:{altsrc:false},conn:{grp:'OFF',in:1,altgrp:'OFF',altin:1}},mute:false,fdr:0},'2':{name:'Muted but assigned',in:{set:{altsrc:false},conn:{grp:'LCL',in:1}},mute:true,fdr:-144,send:{'1':{on:true,lvl:-144}}},'3':{in:{set:{altsrc:false},conn:{grp:'LCL',in:2,altgrp:'MTX',altin:3}}}},aux:{},bus:{'1':{},'2':{name:'Named but unassigned'},'3':{},'4':{}},main:{'1':{send:{MX1:{on:true,lvl:-10}}}},mtx:{'1':{},'2':{},'3':{}}}};}
+test('WING OFF inputs and unassigned buses/matrices are identified independently of mute or fader',()=>{
+ const view=parseWing(encode(completeWing())),section=name=>view.sections.find(section=>section.title===name).stripData;
+ assert.equal(section('Kanäle')['1'].inactiveReason,'OFF');assert.equal(section('Kanäle')['2'].inactiveReason,'');
+ assert.equal(section('Busse')['1'].inactiveReason,'');assert.equal(section('Busse')['2'].inactiveReason,'Unbelegt');
+ assert.equal(section('Busse')['3'].inactiveReason,'Unbelegt');assert.equal(section('Busse')['4'].inactiveReason,'Unbelegt');
+ assert.equal(section('Matrizen')['1'].inactiveReason,'');assert.equal(section('Matrizen')['2'].inactiveReason,'Unbelegt');assert.equal(section('Matrizen')['3'].inactiveReason,'Unbelegt');
+});
+test('WING source OFF respects the saved global Main/Alt switch',()=>{
+ const root=completeWing();root.ae_data.ch={'1':{in:{set:{altsrc:true},conn:{grp:'LCL',in:1,altgrp:'OFF',altin:1}}}};
+ const main=parseWing(encode(root)).sections[0];assert.equal(main.stripData['1'].inactiveReason,'');assert.equal(main.rows[0][2],'LCL 1');
+ root.ae_data.io.altsw=true;const alt=parseWing(encode(root)).sections[0];assert.equal(alt.stripData['1'].inactiveReason,'OFF');
+});
+test('Partial WING snapshots and snippets never infer unused buses from absent assignments',()=>{
+ const root=completeWing();root.type='snippet.10';assert.equal(parseWing(encode(root)).sections.find(section=>section.title==='Busse').stripData['2'].inactiveReason,'');
+ root.type='snapshot.11';delete root.ae_data.io.out;assert.equal(parseWing(encode(root)).sections.find(section=>section.title==='Matrizen').stripData['2'].inactiveReason,'');
+});
+
+test('WING matrix direct inputs count as feeds while output patches alone do not',()=>{
+ const root=completeWing();root.ae_data.mtx['2'].dir={on:true};root.ae_data.mtx['3'].dir={on:true,in:'OFF'};
+ const strips=parseWing(encode(root)).sections.find(section=>section.title==='Matrizen').stripData;assert.equal(strips['2'].inactiveReason,'');assert.equal(strips['3'].inactiveReason,'Unbelegt');
+});

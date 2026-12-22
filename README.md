@@ -303,4 +303,4 @@ WING-Snapshots (`.snap`, `.snip`) und native Wireless-Workbench-Dateien (`.shw`,
 
 Login, Einrichtung, SSO-Einstiege und interne Verwaltungsbereiche senden `X-Robots-Tag: noindex, nofollow`, auch bei Weiterleitungen und Fehlerantworten. Dies ersetzt keine Zugriffskontrolle. Keine zusätzliche Crawl-Sperre per `robots.txt` setzen, damit Suchmaschinen den Header lesen können. Bereits indexierte URLs werden erst nach erneutem Crawlen entfernt.
 
-Mischpult-Vorschauen öffnen Channel-Strips mit statischer Faderanzeige, Kanalnamen, Quellen und Mute-Status. Neben WING werden M32-/X32-Szenen (`.scn`) unterstützt, einschließlich üblicher REC-/PLAY-Eingangsblöcke und benannter Sends. Acht Kanäle pro Bank und horizontales Scrollen halten die mobile Ansicht kompakt; die vollständige Tabelle bleibt wählbar.
+Mischpult-Vorschauen öffnen Channel-Strips mit statischer Faderanzeige, Kanalnamen, Quellen und Mute-Status. Neben WING werden M32-/X32-Szenen (`.scn`) unterstützt, einschließlich üblicher REC-/PLAY-Eingangsblöcke und benannter Sends. Alle Kanäle eines Bereichs in einer horizontalen Scrollleiste halten die mobile Ansicht kompakt; die vollständige Tabelle bleibt wählbar.

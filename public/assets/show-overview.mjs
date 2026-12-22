@@ -17,22 +17,44 @@ function decode(bytes){
  if(bytes.byteLength>LIMIT)throw new Error('Die Showübersicht unterstützt Dateien bis 8 MB.');
  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,'');}catch{throw new Error('Die Datei ist kein lesbarer UTF-8-Export. Bitte einen WING-Snapshot oder eine WWB-XML-Datei verwenden.');}
 }
+function wingInput(data,ch){
+ const settings=ch.in?.set??{},conn=ch.in?.conn??{};
+ // A saved global Main selection suppresses individual Alt selections.
+ const alt=yes(settings.altsrc)&&data.io?.altsw!==false&&data.io?.altsw!==0;
+ const group=alt?conn.altgrp:conn.grp,index=alt?conn.altin:conn.in;
+ const explicitMain=settings.altsrc===false||settings.altsrc===0||data.io?.altsw===false||data.io?.altsw===0;
+ const explicitAlt=yes(settings.altsrc)&&yes(data.io?.altsw);
+ const off=group==='OFF'&&(explicitMain||explicitAlt||conn.grp==='OFF'&&conn.altgrp==='OFF');
+ return {settings,group,index,off};
+}
+function wingUsage(data){
+ const used=new Set();
+ const add=(group,id)=>{if(/^\d+$/.test(String(id)))used.add(group+':'+Number(id));};
+ for(const kind of ['ch','aux','bus','main','mtx'])for(const [id,strip] of entries(data[kind])){
+  for(const [target,send] of Object.entries(strip.send??{}))if(yes(send?.on))add(/^MX/.test(target)?'MTX':'BUS',target.replace(/^MX/,''));
+  if(['bus','mtx'].includes(kind)&&yes(strip.dir?.on)&&strip.dir?.in!=='OFF')add(kind==='bus'?'BUS':'MTX',id);
+ }
+ return used;
+}
 export function parseWing(bytes){
  let root;try{root=JSON.parse(decode(bytes));}catch(error){if(error instanceof SyntaxError)throw new Error('Kein lesbarer WING-Snapshot. Unterstützt werden JSON-Dateien im SNAP-/SNIP-Format.');throw error;}
  validateTree(root);
  if(!object(root)||!object(root.ae_data)||!/^snapshot\.|^snippet\./i.test(text(root.type)))throw new Error('Dieses WING-Dateiformat wird noch nicht unterstützt. Bitte einen SNAP-/SNIP-Export verwenden.');
  const data=root.ae_data,sections=[],warnings=[];
+ const complete=/^snapshot\./i.test(root.type)&&['ch','aux','bus','main','mtx'].every(kind=>object(data[kind]))&&object(data.io?.in)&&object(data.io?.out);
+ const used=wingUsage(data);
  const routeName=(kind,id)=>text(data[kind]?.[id]?.name)||`${kind==='bus'?'Bus':kind==='main'?'Main':'Matrix'} ${id}`;
  for(const [kind,label] of [['ch','Kanäle'],['aux','Aux-Kanäle'],['bus','Busse'],['main','Main'],['mtx','Matrizen'],['dca','DCAs']]){
+  if(entries(data[kind]).length>512)throw new Error('Die WING-Datei enthält zu viele Channel-Strips (maximal 512 pro Bereich).');
   const rows=entries(data[kind]).map(([id,ch])=>{
-   const settings=ch.in?.set??{},conn=ch.in?.conn??{},alt=yes(settings.altsrc),group=alt?conn.altgrp:conn.grp,index=alt?conn.altin:conn.in,source=data.io?.in?.[group]?.[index];
+   const {settings,group,index}=wingInput(data,ch),source=data.io?.in?.[group]?.[index];
    const sourceName=text(source?.name),name=yes(settings.srcauto)?sourceName:text(ch.name);
    const routes=[];
    for(const [target,send] of Object.entries(ch.main??{}))if(yes(send?.on))routes.push(`${routeName('main',target)} (${db(send.lvl)} dB)`);
    for(const [target,send] of Object.entries(ch.send??{}))if(yes(send?.on))routes.push(`${/^MX/.test(target)?routeName('mtx',target.slice(2)):routeName('bus',target)} (${db(send.lvl)} dB${text(send.mode)?', '+text(send.mode):''})`);
-   return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?`${text(group)} ${text(index)}`:'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
+   return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?(group==='OFF'?'OFF':`${text(group)} ${text(index)}`):'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
   });
-  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
+  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':complete&&['bus','mtx'].includes(kind)&&!used.has((kind==='bus'?'BUS':'MTX')+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
@@ -68,7 +90,7 @@ export function parseShow(bytes,format){if(format==='m32')return parseM32(bytes)
 export function overviewTable(section,rows=section.rows){
  const table=document.createElement('table');table.className='table table-sm table-striped align-middle mb-0 show-overview-table';
  const head=table.createTHead().insertRow();for(const name of section.columns){const cell=document.createElement('th');cell.scope='col';cell.textContent=name;head.append(cell);}
- const body=table.createTBody();for(const values of rows){const row=body.insertRow();for(const value of values){const cell=row.insertCell();cell.textContent=text(value)||'–';}}
+ const body=table.createTBody();for(const values of rows){const row=body.insertRow();const id=values[section.columns.indexOf('Nr.')],reason=section.stripData?.[id]?.inactiveReason;if(reason){row.className='table-secondary';row.title=reason;}for(const value of values){const cell=row.insertCell();cell.textContent=text(value)||'–';}}
  return table;
 }
 function element(tag,className,value){const node=document.createElement(tag);node.className=className;if(value!==undefined)node.textContent=text(value);return node;}
@@ -123,13 +145,14 @@ export function overviewStrips(section,rows){
  const bank=element('div','channel-bank');bank.tabIndex=0;bank.setAttribute('role','region');bank.setAttribute('aria-label',section.title+' – Channel-Strips');
  for(const row of rows){
   const value=name=>cardValue(section,row,name),data=section.stripData?.[value('Nr.')]??{},name=value('Name');
-  const strip=element('article','card channel-strip show-overview-entry');
+  const strip=element('article','card channel-strip show-overview-entry'+(data.inactiveReason?' channel-strip-inactive':''));
+  if(data.inactiveReason)strip.dataset.inactiveState=data.inactiveReason==='OFF'?'off':'unused';
   const tone=({RD:'red',GN:'green',YE:'yellow',BL:'blue',MG:'purple',CY:'cyan',WH:'white'})[String(data.color??'').replace(/i$/,'')];if(tone)strip.dataset.tone=tone;
   const header=element('div','channel-strip-header bg-body-tertiary p-2');
   header.append(element('span','small text-body-secondary','#'+value('Nr.')),Object.assign(element('h3','channel-strip-name mb-1 text-body-emphasis',name),{title:name}));
   const source=element('div','channel-strip-source small text-body-secondary',[value('Eingangsquelle'),value('Quellenname')].filter(v=>v&&v!=='–').join(' · ')||'–');source.title=[value('Eingangsquelle'),value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');header.append(source);strip.append(header);
   const body=element('div','p-2');
-  const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –');body.append(state);
+  const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(data.inactiveReason?'text-bg-secondary':mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),data.inactiveReason||(mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –'));body.append(state);
   const pan=element('div','small text-center text-body-secondary mb-2',data.pan===null||data.pan===undefined?'Pan –':data.pan===0?'Pan C':`Pan ${data.pan<0?'L':'R'} ${Math.abs(data.pan).toLocaleString('de-DE',{maximumFractionDigits:0})}`);body.append(pan);
   const fader=element('div','channel-fader');fader.setAttribute('role','img');fader.setAttribute('aria-label','Gespeicherter Fader: '+value('Fader (dB)')+' dB');
   const rail=element('div','channel-fader-rail');rail.setAttribute('aria-hidden','true');fader.append(rail);
@@ -164,7 +187,7 @@ export function showOverview(model,stage,controls,signal){
  });
  function render(){
   const section=model.sections[sectionIndex],query=search.value.trim().toLocaleLowerCase('de');
-  const rows=section.rows.filter(row=>!query||row.some(value=>text(value).toLocaleLowerCase('de').includes(query))),pageSize=mode==='strips'?8:100,start=page*pageSize;
+  const rows=section.rows.filter(row=>!query||row.some(value=>text(value).toLocaleLowerCase('de').includes(query))),pageSize=mode==='strips'?Math.max(rows.length,1):100,start=page*pageSize;
   [...tabs.children].forEach((button,index)=>{button.classList.toggle('active',index===sectionIndex);button.setAttribute('aria-current',index===sectionIndex?'true':'false');});
   buttons.forEach(button=>{const active=button.dataset.overviewMode===mode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
   const stats=element('div','d-flex flex-wrap gap-2 mb-3');
