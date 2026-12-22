@@ -308,3 +308,5 @@ Mischpult-Vorschauen öffnen Channel-Strips mit statischer Faderanzeige, Kanalna
 In WING-Vorschauen lassen sich ausgegraute OFF-/Unbelegt-Strips über „Ausgegraute ausblenden“ vorübergehend verbergen. Die Erkennung berücksichtigt vorgelagerte Quellen, leere Bus-/Matrixketten und geschlossene Sends; nicht auflösbare Belegungen werden vorsichtig beibehalten.
 
 Der WING-Filter erfasst auch als „Standard“ gekennzeichnete Kanäle ohne eigenen Namen, aktive Bearbeitung oder geöffneten Fader. Benannte beziehungsweise erkennbar bearbeitete Kanäle werden von dieser Standard-Heuristik nicht ausgegraut; alle ausgegrauten Einträge lassen sich jederzeit wieder einblenden.
+
+Der Filter „Ausgegraute ausblenden“ wird im Browser gespeichert und funktioniert auch für M32/X32. Benannte, eingerichtete WING-Busse und Matrizen bleiben sichtbar; Main und DCA werden ebenfalls geprüft. DCA-Zuordnungen stammen aus den gespeicherten Tags bzw. SCN-Gruppenmasken.

@@ -20,7 +20,7 @@ test('Unsupported, malformed, oversized and excessively nested show files fail c
  assert.throws(()=>parseWing(new Uint8Array(8*1024*1024+1)),/8 MB/);
  let root={};for(let i=0;i<70;i++)root={nested:root};assert.throws(()=>parseWing(encode(root)),/komplex/);
 });
-function completeWing(){return {type:'snapshot.11',ae_data:{io:{altsw:false,in:{USR:{'1':{user:{grp:'BUS',in:4}}}},out:{LCL:{'1':{grp:'BUS',in:3}}}},ch:{'1':{name:'Off',in:{set:{altsrc:false},conn:{grp:'OFF',in:1,altgrp:'OFF',altin:1}},mute:false,fdr:0},'2':{name:'Muted but assigned',in:{set:{altsrc:false},conn:{grp:'LCL',in:1}},mute:true,fdr:-144,send:{'1':{on:true,lvl:-144}}},'3':{in:{set:{altsrc:false},conn:{grp:'LCL',in:2,altgrp:'MTX',altin:3}}}},aux:{},bus:{'1':{},'2':{name:'Named but unassigned'},'3':{},'4':{}},main:{'1':{send:{MX1:{on:true,lvl:-10}}}},mtx:{'1':{},'2':{},'3':{}}}};}
+function completeWing(){return {type:'snapshot.11',ae_data:{io:{altsw:false,in:{USR:{'1':{user:{grp:'BUS',in:4}}}},out:{LCL:{'1':{grp:'BUS',in:3}}}},ch:{'1':{name:'Off',in:{set:{altsrc:false},conn:{grp:'OFF',in:1,altgrp:'OFF',altin:1}},mute:false,fdr:0},'2':{name:'Muted but assigned',in:{set:{altsrc:false},conn:{grp:'LCL',in:1}},mute:true,fdr:-144,send:{'1':{on:true,lvl:-144}}},'3':{in:{set:{altsrc:false},conn:{grp:'LCL',in:2,altgrp:'MTX',altin:3}}}},aux:{},bus:{'1':{},'2':{},'3':{},'4':{}},main:{'1':{send:{MX1:{on:true,lvl:-10}}}},mtx:{'1':{},'2':{},'3':{}}}};}
 test('WING OFF inputs and unassigned buses/matrices are identified independently of mute or fader',()=>{
  const view=parseWing(encode(completeWing())),section=name=>view.sections.find(section=>section.title===name).stripData;
  assert.equal(section('Kanäle')['1'].inactiveReason,'OFF');assert.equal(section('Kanäle')['2'].inactiveReason,'');
@@ -72,4 +72,11 @@ test('Named or edited WING strips remain visible even when the fader is down',()
 test('Default Aux strips cannot mark an unrelated, occupied bus as Standard',()=>{
  const root=standardWing();root.ae_data.aux['1']=structuredClone(root.ae_data.ch['1']);root.ae_data.ch['1'].name='Used';root.ae_data.ch['1'].send={'1':{on:true,lvl:-6}};
  const sections=parseWing(encode(root)).sections;assert.equal(sections.find(section=>section.title==='Aux-Kanäle').stripData['1'].inactiveReason,'Standard');assert.equal(sections.find(section=>section.title==='Busse').stripData['1'].inactiveReason,'');
+});
+
+test('Configured WING buses and matrices remain occupied without feeds; empty mains and DCAs do not',()=>{
+ const root=completeWing(),data=root.ae_data;data.bus['2'].name='Monitor A';data.mtx['2'].name='Frontfill';data.main['3']={name:'',fdr:-144};data.main['4']={name:'',fdr:-144};data.dca={'1':{name:'',fdr:-144},'2':{name:'Group'}};
+ let view=parseWing(encode(root)),section=name=>view.sections.find(section=>section.title===name).stripData;
+ assert.equal(section('Busse')['2'].inactiveReason,'');assert.equal(section('Matrizen')['2'].inactiveReason,'');assert.equal(section('Main')['3'].inactiveReason,'Unbelegt');assert.equal(section('Main')['4'].inactiveReason,'Unbelegt');assert.equal(section('DCAs')['1'].inactiveReason,'Unbelegt');
+ data.ch['1'].tags='#D1 #D16 #D17 #Drums';view=parseWing(encode(root));assert.equal(section('DCAs')['1'].inactiveReason,'');assert.equal(section('DCAs')['1'].members.length,1);assert.equal(section('DCAs')['2'].inactiveReason,'Unbelegt');
 });

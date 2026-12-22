@@ -1,4 +1,4 @@
-import {parseM32} from './m32-scene.mjs?v=65e5ef61a1fc';
+import {parseM32} from './m32-scene.mjs?v=de82626ccb84';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -25,6 +25,23 @@ function wingInput(data,ch){
  const off=group==='OFF';
  return {settings,group,index,off};
 }
+const mixerPreferenceKey='production-cloud-hide-inactive';
+let mixerPreference=false;
+function hiddenPreference(){try{const saved=localStorage.getItem(mixerPreferenceKey);if(saved!==null)mixerPreference=saved==='1';}catch{}return mixerPreference;}
+function saveHiddenPreference(value){mixerPreference=value;try{localStorage.setItem(mixerPreferenceKey,value?'1':'0');}catch{}}
+function customMixerName(name,id){name=text(name).trim();return Boolean(name)&&!new RegExp('^(?:ch|channel|kanal|kanäle|input|aux|bus|busse|main|matrix|matrizen|mtx|dca|dcas)\\s*0*'+Number(id)+'$','i').test(name);}
+function wingConfigured(strip,id){
+ if(customMixerName(strip.name,id))return true;
+ if([strip.eq,strip.dyn,strip.gate,strip.peq,strip.preins,strip.postins,strip.dly].some(node=>yes(node?.on)))return true;
+ return Object.entries(strip.eq??{}).some(([key,value])=>/^(?:lg|hg|tilt|\d+g)$/.test(key)&&number(value)!==null&&value!==0)||number(strip.in?.set?.trim)!==null&&strip.in.set.trim!==0;
+}
+function wingDcas(data){
+ const assigned=new Map();
+ for(const kind of ['ch','aux','bus','main','mtx'])for(const [id,strip] of entries(data[kind]))for(const match of text(strip.tags).matchAll(/(?:^|[\s,;])#D(1[0-6]|[1-9])(?=$|[\s,;])/gi)){
+  const target=String(Number(match[1]));if(!assigned.has(target))assigned.set(target,[]);assigned.get(target).push(text(strip.name)||kind.toUpperCase()+' '+id);
+ }
+ return assigned;
+}
 function wingStandard(data,id,ch){
  const {settings,group,index}=wingInput(data,ch),source=data.io?.in?.[group]?.[index];
  const generic=(value,number)=>{value=text(value).trim();return !value||new RegExp('^(?:ch|channel|kanal|input|aux)\\s*0*'+Number(number)+'$','i').test(value);};
@@ -47,7 +64,8 @@ function wingUsage(data,standard){
  const key=(group,id)=>/^\d+$/.test(String(id))?group+':'+Number(id):null;
  const link=(from,to)=>{if(!to)return;if(!edges.has(from))edges.set(from,new Set());edges.get(from).add(to);};
  for(const kind of ['ch','aux','bus','main','mtx'])for(const [id,strip] of entries(data[kind]))nodes.set(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id),{kind,id,strip});
- for(const [id,{kind,strip}] of nodes){
+ for(const [id,{kind,strip,id:stripId}] of nodes){
+  if(['bus','main','mtx'].includes(kind)&&wingConfigured(strip,stripId))live.add(id);
   if(['ch','aux'].includes(kind)){
    const {group,index,off}=wingInput(data,strip);
    if(!off&&!standard.has(id)){if(['BUS','MAIN','MTX'].includes(group)){const source=key(group,index);if(source&&nodes.has(source))link(source,id);else live.add(id);}else if(group==='USR'){
@@ -74,6 +92,7 @@ export function parseWing(bytes){
  validateTree(root);
  if(!object(root)||!object(root.ae_data)||!/^snapshot\.|^snippet\./i.test(text(root.type)))throw new Error('Dieses WING-Dateiformat wird noch nicht unterstützt. Bitte einen SNAP-/SNIP-Export verwenden.');
  const data=root.ae_data,sections=[],warnings=[];
+ const dcas=wingDcas(data);
  const complete=/^snapshot\./i.test(root.type)&&['ch','aux','bus','main','mtx'].every(kind=>object(data[kind]))&&object(data.io?.in)&&object(data.io?.out);
  const standard=new Set();if(complete)for(const kind of ['ch','aux'])for(const [id,ch] of entries(data[kind]))if(wingStandard(data,id,ch))standard.add((kind==='ch'?'CH':'AUX')+':'+Number(id));
  const usage=wingUsage(data,standard);
@@ -88,7 +107,7 @@ export function parseWing(bytes){
    for(const [target,send] of Object.entries(ch.send??{}))if(yes(send?.on))routes.push(`${/^MX/.test(target)?routeName('mtx',target.slice(2)):routeName('bus',target)} (${db(send.lvl)} dB${text(send.mode)?', '+text(send.mode):''})`);
    return [id,name||`${label==='Kanäle'?'Kanal':label} ${id}`,group?(group==='OFF'?'OFF':`${text(group)} ${text(index)}`):'–',sourceName||'–',text(source?.mode)||'–',flag(ch.mute),db(ch.fdr),routes.join(' · ')||'–'];
   });
-  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&['ch','aux','bus','mtx'].includes(kind)&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
+  if(rows.length)sections.push({title:label,stripData:Object.fromEntries(entries(data[kind]).map(([id,ch])=>[id,{members:kind==='dca'?dcas.get(String(Number(id)))??[]:undefined,inactiveReason:['ch','aux'].includes(kind)&&wingInput(data,ch).off?'OFF':['ch','aux'].includes(kind)&&standard.has((kind==='ch'?'CH':'AUX')+':'+Number(id))?'Standard':complete&&kind==='dca'&&!(dcas.get(String(Number(id)))?.length)?'Unbelegt':complete&&['ch','aux','bus','main','mtx'].includes(kind)&&!(['bus','main','mtx'].includes(kind)&&wingConfigured(ch,id))&&!usage.live.has(({'ch':'CH','aux':'AUX','bus':'BUS','main':'MAIN','mtx':'MTX'})[kind]+':'+Number(id))?'Unbelegt':'',fader:number(ch.fdr)===null?null:ch.fdr<=-144?-Infinity:ch.fdr,pan:number(ch.pan),trim:number(ch.in?.set?.trim),eq:ch.eq?.on,dyn:ch.dyn?.on,gate:ch.gate?.on}])),columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows});
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
@@ -197,6 +216,7 @@ export function overviewStrips(section,rows){
   for(const [label,key] of [['EQ','eq'],['DYN','dyn'],['GATE','gate']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
   if(data.trim!==null&&data.trim!==undefined)body.append(element('div','small text-center text-body-secondary mt-2','Trim '+db(data.trim)+' dB'));
   const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
+  if(data.members){const details=element('details','small border-top mt-2 pt-2');details.append(element('summary','text-body-secondary','Zuweisungen ('+data.members.length+')'));for(const member of data.members)details.append(element('div','mt-1 text-break',member));body.append(details);}
   strip.append(body);bank.append(strip);
  }
  return bank;
@@ -213,7 +233,7 @@ export function showOverview(model,stage,controls,signal){
  const buttons=[mixer?'Channel-Strips':'Karten','Tabelle'].map((name,index)=>{const button=element('button','btn btn-outline-secondary btn-sm',name);button.type='button';button.dataset.overviewMode=index?'table':mixer?'strips':'cards';modes.append(button);return button;});
  const content=document.createElement('div');content.dataset.overviewResults='';toolbar.append(search,modes);
  const filter=element('div','d-flex flex-wrap align-items-center gap-2 mb-3'),filterLabel=element('label','form-check form-switch m-0 small');
- const hideInactive=document.createElement('input');hideInactive.type='checkbox';hideInactive.className='form-check-input';hideInactive.setAttribute('role','switch');hideInactive.dataset.hideInactive='';
+ const hideInactive=document.createElement('input');hideInactive.type='checkbox';hideInactive.className='form-check-input';hideInactive.setAttribute('role','switch');hideInactive.dataset.hideInactive='';hideInactive.checked=Boolean(model.inactiveFilter&&hiddenPreference());
  const hiddenCount=element('span','small text-body-secondary');hiddenCount.dataset.inactiveCount='';hiddenCount.setAttribute('aria-live','polite');
  filterLabel.append(hideInactive,element('span','form-check-label','Ausgegraute ausblenden'));filter.append(filterLabel,hiddenCount);filter.hidden=!model.inactiveFilter;
  shell.append(title,meta,tabs,toolbar,filter,content);stage.replaceChildren(shell);
@@ -249,5 +269,5 @@ export function showOverview(model,stage,controls,signal){
   controls.prev.disabled=page===0;controls.next.disabled=start+pageSize>=rows.length;controls.page.textContent=`${rows.length?start+1:0}–${Math.min(start+pageSize,rows.length)} von ${rows.length}`;
  }
  controls.select.addEventListener('change',()=>selectSection(Number(controls.select.value)),{signal});
- controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});hideInactive.addEventListener('change',()=>{page=0;render();},{signal});buttons.forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.overviewMode;page=0;render();},{signal}));render();
+ controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});hideInactive.addEventListener('change',()=>{saveHiddenPreference(hideInactive.checked);page=0;render();},{signal});buttons.forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.overviewMode;page=0;render();},{signal}));render();
 }
