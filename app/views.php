@@ -17,8 +17,8 @@ function icon(string $name, bool $header = false): string {
 function portal_service_icon(string $name): string { return icon('portal-service-' . (isset(PORTAL_SERVICE_ICONS[$name]) ? $name : 'globe')); }
 function header_icon(string $name): string { return icon($name, true); }
 function options(array $values, string $selected = ''): void { foreach ($values as $key => $label) echo '<option value="' . e($key) . '"' . ($selected === (string)$key ? ' selected' : '') . '>' . e($label) . '</option>'; }
-function field(string $name, string $label, string $value = '', string $type = 'text', bool $required = false, int $max = 200): void {
-    echo '<label class="form-label d-block mb-3">' . e($label) . '<input class="form-control' . ($type === 'color' ? ' form-control-color' : '') . '" type="' . e($type) . '" name="' . e($name) . '" value="' . e($value) . '"' . ($required ? ' required' : '') . ' maxlength="' . $max . '"></label>';
+function field(string $name, string $label, string $value = '', string $type = 'text', bool $required = false, int $max = 200, ?string $list = null): void {
+    echo '<label class="form-label d-block mb-3">' . e($label) . '<input class="form-control' . ($type === 'color' ? ' form-control-color' : '') . '" type="' . e($type) . '" name="' . e($name) . '" value="' . e($value) . '"' . ($required ? ' required' : '') . ' maxlength="' . $max . '"' . ($list !== null ? ' list="' . e($list) . '"' : '') . '></label>';
 }
 function textarea(string $name, string $label, string $value = '', int $rows = 5): void { echo '<label class="form-label d-block mb-3">' . e($label) . '<textarea class="form-control" name="' . e($name) . '" rows="' . $rows . '" maxlength="200000">' . e($value) . '</textarea></label>'; }
 function form_start(string $action, ?array $p = null, ?array $j = null, bool $upload = false): void {
@@ -62,7 +62,18 @@ function render_footer(): void { global $user; ?>
 </div></body></html>
 <?php }
 function production_fields(array $p = []): void { ?>
-<div class="row row-cols-1 row-cols-md-2 g-3 mb-3"><?php field('title', 'Produktionsname *', $p['title'] ?? '', required: true); field('customer', 'Kunde / Veranstalter', $p['customer'] ?? ''); render_place_field($p['location'] ?? ''); field('contact', 'Ansprechpartner / Kontakt', $p['contact'] ?? '', max: 255); field('start_date', 'Beginn', $p['start_date'] ?? '', 'date'); field('end_date', 'Ende', $p['end_date'] ?? '', 'date'); ?><label class="form-label d-block mb-3">Status<select class="form-select" name="status"><?php options(STATUSES, $p['status'] ?? 'planning'); ?></select><small class="d-block text-body-secondary mt-1">Ab Beginn automatisch in Durchführung, nach dem Enddatum abgeschlossen. Ohne Enddatum bleibt die Produktion in Durchführung. Archivierte und bereits abgeschlossene Produktionen bleiben erhalten.</small></label></div><?php if(empty($p['id']))textarea('notes', 'Produktionsnotizen', $p['notes'] ?? ''); }
+<div class="row row-cols-1 row-cols-md-2 g-3 mb-3"><?php field('title', 'Produktionsname *', $p['title'] ?? '', required: true); field('customer', 'Kunde / Veranstalter', $p['customer'] ?? '', list: 'production-customers'); render_place_field($p['location'] ?? ''); field('contact', 'Ansprechpartner / Kontakt', $p['contact'] ?? '', max: 255, list: 'production-contacts'); field('start_date', 'Beginn', $p['start_date'] ?? '', 'date'); field('end_date', 'Ende', $p['end_date'] ?? '', 'date'); ?><label class="form-label d-block mb-3">Status<select class="form-select" name="status"><?php options(STATUSES, $p['status'] ?? 'planning'); ?></select><small class="d-block text-body-secondary mt-1">Ab Beginn automatisch in Durchführung, nach dem Enddatum abgeschlossen. Ohne Enddatum bleibt die Produktion in Durchführung. Archivierte und bereits abgeschlossene Produktionen bleiben erhalten.</small></label></div><?php render_production_suggestions(); if(empty($p['id']))textarea('notes', 'Produktionsnotizen', $p['notes'] ?? ''); }
+function render_production_suggestions(): void {
+    echo '<div data-production-suggestions>';
+    foreach (['customer' => 'production-customers', 'contact' => 'production-contacts'] as $column => $id) {
+        // Fixed column names only. Include archived productions; never unsaved input.
+        $values = all("SELECT TRIM($column) AS value FROM productions WHERE TRIM($column) <> '' GROUP BY TRIM($column) ORDER BY MAX(id) DESC LIMIT 200");
+        echo '<datalist id="' . $id . '">';
+        foreach ($values as $row) echo '<option value="' . e($row['value']) . '"></option>';
+        echo '</datalist>';
+    }
+    echo '</div>';
+}
 function render_new(): void { ?>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4"><div><p class="small text-body-secondary mb-2">DER NÄCHSTE AUFBAU BEGINNT HIER</p><h1 class="h2">Neue Produktion</h1><p class="text-body-secondary">Lege den Rahmen fest. Unterjobs und Dokumente kommen danach.</p></div></div><section class="card card-body mb-4 col-12 col-xl-9"><?php form_start('production_create'); production_fields($_POST); ?><div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary">Produktion anlegen</button><a class="btn btn-outline-secondary" href="<?= e(url()) ?>">Abbrechen</a></div></form></section>
 <?php }

@@ -1,6 +1,6 @@
 import {formEndpoint} from './form-tools.mjs';
 
-const targets = new Set(['production-heading', 'production-summary', 'production-archive', 'job-heading', 'job-summary', 'job-tabs', 'scope-delete']);
+const targets = new Set(['production-heading', 'production-summary', 'production-suggestions', 'production-archive', 'job-heading', 'job-summary', 'job-tabs', 'scope-delete']);
 
 export async function postEdit(url, body, request = globalThis.fetch) {
   let response, result;

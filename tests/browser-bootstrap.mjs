@@ -172,6 +172,9 @@ try {
       await click('[data-upload-top-cancel]');await delay(50);
       assert.deepEqual(await evaluate(`(()=>{const section=document.querySelector('[data-documents]'),cancel=section.querySelector('[data-upload-cancel]');window.XMLHttpRequest=uploadCancelTest.native;return {requests:uploadCancelTest.requests.length,aborted:uploadCancelTest.requests[1].aborted,saved:Boolean(section.querySelector('[data-document-id="999"]')),stopped:!section.hasAttribute('data-uploading')&&!section.querySelector('input[type=file]').disabled,hidden:cancel.hidden,message:section.querySelector('[data-upload-message]').textContent.includes('1 von 3 Dateien bestätigt.')};})()`),{requests:2,aborted:true,saved:true,stopped:true,hidden:true,message:true},'Clicking cancel aborts the current upload and preserves the already confirmed card');
     }
+    if(['new','production'].includes(page)){
+      assert.deepEqual(await evaluate(`(()=>{const customer=document.querySelector('input[name=customer]'),contact=document.querySelector('input[name=contact]');return {customers:customer.list?.id==='production-customers'&&customer.list.options.length>0,contacts:contact.list?.id==='production-contacts'&&contact.list.options.length>0};})()`),{customers:true,contacts:true},'Saved customer and contact suggestions are linked to editable production fields');
+    }
     if(page==='portal-profile')assert.equal(await evaluate(`document.querySelectorAll('#content form').length`),0,'Coupled profile is entirely read-only');
     if(page==='settings'){
       await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});

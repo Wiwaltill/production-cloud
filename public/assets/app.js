@@ -5,7 +5,7 @@ import './document-reader.mjs?v=30a2e9cc7cc3';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=4419c4bebba5';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
-import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
+import {bindInlineEditing} from './inline-edit.mjs?v=fec6890b35e9';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs?v=2771416de963';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs?v=a5703489beea';

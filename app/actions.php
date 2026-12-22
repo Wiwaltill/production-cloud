@@ -397,6 +397,7 @@ function inline_edit_response(string $action, array $p, ?array $j, array $user, 
         $fields['status'] = $p['status'];
         $patches[] = edit_fragment('production-heading', fn() => render_production_heading($p));
         $patches[] = edit_fragment('production-summary', fn() => render_production_summary($p));
+        $patches[] = edit_fragment('production-suggestions', fn() => render_production_suggestions());
         $patches[] = edit_fragment('production-archive', fn() => render_production_archive($p));
         $patches[] = edit_fragment('scope-delete', fn() => render_scope_delete($p, null));
     } elseif ($action === 'job_update') {

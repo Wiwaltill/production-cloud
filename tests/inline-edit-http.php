@@ -16,6 +16,7 @@ function run_inline_edit_checks(callable $request, callable $token): void {
     $r = $request('/index.php?page=production&id=2', $form, null, true);
     $html = implode(' ', array_column($r['json']['patches'] ?? [], 'html'));
     verify($r['status'] === 200 && $r['json']['ok'] && str_contains($html, 'Async &lt;production&gt;') && !str_contains($html, '<script>') && str_contains($html, 'Wieder aktivieren'), 'Background production save returns escaped heading details archive state and updated delete confirmation');
+    verify(str_contains($html, 'data-production-suggestions') && str_contains($html, '<option value="Customer">') && str_contains($html, '<option value="Test contact">'), 'Background production save refreshes customer and contact suggestions without reloading');
     $r = $request('/index.php?page=production&id=2', array_replace($form, ['end_date' => '2026-11-01']), null, true);
     verify($r['status'] === 422 && $r['json']['ok'] === false && production(2, ['id' => 1, 'role' => 'admin'])['end_date'] === '2026-12-02', 'Background production validation returns JSON without changing saved data');
     $r = $request('/index.php?page=production&id=2', array_replace($form, ['csrf' => 'invalid']), null, true);
