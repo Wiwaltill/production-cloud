@@ -263,3 +263,11 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .show-overview-table { font-size: .9rem; }
 .show-overview-table :is(th,td) { min-width: 5rem; max-width: 24rem; overflow-wrap: anywhere; }
 .show-overview-table th { white-space: nowrap; }
+
+.show-frequency { font-size: 1.65rem; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.show-overview-search { flex: 1 1 15rem; width: auto; min-width: 0; }
+.show-overview-metric { min-width: 5rem; }
+
+.show-overview > h1 { padding-right: 3rem; }
+.show-reading-overview [data-reader-sheet] > label { display: none !important; }
+.show-reading-overview [data-reader-sheet] { flex-wrap: nowrap !important; }

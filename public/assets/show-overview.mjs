@@ -55,11 +55,11 @@ export function parseWorkbench(bytes){
  if(inventory.length)sections.push({title:'Geräteinventar',columns:['Kanal','Name','Hersteller','Modell','Band','Zone','Frequenz (MHz)','Gruppe / Kanal'],rows:inventory});
  const candidates=[];
  for(const pool of root.getElementsByTagName('mic_channels'))for(const entry of children(pool,'freq_entry')){
-  if(candidates.length>=MAX_ROWS)throw new Error('Die WWB-Datei enthält mehr als 5000 Frequenzkandidaten.');
+  if(candidates.length>=MAX_ROWS)throw new Error('Die WWB-Datei enthält mehr als 5000 Einträge in der Frequenzkoordination.');
   const key=children(entry,'compat_key')[0];
   candidates.push([field(entry,'source_name'),field(entry,'manufacturer'),key?field(key,'series'):'',key?field(key,'mode'):'',key?field(key,'zone'):'',frequency(field(entry,'value'),pool.getAttribute('units')||'khz'),field(entry,'gr_ch')]);
  }
- if(candidates.length)sections.push({title:'Frequenzkandidaten',columns:['Name','Hersteller','Serie','Modus','Zone','Frequenz (MHz)','Gruppe / Kanal'],rows:candidates,note:'Berechnete Frequenzkandidaten einschließlich möglicher Reservefrequenzen. Diese Liste bestätigt keine Belegung und ersetzt keine Frequenzkoordination.'});
+ if(candidates.length)sections.push({title:'Frequenzkoordination',columns:['Name','Hersteller','Serie','Modus','Zone','Frequenz (MHz)','Gruppe / Kanal'],rows:candidates,note:'Gespeicherte Frequenzkoordination einschließlich möglicher Reservefrequenzen. Eine Zuordnung zu tatsächlich belegten Kanälen ist nur im Geräteinventar enthalten.'});
  if(!sections.length)throw new Error('Die WWB-Datei enthält kein lesbares Geräteinventar und keine unterstützte Frequenzliste.');
  return {title:'Shure Wireless Workbench',metadata:[['Softwareversion',text(root.getAttribute('appl_version'))],['Dateiversion',text(root.getAttribute('version'))]].filter(([,v])=>v),sections,warnings};
 }
@@ -70,23 +70,84 @@ export function overviewTable(section,rows=section.rows){
  const body=table.createTBody();for(const values of rows){const row=body.insertRow();for(const value of values){const cell=row.insertCell();cell.textContent=text(value)||'–';}}
  return table;
 }
+function element(tag,className,value){const node=document.createElement(tag);node.className=className;if(value!==undefined)node.textContent=text(value);return node;}
+function cardValue(section,row,name){const index=section.columns.indexOf(name);return index<0?'':text(row[index]);}
+export function overviewCards(section,rows){
+ const result=document.createElement('div'),groups=new Map(),wireless=section.columns.includes('Frequenz (MHz)');
+ for(const row of rows){
+  const value=name=>cardValue(section,row,name);
+  const group=wireless?[value('Zone')||'Ohne Zone',value('Hersteller'),value('Modell')||value('Serie'),value('Band'),value('Modus')].filter(Boolean).join(' · '):'';
+  if(!groups.has(group))groups.set(group,[]);groups.get(group).push(row);
+ }
+ for(const [name,items] of groups){
+  const group=element('section','mb-3');
+  if(name){const heading=element('h3','h6 d-flex flex-wrap gap-2 align-items-center mb-2',name);heading.append(element('span','badge text-bg-secondary',items.length));group.append(heading);}
+  const grid=element('div','row g-2');
+  for(const row of items){
+   const value=name=>cardValue(section,row,name),column=element('div','col-12 col-md-6 col-xl-4');
+   const card=element('article','card h-100 show-overview-entry'),body=element('div','card-body p-3');
+   const heading=element('div','d-flex justify-content-between align-items-start gap-2 mb-2');
+   heading.append(element('h4','h6 mb-0 text-break text-body-emphasis',value('Name')||'Unbenannter Kanal'));
+   const id=value('Nr.')||value('Kanal');if(id)heading.append(element('span','badge text-bg-secondary flex-shrink-0',(wireless?'CH ':'#')+id));
+   body.append(heading);
+   if(wireless){
+    const frequency=value('Frequenz (MHz)'),numeric=/^\d/.test(frequency);
+    const line=element('div','show-frequency fw-semibold mb-2 '+(numeric?'text-body-emphasis':'text-body-secondary'),frequency);
+    if(numeric)line.append(element('span','small fw-normal text-body-secondary ms-1','MHz'));body.append(line);
+    const details=element('div','d-flex flex-wrap gap-2 small text-body-secondary');
+    if(value('Gruppe / Kanal'))details.append(element('span','badge text-bg-light border text-wrap','Gruppe / Kanal: '+value('Gruppe / Kanal')));
+    if(!details.children.length)details.append(element('span','','Gruppe / Kanal nicht angegeben'));body.append(details);
+   }else{
+    const info=element('div','d-flex flex-wrap align-items-center gap-2 small');
+    if(value('Eingangsquelle')&&value('Eingangsquelle')!=='–')info.append(element('span','badge text-bg-primary',value('Eingangsquelle')));
+    if(value('Mute')==='Ja')info.append(element('span','badge text-bg-warning','Stumm'));else if(value('Mute')==='Nein')info.append(element('span','badge text-bg-success','Nicht stumm'));
+    if(value('Fader (dB)')!=='–')info.append(element('span','ms-auto fw-semibold','Fader '+value('Fader (dB)')+' dB'));body.append(info);
+    const source=[value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');if(source)body.append(element('p','small text-body-secondary mt-2 mb-0 text-break',source));
+    const sends=value('Aktive Sends / Main');if(sends&&sends!=='–')body.append(element('p','small border-top pt-2 mt-2 mb-0 text-break',sends));
+   }
+   card.append(body);column.append(card);grid.append(column);
+  }
+  group.append(grid);result.append(group);
+ }
+ return result;
+}
 export function showOverview(model,stage,controls,signal){
- const shell=document.createElement('div');shell.className='show-overview mx-auto';
- const title=document.createElement('h1');title.className='h4';title.textContent=model.title;
- const meta=document.createElement('p');meta.className='small text-body-secondary';meta.textContent=['Gespeicherter Dateistand',...model.metadata.map(([label,value])=>`${label}: ${value}`)].join(' · ');
- const search=document.createElement('input');search.type='search';search.className='form-control mb-3';search.placeholder='In dieser Übersicht suchen …';search.setAttribute('aria-label','Übersicht durchsuchen');search.maxLength=200;
- const content=document.createElement('div');shell.append(title,meta,search,content);stage.replaceChildren(shell);
- controls.select.setAttribute('aria-label','Bereich der Showübersicht');controls.select.replaceChildren();model.sections.forEach((section,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=`${section.title} (${section.rows.length})`;controls.select.append(option);});
- let sectionIndex=0,page=0;
+ const shell=element('div','show-overview mx-auto');
+ const title=element('h1','h4',model.title);
+ const meta=element('p','small text-body-secondary',['Gespeicherter Dateistand',...model.metadata.map(([label,value])=>`${label}: ${value}`)].join(' · '));
+ const tabs=element('nav','nav nav-pills flex-nowrap overflow-x-auto gap-2 mb-3 show-overview-sections');tabs.setAttribute('aria-label','Bereiche der Showübersicht');
+ const toolbar=element('div','d-flex flex-wrap align-items-center gap-2 mb-3');
+ const search=document.createElement('input');search.type='search';search.className='form-control show-overview-search';search.placeholder='In dieser Übersicht suchen …';search.setAttribute('aria-label','Übersicht durchsuchen');search.maxLength=200;
+ const modes=element('div','btn-group ms-auto');modes.setAttribute('role','group');modes.setAttribute('aria-label','Darstellung');
+ const buttons=['Karten','Tabelle'].map((name,index)=>{const button=element('button','btn btn-outline-secondary btn-sm',name);button.type='button';button.dataset.overviewMode=index?'table':'cards';modes.append(button);return button;});
+ const content=document.createElement('div');content.dataset.overviewResults='';toolbar.append(search,modes);shell.append(title,meta,tabs,toolbar,content);stage.replaceChildren(shell);
+ controls.select.setAttribute('aria-label','Bereich der Showübersicht');controls.select.replaceChildren();
+ let sectionIndex=0,page=0,mode='cards';
+ const selectSection=index=>{sectionIndex=index;page=0;controls.select.value=String(index);render();stage.scrollTo(0,0);};
+ model.sections.forEach((section,index)=>{
+  const option=document.createElement('option');option.value=String(index);option.textContent=`${section.title} (${section.rows.length})`;controls.select.append(option);
+  const button=element('button','nav-link text-nowrap',section.title);button.type='button';button.append(element('span','badge text-bg-secondary ms-2',section.rows.length));button.addEventListener('click',()=>selectSection(index),{signal});tabs.append(button);
+ });
  function render(){
   const section=model.sections[sectionIndex],query=search.value.trim().toLocaleLowerCase('de');
   const rows=section.rows.filter(row=>!query||row.some(value=>text(value).toLocaleLowerCase('de').includes(query))),start=page*100;
-  const heading=document.createElement('h2');heading.className='h5';heading.textContent=section.title;content.replaceChildren(heading);
-  if(section.note){const note=document.createElement('p');note.className='small text-body-secondary';note.textContent=section.note;content.append(note);}
-  const wrap=document.createElement('div');wrap.className='table-responsive';wrap.append(overviewTable(section,rows.slice(start,start+100)));content.append(wrap);
-  if(!rows.length){const empty=document.createElement('p');empty.className='text-body-secondary mt-3';empty.textContent='Keine passenden Einträge.';content.append(empty);}
+  [...tabs.children].forEach((button,index)=>{button.classList.toggle('active',index===sectionIndex);button.setAttribute('aria-current',index===sectionIndex?'true':'false');});
+  buttons.forEach(button=>{const active=button.dataset.overviewMode===mode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
+  const stats=element('div','d-flex flex-wrap gap-2 mb-3');
+  const metrics=[['Einträge',rows.length]];
+  for(const [label,column] of [['Zonen','Zone'],['Modelle',section.columns.includes('Modell')?'Modell':'Serie']]){
+   const index=section.columns.indexOf(column);if(index>=0){const count=new Set(rows.map(row=>text(row[index])).filter(Boolean)).size;if(count)metrics.push([label,count]);}
+  }
+  const mute=section.columns.indexOf('Mute');if(mute>=0)metrics.push(['Stumm',rows.filter(row=>row[mute]==='Ja').length]);
+  for(const [label,value] of metrics){const item=element('div','show-overview-metric bg-body-tertiary border rounded px-3 py-2');item.append(element('strong','d-block fs-5 lh-sm text-body-emphasis',value),element('span','small text-body-secondary',label));stats.append(item);}
+  content.replaceChildren(stats);
+  if(section.note)content.append(element('p','small text-body-secondary',section.note));
+  if(mode==='cards')content.append(overviewCards(section,rows.slice(start,start+100)));
+  else{const wrap=element('div','table-responsive');wrap.append(overviewTable(section,rows.slice(start,start+100)));content.append(wrap);}
+  if(!rows.length)content.append(element('p','text-body-secondary mt-3','Keine passenden Einträge.'));
+  controls.prev.hidden=controls.next.hidden=rows.length<=100;
   controls.prev.disabled=page===0;controls.next.disabled=start+100>=rows.length;controls.page.textContent=`${rows.length?start+1:0}–${Math.min(start+100,rows.length)} von ${rows.length}`;
  }
- controls.select.addEventListener('change',()=>{sectionIndex=Number(controls.select.value);page=0;render();stage.scrollTo(0,0);},{signal});
- controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});render();
+ controls.select.addEventListener('change',()=>selectSection(Number(controls.select.value)),{signal});
+ controls.prev.addEventListener('click',()=>{page--;render();stage.scrollTo(0,0);},{signal});controls.next.addEventListener('click',()=>{page++;render();stage.scrollTo(0,0);},{signal});search.addEventListener('input',()=>{page=0;render();},{signal});buttons.forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.overviewMode;render();},{signal}));render();
 }

@@ -47,35 +47,41 @@ try {
    await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
    for(const kind of ['snap','shw','cws']){
     await click('#'+kind);await delay(550);
-    for(let i=0;i<100;i++){if(await evaluate(`Boolean(document.querySelector('.show-overview table'))`))break;await delay(30);}
-    assert.ok(await evaluate(`Boolean(document.querySelector('.show-overview table'))`),kind+' table opens in the existing reader');
+    for(let i=0;i<100;i++){if(await evaluate(`Boolean(document.querySelector('.show-overview-entry'))`))break;await delay(30);}
+    assert.ok(await evaluate(`Boolean(document.querySelector('.show-overview-entry'))`),kind+' table opens in the existing reader');
     const content=await evaluate(`document.querySelector('.show-overview').textContent`);
     if(kind==='snap'){
      assert.match(content,/Lead Vocal/);assert.match(content,/Gitarre/);assert.match(content,/Monitor/);
-     await evaluate(`(()=>{const select=document.querySelector('[data-sheet-select]');select.value='1';select.dispatchEvent(new Event('change'));})()`);
-     assert.match(await evaluate(`document.querySelector('.show-overview table').textContent`),/Monitor/);
+     await click('.show-overview-sections button:nth-child(2)');
+     assert.match(await evaluate(`document.querySelector('.show-overview [data-overview-results]').textContent`),/Monitor/);
     }else if(kind==='shw'){
      assert.match(content,/470,150/);assert.match(content,/Nicht gesetzt/);assert.match(content,/Gesang & Moderation/);
      assert.equal(await evaluate(`document.querySelectorAll('.show-overview img,.show-overview script').length`),0,'File text is rendered inertly');
-     assert.equal(await evaluate(`document.querySelector('.show-overview table').textContent.includes('471,475')`),false,'Inventory and candidates stay separate');
-     await evaluate(`(()=>{const select=document.querySelector('[data-sheet-select]');select.value='1';select.dispatchEvent(new Event('change'));})()`);
+     assert.equal(await evaluate(`document.querySelector('.show-overview [data-overview-results]').textContent.includes('471,475')`),false,'Inventory and coordination stay separate');
+     await click('.show-overview-sections button:nth-child(2)');
      assert.match(await evaluate(`document.querySelector('.show-overview').textContent`),/471,475/);
-    }else{assert.match(content,/475,025/);assert.match(content,/keine Belegung/);}
+    }else{assert.match(content,/475,025/);assert.match(content,/Frequenzkoordination/);assert.equal(content.includes('Frequenzkandidaten'),false);assert.match(content,/keine Belegung|Geräteinventar/);}
+    assert.equal(await evaluate(`document.querySelector('[data-overview-mode=cards]').getAttribute('aria-pressed')`),'true','Cards are the default view');
+    assert.ok(await evaluate(`document.querySelectorAll('.show-overview-metric').length>0`),'Compact summary metrics are visible');
+    await click('[data-overview-mode=table]');
+    assert.ok(await evaluate(`Boolean(document.querySelector('.show-overview table'))`),'Full table remains available');
+    await click('[data-overview-mode=cards]');
     await evaluate(`(()=>{const search=document.querySelector('.show-overview input');search.value='unfindable';search.dispatchEvent(new Event('input'));})()`);
-    assert.equal(await evaluate(`document.querySelectorAll('.show-overview tbody tr').length`),0,'Search filters the current section');
+    assert.equal(await evaluate(`document.querySelectorAll('.show-overview-entry').length`),0,'Search filters the current section');
     assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').scrollWidth<=document.querySelector('[data-reader-stage]').clientWidth`),true,'Tables fit the reading area at '+width+'px');
     const bounds=await evaluate(`(()=>{const r=document.querySelector('.reading-dock').getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom};})()`);
     assert.ok(bounds.left>=0&&bounds.right<=width&&bounds.bottom<=800,'Shared floating controls stay within viewport');
+    assert.ok(await evaluate(`document.querySelector('.reading-dock').getBoundingClientRect().height<120`),'Show controls stay compact even with a long section name');
     assert.equal(await evaluate(`location.pathname`),'/','Preview opens without a new page');
     await click('.reading-close');await delay(350);
     assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0,'Closing releases overview contents');
    }
   }
-  const checks=await evaluate(`(async()=>{const {parseWorkbench,parseWing,showOverview}=await import('/assets/show-overview.mjs');const encode=text=>new TextEncoder().encode(text);const malformed=['<show>','<html/>','<!DOCTYPE show [<!ENTITY x SYSTEM "https://evil.invalid">]><show/>'];let rejected=0;for(const value of malformed){try{parseWorkbench(encode(value));}catch{rejected++;}}const source=await(await fetch('/show.cws')).text();const mhz=parseWorkbench(encode(source.replace('units="khz"','units="mhz"').replace('475025','475.025'))).sections[0].rows[0][5];const model=parseWorkbench(encode(source));const div=document.createElement('div'),select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span');model.sections[0].rows=Array.from({length:105},()=>model.sections[0].rows[0]);const control=new AbortController();showOverview(model,div,{select,prev,next,page},control.signal);const first=div.querySelectorAll('tbody tr').length;next.click();const second=div.querySelectorAll('tbody tr').length;control.abort();return {rejected,mhz,first,second};})()`);
+  const checks=await evaluate(`(async()=>{const {parseWorkbench,parseWing,showOverview}=await import('/assets/show-overview.mjs');const encode=text=>new TextEncoder().encode(text);const malformed=['<show>','<html/>','<!DOCTYPE show [<!ENTITY x SYSTEM "https://evil.invalid">]><show/>'];let rejected=0;for(const value of malformed){try{parseWorkbench(encode(value));}catch{rejected++;}}const source=await(await fetch('/show.cws')).text();const mhz=parseWorkbench(encode(source.replace('units="khz"','units="mhz"').replace('475025','475.025'))).sections[0].rows[0][5];const model=parseWorkbench(encode(source));const div=document.createElement('div'),select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span');model.sections[0].rows=Array.from({length:105},()=>model.sections[0].rows[0]);const control=new AbortController();showOverview(model,div,{select,prev,next,page},control.signal);const first=div.querySelectorAll('.show-overview-entry').length;next.click();const second=div.querySelectorAll('.show-overview-entry').length;control.abort();return {rejected,mhz,first,second};})()`);
   assert.deepEqual(checks,{rejected:3,mhz:'475,025',first:100,second:5},'XML validation, explicit units and pagination');
   await click('#bad');await delay(550);
   for(let i=0;i<100;i++){if(await evaluate(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`))break;await delay(30);}
   assert.equal(await evaluate(`document.querySelector('[data-reader-status]').hidden`),false,'Unsupported files show an in-app error with download available');
   assert.deepEqual(errors,[],'No uncaught browser errors');assert.equal(network.some(url=>url.includes('evil.invalid')),false,'No external file references fetched');
-  console.log('PASS WING / WWB: native JSON and XML, thumbnails, routing, units, candidate separation, search, pagination, mobile and safe errors.');
+  console.log('PASS WING / WWB: native JSON and XML, thumbnails, routing, units, coordination separation, search, pagination, mobile and safe errors.');
 } finally {clearTimeout(timer);ws?.close();child.kill();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}

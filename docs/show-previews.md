@@ -6,9 +6,9 @@ Die Schaltfläche **Übersicht** öffnet den vorhandenen In-App-Viewer. Das funk
 
 - **WING `.snap` / `.snip`:** JSON-Snapshots mit `type: snapshot.…` bzw. `snippet.…` und `ae_data`. Kanal-, Aux-, Bus-, Main-, Matrix- und DCA-Listen mit Namen, Eingangsquelle, Quellenname, Quellenmodus, Mute, Fader sowie aktivierten Main-/Bus-Sends. Automatische Quellennamen und individuell aktivierte Alternativquellen werden berücksichtigt. Snippets zeigen einen Hinweis auf ihren unvollständigen Umfang. Fehlende Werte werden nicht ergänzt oder erraten.
 - **WWB `.shw`:** natives XML mit Wurzel `show`. Das gespeicherte Geräteinventar enthält Kanalname, Hersteller, Modell, Band, Zone, Frequenz und Gruppe/Kanal. Inventarkanäle ohne gesetzte Frequenz bleiben sichtbar.
-- **WWB `.cws`:** natives XML mit Wurzel `coord_workspace_ex_root`. Frequenzkandidaten aus `mic_channels/freq_entry` erscheinen als eigener Bereich. Eine SHW kann Inventar und Kandidaten enthalten; diese werden ausdrücklich getrennt. Aus Kandidaten werden keine Belegung, Reserve-Zuordnung oder Kompatibilitätsaussagen abgeleitet.
+- **WWB `.cws`:** natives XML mit Wurzel `coord_workspace_ex_root`. Frequenzkoordination aus `mic_channels/freq_entry` erscheinen als eigener Bereich. Eine SHW kann Inventar und Frequenzkoordination enthalten; diese werden ausdrücklich getrennt. Aus der Koordination werden keine Belegung, Reserve-Zuordnung oder Kompatibilitätsaussagen abgeleitet.
 
-Frequenzen werden in MHz angezeigt. WWB-Inventarfrequenzen sind in diesem XML-Format in kHz gespeichert. Bei Kandidaten wird das `units`-Attribut (`khz`, `mhz`, `hz`) ausgewertet, bei fehlendem Attribut kHz verwendet. Andere Einheiten werden als unbekannt markiert.
+Frequenzen werden in MHz angezeigt. WWB-Inventarfrequenzen sind in diesem XML-Format in kHz gespeichert. Bei der Frequenzkoordination wird das `units`-Attribut (`khz`, `mhz`, `hz`) ausgewertet, bei fehlendem Attribut kHz verwendet. Andere Einheiten werden als unbekannt markiert.
 
 Die Übersicht ist ein gespeicherter Dateistand, keine Verbindung zum Pult oder zu Funkgeräten. Suche und Bereichsauswahl filtern lokal; jeweils 100 Einträge pro Seite begrenzen den Umfang der mobilen Ansicht.
 
@@ -27,4 +27,6 @@ Pro Vorschau gelten 8 MB, maximal 64 Strukturebenen, 250.000 JSON-Werte bzw. 100
 
 ## Prüfungen
 
-`node --test tests/show-overview.test.mjs` prüft WING-Quellen, Routing, fehlende Werte und Dateigrenzen. `node tests/browser-shows.mjs` prüft JSON-/XML-Vorschau, Frequenzeinheiten, Inventar-/Kandidatentrennung, Suche, Seitennavigation, Miniaturen, Fehlerbehandlung und Desktop-/Mobilansicht. Die PHP-Integration prüft die geschützten Vorschau- und Miniaturverknüpfungen aller vier Erweiterungen.
+`node --test tests/show-overview.test.mjs` prüft WING-Quellen, Routing, fehlende Werte und Dateigrenzen. `node tests/browser-shows.mjs` prüft JSON-/XML-Vorschau, Frequenzeinheiten, Trennung von Inventar und Koordination, Suche, Seitennavigation, Miniaturen, Fehlerbehandlung und Desktop-/Mobilansicht. Die PHP-Integration prüft die geschützten Vorschau- und Miniaturverknüpfungen aller vier Erweiterungen.
+
+Die Leseansicht startet mit kompakten Kanalkarten, Kennzahlen und direkter Bereichsauswahl. Funkdaten werden nach Zone, Modell bzw. Serie, Band und Modus gruppiert; Frequenzen sind hervorgehoben. WING-Karten zeigen Quelle, Mute-Status, Fader und aktive Sends. Die vollständige Tabelle bleibt über „Tabelle“ erreichbar. Suche und Seitennavigation funktionieren in beiden Darstellungen.
