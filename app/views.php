@@ -128,7 +128,10 @@ function render_documents(array $p, ?array $j, array $user): void {
     $documents = all('SELECT d.* FROM documents d WHERE production_id = ? AND ' . ($j ? 'job_id = ?' : 'job_id IS NULL') . ' ORDER BY category, id DESC', $j ? [$p['id'], $j['id']] : [$p['id']]);
     $edit = editor($user); ?>
 <section class="card card-body mb-4" id="dateien" data-documents><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h5">Dateien & Versionen <span class="badge text-bg-secondary ms-1" data-document-count><?= count($documents) ?></span></h2><p class="text-body-secondary"><?= $j ? 'Dokumentation für diesen Unterjob.' : 'Übergreifende Dokumente. Jobbezogene Dateien findest du im jeweiligen Unterjob.' ?></p></div></div>
-<?php if ($edit): ?><div class="upload-box mb-3" data-auto-upload-zone data-compact-upload>
+<div class="row g-3 align-items-start" data-document-list>
+<?php if (!$documents): ?><div class="file-empty col-12 text-center text-body-secondary py-4"><?= icon('file') ?><p>Noch keine Dateien in diesem Bereich.</p><small class="d-block text-body-secondary">Pläne, Künstler-Rider, Fotos und Showfiles bekommen hier ihren festen Platz.</small></div><?php endif ?>
+<?php foreach ($documents as $d) render_document_card($d, $user); ?></div>
+<?php if ($edit): ?><div class="upload-box mt-3" data-auto-upload-zone data-compact-upload>
 <?php form_start('upload', $p, $j, true); ?><input type="hidden" name="category" value="auto">
 <div class="upload-drop-target border rounded bg-body-tertiary d-flex flex-column align-items-center justify-content-center gap-1 p-3 text-center position-relative">
 <span class="d-flex flex-column align-items-center gap-1" data-upload-idle><span class="text-primary d-flex align-items-center gap-2"><?= icon('plus') ?><strong>Dateien hochladen</strong></span>
@@ -137,9 +140,7 @@ function render_documents(array $p, ?array $j, array $user): void {
 <input class="form-control upload-drop-input" type="file" name="file[]" multiple required aria-label="Dateien zum Hochladen auswählen">
 </div><span class="upload-status d-block small text-body-secondary mt-2" data-drop-status role="status" aria-live="polite"></span>
 <button class="btn btn-primary upload-fallback mt-2">Dateien hochladen</button></form></div><?php endif ?>
-<div class="row g-3 align-items-start" data-document-list>
-<?php if (!$documents): ?><div class="file-empty col-12 text-center text-body-secondary py-4"><?= icon('file') ?><p>Noch keine Dateien in diesem Bereich.</p><small class="d-block text-body-secondary">Pläne, Künstler-Rider, Fotos und Showfiles bekommen hier ihren festen Platz.</small></div><?php endif ?>
-<?php foreach ($documents as $d) render_document_card($d, $user); ?></div></section>
+</section>
 <?php }
 function render_document_card(array $d, array $user): void {
     $edit = editor($user);
