@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+header('X-Robots-Tag: noindex, nofollow');
 require dirname(__DIR__) . '/app/core.php';
 require dirname(__DIR__) . '/app/actions.php';
 require dirname(__DIR__) . '/app/views.php';

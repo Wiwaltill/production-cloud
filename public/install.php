@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+header('X-Robots-Tag: noindex, nofollow');
 ini_set('display_errors', '0');
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
