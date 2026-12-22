@@ -174,12 +174,13 @@ async function uploadDocumentForm(form) {
   const topCancel = top?.querySelector('[data-upload-top-cancel]');
   const controller = new AbortController();
   const abortUpload = () => { if(cancel)cancel.disabled=true;if(topCancel)topCancel.disabled=true;controller.abort(); };
-  if(top){top.hidden=deleting;topCancel.disabled=false;topCancel.onclick=abortUpload;}
+  if(top){top.hidden=deleting;topCancel.hidden=false;topCancel.disabled=false;topCancel.onclick=abortUpload;topProgress.parentElement.classList.replace('d-none','d-flex');}
   const setMessage = text => { message.textContent=text;if(topMessage)topMessage.textContent=text; };
+  const setFeedbackKind = kind => { for(const panel of [feedback,top].filter(Boolean)){panel.classList.remove('alert-info','alert-success','alert-danger');panel.classList.add('alert-'+kind);} };
   if(cancel){cancel.hidden=deleting;cancel.onclick=abortUpload;}
 
   const setProgress = percent => { for(const bar of [progress,topProgress].filter(Boolean)){bar.setAttribute('aria-valuenow', String(Math.round(percent)));bar.querySelector('.progress-bar').style.width = percent + '%';} };
-  feedback.hidden = false; feedback.classList.remove('alert-danger'); feedback.classList.add('alert-info');
+  feedback.hidden = false; setFeedbackKind('info');
   setMessage(deleting ? 'Wird gelöscht …' : 'Wird hochgeladen …'); progress.hidden = deleting; setProgress(0);
   zone.dataset.uploading = 'true'; zone.setAttribute('aria-busy', 'true');
   const controls = new Map();
@@ -207,28 +208,28 @@ async function uploadDocumentForm(form) {
     if (input) showFileSelection(input);
     form.querySelectorAll('[data-drop-status]').forEach(status => { status.textContent = ''; });
     if (zone.contains(form)) zone.open = false;
-    message.textContent = result.message;
+    setMessage(result.message); setFeedbackKind('success');
     uploadFeedbackTimers.set(feedback, setTimeout(() => {
       feedback.hidden = true;
-      message.textContent = '';
+      setMessage(''); if(top)top.hidden=true;
       uploadFeedbackTimers.delete(feedback);
     }, 3000));
   } catch (error) {
-    feedback.classList.toggle('alert-info',Boolean(error.cancelled)); feedback.classList.toggle('alert-danger',!error.cancelled);
-    message.textContent = error.message;
+    setFeedbackKind(error.cancelled?'info':'danger');
+    setMessage(error.message);
     if(error.cancelled) form.reset();
     else if (Array.isArray(error.remainingFiles)) {
       const input = form.querySelector('input[type="file"]');
       if (error.remainingFiles.length && input) {
         try { setDroppedFiles(input, error.remainingFiles); }
-        catch { input.value = ''; message.textContent += ' Bitte nur die noch fehlenden Dateien erneut auswählen.'; }
+        catch { input.value = ''; setMessage(message.textContent + ' Bitte nur die noch fehlenden Dateien erneut auswählen.'); }
         if (error.wasBatch) { const title = form.querySelector('[name="title"]'); if (title) title.value = ''; }
         showFileSelection(input);
       } else form.reset();
     }
     if (zone.contains(form)) zone.open = true;
   } finally {
-    if(top){top.hidden=true;topMessage.textContent='';topCancel.onclick=null;}
+    if(top){topProgress.parentElement.classList.replace('d-flex','d-none');topCancel.onclick=null;}
     progress.hidden = true;
     if(cancel){cancel.hidden=true;cancel.onclick=null;}
     controls.forEach((disabled, control) => { control.disabled = disabled; });
