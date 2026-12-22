@@ -32,6 +32,21 @@ try {
     denied(fn() => production(1, $freelancer), 403, 'Freelancer denied before grant');
     query('INSERT INTO production_access (production_id, user_id) VALUES (1, 3)');
     verify(production(1, $freelancer)['id'] == 1, 'Granted freelancer can read archive');
+    // Both the selector and existing grants must use the public portal label.
+    $ssoEmail = 'portal-test-account@sso.invalid';
+    query('UPDATE users SET email = ? WHERE id = 3', [$ssoEmail]);
+    setting_write('portal_user_3', '{}');
+    setting_write('portal_username_3', 'finn.portal');
+    ob_start(); render_access($p); $accessHtml = ob_get_clean();
+    verify(substr_count($accessHtml, 'finn.portal') === 2 && !str_contains($accessHtml, $ssoEmail), 'Portal username replaces internal email in freelancer selector and grants');
+    query('DELETE FROM settings WHERE setting_key = ?', ['portal_username_3']);
+    ob_start(); render_access($p); $accessHtml = ob_get_clean();
+    verify(str_contains($accessHtml, 'Finn Freelance') && str_contains($accessHtml, 'Portal-Konto') && !str_contains($accessHtml, $ssoEmail), 'Portal account without username keeps its display name and hides internal email');
+    query('DELETE FROM settings WHERE setting_key = ?', ['portal_user_3']);
+    query('UPDATE users SET email = ? WHERE id = 3', [$freelancer['email']]);
+    ob_start(); render_access($p); $accessHtml = ob_get_clean();
+    verify(str_contains($accessHtml, $freelancer['email']), 'Local freelancer email remains available in access management');
+
     denied(fn() => production(1, $outsider), 403, 'Other freelancer denied direct access');
     denied(fn() => require_editor($freelancer), 403, 'Freelancer cannot write');
     denied(fn() => require_admin($member), 403, 'Member cannot administer');
