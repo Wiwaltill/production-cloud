@@ -1,5 +1,5 @@
 import {createServer} from 'node:http';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -7,6 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 const requests=[],network=[];
 const files={scn:await readFile(new URL('./fixtures/shows/sample.scn',import.meta.url)),snap:await readFile(new URL('./fixtures/shows/sample.snap',import.meta.url)),shw:await readFile(new URL('./fixtures/shows/sample.shw',import.meta.url)),cws:await readFile(new URL('./fixtures/shows/sample.cws',import.meta.url))};
+files.scn=Buffer.concat([files.scn,Buffer.from('\n/ch/01/eq/1 PEQ 1k97 -3.00 2.0\n/ch/01/eq/4 HShv 10k02 2.00 0.7\n')]);
 const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
@@ -33,7 +34,7 @@ try {
   const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
   const evaluate=async(expression)=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
   const click=async selector=>{
-    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest',behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
+    const point=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:${selector.includes('eq-preview')?"'center'":"'nearest'"},behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height};})()`);
     assert.ok(point.width>0&&point.height>0,'Clicked control is visible: '+selector);
     await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
@@ -55,6 +56,22 @@ try {
      assert.equal(await evaluate(`document.querySelectorAll('.channel-strip svg[role=img]').length`),2,'Active and bypassed EQ curves render in strips');
      assert.ok(await evaluate(`Boolean(document.querySelector('.channel-strip svg path[stroke-dasharray]'))`),'Bypassed EQ is dashed');
      assert.ok(await evaluate(`Array.from(document.querySelectorAll('.channel-strip svg path')).every(p=>!p.getAttribute('d').includes('NaN'))`),'EQ paths have finite coordinates');
+
+     await click('[data-eq-preview]');
+     assert.ok(await evaluate(`Boolean(document.querySelector('dialog.eq-detail[open]'))`),'EQ opens in a focus-contained detail view');
+     assert.equal(await evaluate(`document.querySelector('.eq-detail tbody').textContent.includes('1.000 Hz')`),true,'EQ detail shows stored frequency');
+     assert.match(await evaluate(`document.querySelector('.eq-detail tbody').textContent`),/\+6 dB/,'EQ detail shows saved gain');
+     assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.eq-detail thead th')).map(el=>el.textContent)`),['Band','Typ','Frequenz','Gain','Q']);
+     assert.equal(await evaluate(`document.querySelectorAll('.eq-detail svg circle').length`),1,'Band frequency marker is visible');
+     assert.ok(await evaluate(`(()=>{const r=document.querySelector('.eq-detail').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})()`),'Detail fits mobile and desktop viewport');
+     if(width===390&&process.env.EQ_SCREENSHOT){const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(process.env.EQ_SCREENSHOT,Buffer.from(shot.data,'base64'));}
+     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await delay(100);
+     assert.equal(await evaluate(`document.querySelectorAll('.eq-detail').length`),0,'Escape removes EQ details');
+     assert.ok(await evaluate(`Boolean(document.querySelector('.document-reader.show'))`),'Escape leaves the show reader open');
+     assert.ok(await evaluate(`document.activeElement.matches('[data-eq-preview]')`),'Focus returns to the clicked curve');
+     await click('.channel-strip:nth-child(2) [data-eq-preview]');
+     assert.match(await evaluate(`document.querySelector('.eq-detail').textContent`),/EQ aus/,'Bypassed EQ can also be inspected');
+     await click('.eq-detail .btn-close');
      assert.match(content,/Lead Vocal/);assert.match(content,/Gitarre/);assert.match(content,/Monitor/);
      await click('.show-overview-sections button:nth-child(2)');
      assert.match(await evaluate(`document.querySelector('.show-overview [data-overview-results]').textContent`),/Monitor/);
@@ -62,6 +79,10 @@ try {
      assert.match(content,/Lead Vocal/);assert.match(content,/AES50-A 1/);
      assert.ok(await evaluate(`Boolean(document.querySelector('.channel-strip[data-tone=red] .channel-fader-knob'))`),'M32 strip retains channel color and static fader');
      assert.equal(await evaluate(`document.querySelectorAll('.channel-fader input,.channel-fader button').length`),0,'Faders are read-only snapshot graphics');
+     await click('[data-eq-preview]');
+     assert.match(await evaluate(`document.querySelector('.eq-detail tbody').textContent`),/1.970 Hz/,'M32 detail decodes native frequency notation');
+     assert.equal(await evaluate(`document.querySelectorAll('.eq-detail tbody tr')[1].querySelector('th').textContent`),'4','Sparse band indices stay intact');
+     await click('.eq-detail .btn-close');
     }else if(kind==='shw'){
      assert.match(content,/470,150/);assert.match(content,/Nicht gesetzt/);assert.match(content,/Gesang & Moderation/);
      assert.equal(await evaluate(`document.querySelectorAll('.show-overview img,.show-overview script').length`),0,'File text is rendered inertly');
@@ -87,6 +108,8 @@ try {
   }
   const checks=await evaluate(`(async()=>{const {parseWorkbench,parseWing,showOverview}=await import('/assets/show-overview.mjs');const encode=text=>new TextEncoder().encode(text);const malformed=['<show>','<html/>','<!DOCTYPE show [<!ENTITY x SYSTEM "https://evil.invalid">]><show/>'];let rejected=0;for(const value of malformed){try{parseWorkbench(encode(value));}catch{rejected++;}}const source=await(await fetch('/show.cws')).text();const mhz=parseWorkbench(encode(source.replace('units="khz"','units="mhz"').replace('475025','475.025'))).sections[0].rows[0][5];const model=parseWorkbench(encode(source));const div=document.createElement('div'),select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span');model.sections[0].rows=Array.from({length:105},()=>model.sections[0].rows[0]);const control=new AbortController();showOverview(model,div,{select,prev,next,page},control.signal);const first=div.querySelectorAll('.show-overview-entry').length;next.click();const second=div.querySelectorAll('.show-overview-entry').length;control.abort();return {rejected,mhz,first,second};})()`);
   assert.deepEqual(checks,{rejected:3,mhz:'475,025',first:100,second:5},'XML validation, explicit units and pagination');
+  const abortedEq=await evaluate(`(async()=>{const {eqDetail}=await import('/assets/eq-curve.mjs');const controller=new AbortController(),button=document.createElement('button');document.body.append(button);eqDetail({bands:[{type:'bell',f:1000,g:3,q:2,label:'1'}]},true,'<img src=x onerror=alert(1)>',button,controller.signal);const safe=!document.querySelector('.eq-detail img')&&document.querySelector('.eq-detail h2').textContent.includes('<img');controller.abort();button.remove();return safe&&!document.querySelector('.eq-detail');})()`);
+  assert.ok(abortedEq,'Closing the parent session removes EQ details and file names stay inert');
   const bank=await evaluate(`(async()=>{const {parseShow,showOverview}=await import('/assets/show-overview.mjs');const model=parseShow(new Uint8Array(await(await fetch('/show.scn')).arrayBuffer()),'m32');model.sections=model.sections.slice(0,1);const original=model.sections[0].rows[0];model.sections[0].rows=Array.from({length:17},(_,index)=>[String(index+1),...original.slice(1)]);const div=document.createElement('div');div.style.width='280px';document.body.append(div);const select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span'),controller=new AbortController();showOverview(model,div,{select,prev,next,page},controller.signal);const count=div.querySelectorAll('.channel-strip').length,bank=div.querySelector('.channel-bank');bank.scrollLeft=bank.scrollWidth;const scroll=bank.scrollWidth>bank.clientWidth&&bank.scrollLeft>0;const arrowsHidden=prev.hidden&&next.hidden;controller.abort();div.remove();return {count,scroll,arrowsHidden};})()`);
   assert.deepEqual(bank,{count:17,scroll:true,arrowsHidden:true},'All mixer strips share one horizontally scrollable bank without pagination arrows');
   const inactive=await evaluate(`(async()=>{const {parseShow,showOverview}=await import('/assets/show-overview.mjs');const data={type:'snapshot.11',ae_data:{io:{altsw:false,in:{},out:{}},ch:{'1':{in:{set:{altsrc:false},conn:{grp:'OFF'}},mute:false},'2':{in:{set:{altsrc:false},conn:{grp:'LCL',in:1}},mute:true},'3':{name:'',in:{set:{altsrc:false,trim:0},conn:{grp:'LCL',in:3}},mute:false,fdr:-144,pan:0,eq:{on:false},dyn:{on:false}}},aux:{},bus:{'1':{}},main:{},mtx:{'1':{}}}};const model=parseShow(new TextEncoder().encode(JSON.stringify(data)),'wing'),div=document.createElement('div'),select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span'),controller=new AbortController();showOverview(model,div,{select,prev,next,page},controller.signal);const standard=Boolean(div.querySelector('[data-inactive-state=standard]')),off=div.querySelectorAll('[data-inactive-state=off]').length,mutedActive=div.querySelectorAll('.channel-strip:not(.channel-strip-inactive)').length;select.value='1';select.dispatchEvent(new Event('change'));const unusedBus=div.querySelector('[data-inactive-state=unused]')?.textContent.includes('Unbelegt');select.value='2';select.dispatchEvent(new Event('change'));const unusedMatrix=Boolean(div.querySelector('[data-inactive-state=unused]'));controller.abort();return {off,mutedActive,unusedBus,unusedMatrix,standard};})()`);

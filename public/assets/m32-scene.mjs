@@ -1,4 +1,4 @@
-import {m32Eq} from './eq-curve.mjs?v=fac185cb2944';
+import {m32Eq} from './eq-curve.mjs?v=0660dca70cec';
 // Read-only M32/X32 SCN exports. See docs/show-previews.md for format references.
 const scalar=value=>typeof value==='string'?value.slice(0,1000):'';
 const enabled=value=>value==='ON'?true:value==='OFF'?false:undefined;

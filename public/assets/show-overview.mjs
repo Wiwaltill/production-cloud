@@ -1,5 +1,5 @@
-import {wingEq,eqGraphic} from './eq-curve.mjs?v=fac185cb2944';
-import {parseM32} from './m32-scene.mjs?v=48425e1498e3';
+import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=0660dca70cec';
+import {parseM32} from './m32-scene.mjs?v=b62d104fdbd1';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -195,7 +195,7 @@ function faderPosition(value){
  for(let i=1;i<scale.length;i++)if(value<=scale[i][0])return scale[i-1][1]+(value-scale[i-1][0])/(scale[i][0]-scale[i-1][0])*(scale[i][1]-scale[i-1][1]);
  return null;
 }
-export function overviewStrips(section,rows){
+export function overviewStrips(section,rows,signal){
  const bank=element('div','channel-bank');bank.tabIndex=0;bank.setAttribute('role','region');bank.setAttribute('aria-label',section.title+' – Channel-Strips');
  for(const row of rows){
   const value=name=>cardValue(section,row,name),data=section.stripData?.[value('Nr.')]??{},name=value('Name');
@@ -215,7 +215,7 @@ export function overviewStrips(section,rows){
   body.append(fader,element('strong','d-block text-center small channel-level',value('Fader (dB)')==='–'?'–':value('Fader (dB)')+' dB'));
   const processors=element('div','d-flex flex-wrap justify-content-center gap-1 mt-2');
   for(const [label,key] of [['EQ','eq'],['DYN','dyn'],['GATE','gate']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
-  const curve=eqGraphic(data.eqCurve,yes(data.eq));if(curve)body.append(curve);
+  const curve=eqGraphic(data.eqCurve,yes(data.eq));if(curve){if(!data.eqCurve.unsupported){const button=element('button','btn p-0 border-0 w-100 text-body');button.type='button';button.setAttribute('aria-label','EQ vergrößern: '+name);button.setAttribute('aria-haspopup','dialog');button.dataset.eqPreview='';button.append(curve.querySelector('svg'));curve.prepend(button);button.addEventListener('click',()=>eqDetail(data.eqCurve,yes(data.eq),name,button,signal));}body.append(curve);}
   if(data.trim!==null&&data.trim!==undefined)body.append(element('div','small text-center text-body-secondary mt-2','Trim '+db(data.trim)+' dB'));
   const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
   if(data.members){const details=element('details','small border-top mt-2 pt-2');details.append(element('summary','text-body-secondary','Zuweisungen ('+data.members.length+')'));for(const member of data.members)details.append(element('div','mt-1 text-break',member));body.append(details);}
@@ -263,7 +263,7 @@ export function showOverview(model,stage,controls,signal){
   for(const [label,value] of metrics){const item=element('div','show-overview-metric bg-body-tertiary border rounded px-3 py-2');item.append(element('strong','d-block fs-5 lh-sm text-body-emphasis',value),element('span','small text-body-secondary',label));stats.append(item);}
   content.replaceChildren(stats);
   if(section.note)content.append(element('p','small text-body-secondary',section.note));
-  if(mode==='strips')content.append(overviewStrips(section,rows.slice(start,start+pageSize)));
+  if(mode==='strips')content.append(overviewStrips(section,rows.slice(start,start+pageSize),signal));
   else if(mode==='cards')content.append(overviewCards(section,rows.slice(start,start+pageSize)));
   else{const wrap=element('div','table-responsive');wrap.append(overviewTable(section,rows.slice(start,start+pageSize)));content.append(wrap);}
   if(!rows.length)content.append(element('p','text-body-secondary mt-3',hideInactive.checked&&!query?'Keine sichtbaren Einträge. Zum Einblenden den Schalter ausschalten.':'Keine passenden Einträge.'));

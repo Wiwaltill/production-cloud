@@ -22,12 +22,12 @@ test('shelves and cuts affect the correct frequency side and remain finite',()=>
 test('WING preserves saved bypassed EQ and refuses unsupported model/mix/invalid bands',()=>{
  const eq={on:false,mdl:'STD',mix:100,lf:80,lg:3,lq:.7,leq:'SHV','1f':1000,'1g':-4,'1q':2};
  const model=parseWing(new TextEncoder().encode(JSON.stringify({type:'snapshot.11',ae_data:{ch:{1:{name:'Test',eq}}}})));
- const curve=model.sections[0].stripData[1].eqCurve;assert.equal(curve.bands.length,2);assert.equal(curve.unsupported,false);assert.equal(model.sections[0].stripData[1].eq,false);
+ const curve=model.sections[0].stripData[1].eqCurve;assert.equal(curve.bands.length,2);assert.deepEqual(curve.bands.map(b=>b.label),['LF','1']);assert.equal(curve.unsupported,false);assert.equal(model.sections[0].stripData[1].eq,false);
  assert.equal(wingEq({...eq,mdl:'OTHER'}).unsupported,true);assert.equal(wingEq({...eq,mix:50}).unsupported,true);assert.equal(wingEq({...eq,'1q':0}).unsupported,true);assert.equal(wingEq(undefined),null);
 });
 test('M32 parses kHz notation and band modes without inventing absent EQ data',()=>{
  const records=new Map([['/ch/01/eq/1',['PEQ','1k97','-3.00','2.0']],['/ch/01/eq/2',['HShv','10k02','2.00','0.7']]]);
- const curve=m32Eq(records,'/ch/01');assert.equal(curve.bands[0].f,1970);assert.equal(curve.bands[1].f,10020);assert.equal(curve.bands[1].type,'highShelf');assert.equal(m32Eq(records,'/ch/02'),null);
+ const curve=m32Eq(records,'/ch/01');assert.equal(curve.bands[0].f,1970);assert.deepEqual(curve.bands.map(b=>b.label),['1','2']);assert.equal(curve.bands[1].f,10020);assert.equal(curve.bands[1].type,'highShelf');assert.equal(m32Eq(records,'/ch/02'),null);
  const bytes=new TextEncoder().encode('#4.0# "EQ test"\n/ch/01/config "Vocal" 1 RD 1\n/ch/01/eq OFF\n/ch/01/eq/1 PEQ 1k97 -3.00 2.0\n');
  assert.equal(parseM32(bytes).sections[0].stripData[1].eqCurve.bands[0].f,1970);
  records.set('/ch/01/eq/3',['VEQ','100','3','1']);assert.equal(m32Eq(records,'/ch/01').unsupported,true);
