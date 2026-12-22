@@ -252,3 +252,9 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .upload-drop-target [data-upload-message] { overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
 .upload-drop-target .progress { flex-shrink: 0; }
 .upload-drop-input:disabled { pointer-events: none; }
+
+.upload-drop-target .upload-feedback { z-index: 1; }
+.upload-drop-target [data-upload-cancel] { flex-shrink: 0; }
+.upload-drop-target:has([data-upload-cancel]:not([hidden])) [data-upload-message] { max-height: 2.7em; }
+.upload-drop-target .upload-feedback { pointer-events: none; }
+.upload-drop-target [data-upload-cancel] { pointer-events: auto; }

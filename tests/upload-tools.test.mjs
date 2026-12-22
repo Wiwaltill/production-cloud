@@ -239,3 +239,31 @@ test('Single-file uploads retain their custom title and version uploads are not 
   FakeRequest.last.respond(200, {ok: true, count: 1, documents: [], message: 'Datei gespeichert.'});
   assert.equal((await pending).message, 'Datei gespeichert.');
 });
+
+test('Cancellation aborts the active request, preserves acknowledgements and stops the queue', async () => {
+  const {form, files}=sixPhotoForm(),requests=[],saved=[],controller=new AbortController();
+  class Request extends FakeRequest {constructor(){super();requests.push(this);}abort(){this.aborted=true;this.onabort();}}
+  const pending=uploadSelectionInBackground(form,()=>{},{Request,Body:SelectionBody,signal:controller.signal,onSaved:result=>saved.push(result.count)});
+  const rejected=assert.rejects(pending,error=>{assert.equal(error.cancelled,true);assert.match(error.message,/1 von 6 Dateien bestätigt/);assert.match(error.message,/bereits gespeichert/);assert.deepEqual(error.remainingFiles,files.slice(1));return true;});
+  requests[0].respond(200,{ok:true,count:1,documents:[]});await setImmediate();
+  controller.abort();await rejected;
+  assert.equal(requests.length,2);assert.equal(requests[1].aborted,true);assert.equal(requests[0].aborted,undefined);assert.deepEqual(saved,[1]);
+});
+test('Cancellation before starting a request never sends it, including between files', async () => {
+  for(const before of [true,false]){
+    const {form}=sixPhotoForm(),controller=new AbortController(),requests=[];
+    class Request extends FakeRequest {constructor(){super();requests.push(this);}abort(){this.onabort();}}
+    if(before)controller.abort();
+    const pending=uploadSelectionInBackground(form,()=>{},{Request,Body:SelectionBody,signal:controller.signal,onSaved:()=>controller.abort()});
+    const rejected=assert.rejects(pending,error=>error.cancelled===true);
+    if(!before)requests[0].respond(200,{ok:true,count:1,documents:[]});
+    await rejected;assert.equal(requests.length,before?0:1);
+  }
+});
+test('A single file upload can be cancelled without issuing a retry', async () => {
+  const {form}=sixPhotoForm();form.values=form.values.filter(([name,value])=>name!=='file[]'||value.name==='Photo_1.jpg');
+  const controller=new AbortController();
+  class Request extends FakeRequest {abort(){this.onabort();}}
+  const pending=uploadSelectionInBackground(form,()=>{},{Request,Body:SelectionBody,signal:controller.signal});
+  const rejected=assert.rejects(pending,error=>error.cancelled===true&&/0 von 1/.test(error.message));controller.abort();await rejected;
+});

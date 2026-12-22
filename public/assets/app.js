@@ -8,7 +8,7 @@ import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
 import {bindInlineEditing} from './inline-edit.mjs?v=2e3ccfd313ab';
 import {bindJobCreation} from './job-tools.mjs';
 import './photo-gallery.mjs?v=2771416de963';
-import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs?v=78166b545bc9';
+import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs?v=a5703489beea';
 
 document.documentElement.classList.remove('no-js');
 document.documentElement.classList.add('js');
@@ -164,6 +164,10 @@ async function uploadDocumentForm(form) {
   uploadFeedbackTimers.delete(feedback);
   const message = feedback.querySelector('[data-upload-message]');
   const progress = feedback.querySelector('[data-upload-progress]');
+  const cancel = feedback.querySelector('[data-upload-cancel]');
+  const controller = new AbortController();
+  if(cancel){cancel.hidden=deleting;cancel.onclick=()=>{cancel.disabled=true;controller.abort();};}
+
   const setProgress = percent => { progress.setAttribute('aria-valuenow', String(Math.round(percent))); progress.querySelector('.progress-bar').style.width = percent + '%'; };
   feedback.hidden = false; feedback.classList.remove('alert-danger'); feedback.classList.add('alert-info');
   message.textContent = deleting ? 'Wird gelöscht …' : 'Wird hochgeladen …'; progress.hidden = deleting; setProgress(0);
@@ -173,6 +177,7 @@ async function uploadDocumentForm(form) {
     for (const control of section.querySelectorAll('[data-document-upload] input[type="file"], [data-document-upload] button, [data-document-delete] button')) { if (!controls.has(control)) controls.set(control, control.disabled); }
     for (const control of form.querySelectorAll('input, select, textarea, button')) { if (!controls.has(control)) controls.set(control, control.disabled); }
     controls.forEach((disabled, control) => { control.disabled = true; });
+    if(cancel&&!deleting)cancel.disabled=false;
   };
   try {
     // FormData is captured synchronously before disabling inputs.
@@ -180,7 +185,7 @@ async function uploadDocumentForm(form) {
       if (deleting) return;
       setProgress(percent);
       message.textContent = detail.total > 1 ? `Datei ${detail.index} von ${detail.total}: ${detail.name} · ${Math.round(percent)} %` : (percent < 100 ? `Wird hochgeladen … ${Math.round(percent)} %` : 'Übertragen. Datei wird gespeichert …');
-    }, {onSaved: result => {
+    }, {signal: controller.signal, onSaved: result => {
       applyUploadedDocuments(section, result);
       bindDropZones(section);
       lockControls();
@@ -199,9 +204,10 @@ async function uploadDocumentForm(form) {
       uploadFeedbackTimers.delete(feedback);
     }, 3000));
   } catch (error) {
-    feedback.classList.remove('alert-info'); feedback.classList.add('alert-danger');
+    feedback.classList.toggle('alert-info',Boolean(error.cancelled)); feedback.classList.toggle('alert-danger',!error.cancelled);
     message.textContent = error.message;
-    if (Array.isArray(error.remainingFiles)) {
+    if(error.cancelled) form.reset();
+    else if (Array.isArray(error.remainingFiles)) {
       const input = form.querySelector('input[type="file"]');
       if (error.remainingFiles.length && input) {
         try { setDroppedFiles(input, error.remainingFiles); }
@@ -213,6 +219,7 @@ async function uploadDocumentForm(form) {
     if (zone.contains(form)) zone.open = true;
   } finally {
     progress.hidden = true;
+    if(cancel){cancel.hidden=true;cancel.onclick=null;}
     controls.forEach((disabled, control) => { control.disabled = disabled; });
     delete section.dataset.uploading; delete zone.dataset.uploading;
     zone.removeAttribute('aria-busy'); zone.querySelector('[data-drop-status]').textContent = '';

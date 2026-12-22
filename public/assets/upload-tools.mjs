@@ -52,9 +52,15 @@ export function submitDroppedDocuments(zone, files, Transfer = globalThis.DataTr
   return true;
 }
 
-export function uploadInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData, body: preparedBody} = {}) {
+export function uploadInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData, body: preparedBody, signal} = {}) {
+  let detach=()=>{};
   return new Promise((resolve, reject) => {
+    const cancelled=()=>Object.assign(new Error('Upload abgebrochen. Die zuletzt übertragene Datei könnte bereits gespeichert sein. Bitte die Dateiliste prüfen, bevor du sie erneut hochlädst.'),{name:'AbortError'});
+    if(signal?.aborted){reject(Object.assign(new Error('Upload abgebrochen.'),{name:'AbortError'}));return;}
     const request = new Request();
+    const abort=()=>{request.abort();reject(cancelled());};
+    signal?.addEventListener('abort',abort,{once:true});
+    detach=()=>signal?.removeEventListener('abort',abort);
     const body = preparedBody ?? new Body(form);
     request.open('POST', formEndpoint(form));
     request.responseType = 'json';
@@ -81,14 +87,14 @@ export function uploadInBackground(form, onProgress = () => {}, {Request = globa
       }
     };
     const unknown = () => reject(new Error('Verbindung unterbrochen. Status der Aktion unklar. Bitte die Dateiliste prüfen, bevor du erneut hochlädst.'));
-    request.onerror = unknown; request.ontimeout = unknown; request.onabort = unknown;
+    request.onerror = unknown; request.ontimeout = unknown; request.onabort = () => signal?.aborted ? reject(cancelled()) : unknown();
     request.send(body);
-  });
+  }).finally(()=>detach());
 }
 
 // Snapshot before controls are disabled. Each file gets its own request so a
 // selection is not constrained by the aggregate multipart request size.
-export function uploadSelectionInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData, onSaved = () => {}} = {}) {
+export function uploadSelectionInBackground(form, onProgress = () => {}, {Request = globalThis.XMLHttpRequest, Body = globalThis.FormData, onSaved = () => {}, signal} = {}) {
   const snapshot = new Body(form);
   const files = snapshot.get?.('action') === 'upload' ? (snapshot.getAll?.('file[]') ?? []) : [];
   const split = files.length > 1 && !snapshot.get?.('document_id');
@@ -105,7 +111,7 @@ export function uploadSelectionInBackground(form, onProgress = () => {}, {Reques
       const detail = {index: index + 1, total, name: files[index]?.name ?? ''};
       let acknowledged = false;
       try {
-        last = await uploadInBackground(form, percent => onProgress((index * 100 + percent) / total, detail), {Request, Body, body});
+        last = await uploadInBackground(form, percent => onProgress((index * 100 + percent) / total, detail), {Request, Body, body, signal});
         acknowledged = true;
         completed++;
         try { onSaved(last); }
@@ -113,6 +119,10 @@ export function uploadSelectionInBackground(form, onProgress = () => {}, {Reques
       } catch (error) {
         const prefix = split ? `${completed} von ${total} Dateien bestätigt. Bei „${detail.name}“: ` : '';
         const failure = new Error(prefix + error.message);
+        if(error.name==='AbortError'){
+          failure.cancelled=true;
+          failure.message=`${completed} von ${total} Dateien bestätigt. `+error.message;
+        }
         if (split) { failure.remainingFiles = files.slice(index + (acknowledged ? 1 : 0)); failure.wasBatch = true; }
         else if (acknowledged) failure.remainingFiles = [];
         throw failure; // Never retry an unacknowledged mutation automatically.

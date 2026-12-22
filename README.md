@@ -294,3 +294,5 @@ MVR-Dateihinweise lassen sich über das kleine Warnsymbol ausblenden und wieder 
 ## Lokale Anmeldung
 
 Bei der lokalen Anmeldung kannst du E-Mail-Adresse oder Benutzername verwenden. Einen optionalen lokalen Benutzernamen legst du unter **Profil / Mein Konto** fest (3–64 Zeichen aus a–z, 0–9, Punkt, Bindestrich oder Unterstrich). Bestehende Konten behalten ihre E-Mail-Anmeldung. Der lokale Benutzername ist unabhängig vom Portal-Konto; SSO-Konten melden sich weiterhin über das Produktionsportal an.
+
+Laufende Datei-Uploads lassen sich direkt im Uploadfeld abbrechen. Die aktuelle Übertragung und die restliche Warteschlange stoppen; bereits bestätigte Dateien bleiben erhalten. Bei einer noch nicht bestätigten Datei kann der Server die Speicherung bereits begonnen haben. Der Abbruchhinweis fordert deshalb zur Prüfung der Dateiliste vor einem erneuten Upload auf.
