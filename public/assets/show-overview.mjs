@@ -1,6 +1,6 @@
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=a3dedb834d15';
 import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=8d15fd82f88d';
-import {parseM32} from './m32-scene.mjs?v=02bf10e1c9fc';
+import {parseM32} from './m32-scene.mjs?v=d9914b2d6151';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;

@@ -38,7 +38,7 @@ function sourceSlot(slot,records){
  if(match[1]==='UIN')return 'User In '+index+' (Input-Slot '+slot+')';
  return ({AN:'Local',A:'AES50-A',B:'AES50-B',CARD:'Card',AUX:'Aux'})[match[1]]+' '+index;
 }
-const named=(name,id)=>Boolean(scalar(name).trim())&&!new RegExp('^(?:ch|channel|kanal|kanäle|input|aux|bus|busse|main|matrix|matrizen|mtx|dca|dcas)\\s*0*'+Number(id)+'$','i').test(name.trim());
+const named=(name,id)=>Boolean(scalar(name).trim())&&!new RegExp('^(?:ch|channel|kanal|kanäle|input|aux|mix\\s*bus(?:se)?|bus|busse|main|matrix|matrizen|mtx|dca|dcas)\\s*0*'+Number(id)+'$','i').test(name.trim());
 function mask(value){if(/^%[01]{1,8}$/.test(value??''))return parseInt(value.slice(1),2);const number=numeric(value);return Number.isInteger(number)&&number>=0&&number<=255?number:null;}
 function classifyScene(sections,records){
  const strips=[],assigned=new Map(),fed=new Set();let membershipKnown=false;
@@ -49,7 +49,10 @@ function classifyScene(sections,records){
   const sends=Array.from({length:16},(_,i)=>records.get(path+'/mix/'+String(i+1).padStart(2,'0'))).filter(Boolean);
   const usable=send=>send[0]==='ON'&&(send[3]==='GRP'||level(send[1])!==-Infinity);
   const preamp=records.get(path+'/preamp');
-  const standard=['ch','auxin','fxrtn'].includes(kind)&&!named(config[0],row[0])&&meta.fader===-Infinity&&meta.pan===0&&mix[0]==='ON'&&preamp&&numeric(preamp[0])===0&&preamp[1]==='OFF'&&preamp[2]==='OFF'&&['eq','dyn'].every(key=>records.has(path+'/'+key))&&!edited&&!sends.some(usable)&&mix[4]!=='ON'&&!(groups>0);
+  // AUX returns have only trim/polarity and EQ: no HPF, gate or dynamics block.
+  const auxDefault=kind==='auxin'&&Number(id)<=6&&numeric(config[3])===32+Number(id)&&row[2]==='Aux '+Number(id)&&preamp?.length===2&&numeric(preamp[0])===0&&preamp[1]==='OFF'&&records.get(path+'/eq')?.[0]==='OFF'&&!Array.from({length:4},(_,i)=>records.get(path+'/eq/'+(i+1))).some(band=>band&&(numeric(band[2])!==0||['LCut','HCut'].includes(band[0])));
+  const defaultProcessing=kind==='auxin'?auxDefault:preamp&&numeric(preamp[0])===0&&preamp[1]==='OFF'&&preamp[2]==='OFF'&&['eq','dyn'].every(key=>records.has(path+'/'+key));
+  const standard=['ch','auxin','fxrtn'].includes(kind)&&!named(config[0],row[0])&&meta.fader===-Infinity&&meta.pan===0&&mix[0]==='ON'&&defaultProcessing&&!edited&&!sends.some(usable)&&mix[4]!=='ON'&&!(groups>0);
   strips.push({kind,id,path,config,mix,meta,row,standard,edited,usable});
   if(groups!==null){membershipKnown=true;for(let bit=0;bit<8;bit++)if(groups&(1<<bit)){const dca=String(bit+1);if(!assigned.has(dca))assigned.set(dca,[]);assigned.get(dca).push(row[1]);}}
  }
@@ -89,7 +92,7 @@ export function parseM32(bytes){
     routes.push(`${name} (${db(level(send[1]))} dB${send[3]?', '+scalar(send[3]):''})`);
    }
    const label=kind==='main'?(id==='st'?'LR':'Mono'):String(Number(id));
-   rows.push([label,scalar(config?.[0])||`${title} ${label}`,['ch','auxin'].includes(kind)?sourceSlot(slot,records):'–','–','–',on===undefined?'–':on?'Nein':'Ja',db(fader),routes.join(' · ')||'–']);
+   rows.push([label,scalar(config?.[0])||`${title} ${label}`,kind==='auxin'&&Number(id)>=7&&slot===0?'USB '+(id==='07'?'L':'R'):['ch','auxin'].includes(kind)?sourceSlot(slot,records):'–','–','–',on===undefined?'–':on?'Nein':'Ja',db(fader),routes.join(' · ')||'–']);
    stripData[label]={dynamics:m32Dynamics(records,path,'dyn'),gateSettings:m32Dynamics(records,path,'gate'),eqCurve:m32Eq(records,path),fader,pan:numeric(mix?.[kind==='main'&&id==='st'?2:3]),color:scalar(config?.[2]),trim:numeric(records.get(path+'/preamp')?.[0]),eq:enabled(records.get(path+'/eq')?.[0]),dyn:enabled(records.get(path+'/dyn')?.[0]),gate:enabled(records.get(path+'/gate')?.[0])};
   }
   if(rows.length)sections.push({title,columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows,stripData});

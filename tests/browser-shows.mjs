@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 const requests=[],network=[];
 const files={scn:await readFile(new URL('./fixtures/shows/sample.scn',import.meta.url)),snap:await readFile(new URL('./fixtures/shows/sample.snap',import.meta.url)),shw:await readFile(new URL('./fixtures/shows/sample.shw',import.meta.url)),cws:await readFile(new URL('./fixtures/shows/sample.cws',import.meta.url))};
 files.scn=Buffer.concat([files.scn,Buffer.from('\n/ch/01/eq/1 PEQ 1k97 -3.00 2.0\n/ch/01/eq/4 HShv 10k02 2.00 0.7\n/ch/01/dyn OFF COMP RMS LOG -18.0 4.0 3 2.00 15 20.0 150 POST 7 80 OFF\n/ch/01/dyn/filter ON LC12 1k97\n/ch/01/gate ON GATE -40 60 10 50.2 258 0\n')]);
+let auxFixture='';for(let i=1;i<=8;i++){const id=String(i).padStart(2,'0'),usb=i>=7,name=usb?'USB '+(i===7?'L':'R'):'';auxFixture+=`/auxin/${id}/config "${name}" 55 GN ${usb?0:32+i}\n/auxin/${id}/preamp +0.0 OFF\n/auxin/${id}/eq OFF\n/auxin/${id}/mix ON -oo ON ${usb?(i===7?-100:100):0} OFF -oo\n/auxin/${id}/mix/01 ON -oo 0 POST 0\n/auxin/${id}/grp %00000000 %000000\n`;}
+for(let i=3;i<=12;i++){const id=String(i).padStart(2,'0');auxFixture+=`/bus/${id}/config "MixBus ${i}" 71 CY\n/bus/${id}/mix ON -oo OFF 0 OFF -oo\n/bus/${id}/eq OFF\n/bus/${id}/dyn OFF\n`;}
+files.scn=Buffer.concat([files.scn,Buffer.from(auxFixture)]);
 const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};eqSnapshot.ae_data.ch['1'].dyn={on:true,mdl:'COMP',thr:-10,ratio:3,knee:3,att:50,hld:20,rel:150,gain:2,mix:80,auto:false};eqSnapshot.ae_data.ch['1'].dynsc={type:'OFF',f:1000,q:2,src:'SELF'};eqSnapshot.ae_data.ch['1'].gate={on:false,mdl:'GATE',thr:-40,range:40,ratio:'1:3',gain:0,mix:100,att:10,hld:10,rel:200};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
@@ -116,6 +119,22 @@ try {
       if(processor==='gate'){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await delay(100);}else await click('.dynamics-detail .btn-close');
       assert.ok(await evaluate(`Boolean(document.querySelector('.document-reader.show'))&&!document.querySelector('.dynamics-detail')&&document.activeElement.matches('[data-dynamics-preview]')`),'Closing dynamics preserves the reader and restores focus');
      }
+    }
+    if(kind==='scn'){
+     await click('.show-overview-sections button:nth-child(2)');
+     assert.equal(await evaluate(`document.querySelectorAll('.channel-strip[data-inactive-state=standard]').length`),6,'Untouched AUX returns are grey');
+     assert.equal(await evaluate(`document.querySelectorAll('.channel-strip:not(.channel-strip-inactive)').length`),2,'USB returns remain available');
+     await click('[data-hide-inactive]');
+     assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.channel-strip-name')).map(el=>el.textContent)`),['USB L','USB R'],'Filter hides unused AUX but keeps USB L/R');
+     assert.equal(await evaluate(`document.querySelectorAll('[data-inactive-state=off]').length`),0,'USB return is not labelled source OFF');
+     await click('.show-overview-sections button:nth-child(3)');
+     assert.equal(await evaluate(`document.querySelectorAll('.channel-strip').length`),1,'Unused MixBus 3–12 hide while named Monitor stays');
+     await click('[data-overview-mode=table]');
+     assert.equal(await evaluate(`document.querySelectorAll('.show-overview tbody tr').length`),1,'Table agrees with filtered strips');
+     await click('[data-hide-inactive]');
+     assert.equal(await evaluate(`document.querySelectorAll('.show-overview tr.table-secondary').length`),10,'Unused bus rows are consistently grey in table');
+     await click('[data-overview-mode=strips]');
+     await click('.show-overview-sections button:first-child');
     }
     assert.equal(await evaluate(`document.querySelector('[data-overview-mode=${['snap','scn'].includes(kind)?'strips':'cards'}]').getAttribute('aria-pressed')`),'true','Cards are the default view');
     assert.ok(await evaluate(`document.querySelectorAll('.show-overview-metric').length>0`),'Compact summary metrics are visible');

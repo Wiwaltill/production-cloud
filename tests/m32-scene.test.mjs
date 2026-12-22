@@ -35,3 +35,27 @@ test('M32 default inputs, empty groups and DCA membership support the inactive f
  const assigned=parseM32(encode(text.replace('%00000000 %000000','%00000001 %000000')));assert.equal(assigned.sections.find(section=>section.title==='DCAs').stripData['1'].inactiveReason,'');assert.equal(assigned.sections[0].stripData['1'].inactiveReason,'');
  const named=parseM32(encode(text.replace('/ch/01/config ""','/ch/01/config "Vocal"')));assert.equal(named.sections[0].stripData['1'].inactiveReason,'');
 });
+
+function auxFixture(id=1,slot=32+id){const n=String(id).padStart(2,'0');return `#4.0# "Aux test"\n/config/routing REC\n/config/routing/IN AN1-8 AN9-16 AN17-24 AN25-32 AUX1-4\n/auxin/${n}/config "" 55 GN ${slot}\n/auxin/${n}/preamp +0.0 OFF\n/auxin/${n}/eq OFF\n/auxin/${n}/eq/1 PEQ 124.7 +0.00 2.0\n/auxin/${n}/mix ON -oo ON 0 OFF -oo\n/auxin/${n}/mix/01 ON -oo 0 POST 0\n/auxin/${n}/mix/02 ON -oo\n/auxin/${n}/grp %00000000 %000000\n`;}
+test('native AUX 1–6 defaults need neither HPF nor nonexistent dynamics to be unused',()=>{
+ for(let id=1;id<=6;id++){
+  const view=parseM32(encode(auxFixture(id))),section=view.sections[0];assert.equal(section.rows[0][2],'Aux '+id);assert.equal(section.stripData[id].inactiveReason,'Standard');
+ }
+ for(const source of [auxFixture().replace('/eq OFF','/eq ON'),auxFixture().replace('"" 55','"Playback" 55'),auxFixture().replace('ON -oo ON','ON -10 ON'),auxFixture().replace('ON -oo 0 POST','ON -6 0 POST'),auxFixture().replace('PEQ 124.7 +0.00','PEQ 124.7 +3.00'),auxFixture().replace('/preamp +0.0 OFF','/preamp +0.0 ON'),auxFixture().replace('%00000000','%00000001'),auxFixture(1,1)])assert.equal(parseM32(encode(source)).sections[0].stripData[1].inactiveReason,'');
+ const partial=auxFixture().replace('/auxin/01/preamp +0.0 OFF\n','');assert.equal(parseM32(encode(partial)).sections[0].stripData[1].inactiveReason,'');
+});
+test('AUX 7/8 USB returns with source zero stay available and keep real mute and remaps',()=>{
+ for(const [id,channel] of [[7,'L'],[8,'R']]){
+  const view=parseM32(encode(auxFixture(id,0))),section=view.sections[0];assert.equal(section.rows[0][2],'USB '+channel);assert.equal(section.stripData[id].inactiveReason,'');
+  const muted=parseM32(encode(auxFixture(id,0).replace('/mix ON -oo ON','/mix OFF -oo ON')));assert.equal(muted.sections[0].rows[0][5],'Ja');assert.equal(muted.sections[0].stripData[id].inactiveReason,'');
+  assert.equal(parseM32(encode(auxFixture(id,49))).sections[0].rows[0][2],'Bus 1');
+ }
+ assert.equal(parseM32(encode(auxFixture(1,0))).sections[0].stripData[1].inactiveReason,'OFF');
+ assert.equal(parseM32(encode(auxFixture(1,39))).sections[0].rows[0][2],'USB L');
+});
+test('MixBus 3–12 names are generic; real input feeds, processing and custom names preserve buses',()=>{
+ const bus=(name,extra='')=>`#4.0# "Bus test"\n/bus/03/config "${name}" 71 CY\n/bus/03/mix ON -oo OFF 0 OFF -oo\n/bus/03/eq OFF\n/bus/03/dyn OFF\n${extra}`;
+ for(const name of ['MixBus 3','Mix Bus 3','Bus 3','Busse 3'])assert.equal(parseM32(encode(bus(name))).sections[0].stripData[3].inactiveReason,'Unbelegt');
+ for(const source of [bus('Monitor'),bus('MixBus 3').replace('/eq OFF','/eq ON'),bus('MixBus 3','/ch/01/config "Vocal" 1 RD 1\n/ch/01/mix ON -6 ON 0 OFF -oo\n/ch/01/mix/03 ON -12 0 POST 0\n'),bus('MixBus 3','/ch/01/config "Vocal" 1 RD 1\n/ch/01/mix ON -6 ON 0 OFF -oo\n/ch/01/mix/03 ON -oo 0 GRP 0\n')])assert.equal(parseM32(encode(source)).sections.find(s=>s.title==='Busse').stripData[3].inactiveReason,'');
+ assert.equal(parseM32(encode(bus('MixBus 3','/ch/01/config "Vocal" 1 RD 1\n/ch/01/mix/03 ON -oo 0 POST 0\n'))).sections.find(s=>s.title==='Busse').stripData[3].inactiveReason,'Unbelegt');
+});
