@@ -1,7 +1,7 @@
-import './document-thumbnails.mjs?v=591c4f1e77a3';
+import './document-thumbnails.mjs?v=454694a77513';
 import {bindAppDialogs} from './app-dialogs.mjs?v=92dd7cf06d5c';
 import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';
-import './document-reader.mjs?v=d8abb8d8220b';
+import './document-reader.mjs?v=068d7dd1a597';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=4419c4bebba5';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';

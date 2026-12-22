@@ -40,29 +40,67 @@ function sourceSlot(slot,records){
 }
 const named=(name,id)=>Boolean(scalar(name).trim())&&!new RegExp('^(?:ch|channel|kanal|kanäle|input|aux|mix\\s*bus(?:se)?|bus|busse|main|matrix|matrizen|mtx|dca|dcas)\\s*0*'+Number(id)+'$','i').test(name.trim());
 function mask(value){if(/^%[01]{1,8}$/.test(value??''))return parseInt(value.slice(1),2);const number=numeric(value);return Number.isInteger(number)&&number>=0&&number<=255?number:null;}
+function sceneSend(records,path,target){
+ const send=records.get(path+'/mix/'+String(target).padStart(2,'0'));
+ // Even sends inherit the tap mode from the odd partner in native SCN files.
+ if(send&&target%2===0&&send[3]===undefined)return [send[0],send[1],send[2],records.get(path+'/mix/'+String(target-1).padStart(2,'0'))?.[3]];
+ return send;
+}
+// Rack effects whose returns depend on their configured input signal.
+const returnEffectTypes=new Set('HALL AMBI RPLT ROOM CHAM PLAT VREV VRM GATE RVRS DLY 3TAP 4TAP CRS FLNG PHAS DIMC FILT ROTA PAN SUB D/RV CR/R FL/R D/CR D/FL MODD GEQ2 GEQ TEQ2 TEQ DES2 DES P1A P1A2 PQ5 PQS PQ5S WAVD LIM CMB CMB2 FAC FAC1M FAC2 LEC LEC2 ULC ULC2 ENH2 ENH EXC2 EXC IMG EDI SON AMP2 AMP DRV2 DRV PIT2 PIT'.split(' '));
+function classifyFxReturns(strips,records,fed){
+ const coverage=new Map(),idleSlots=new Map();
+ const busKnown=bus=>{
+  if(coverage.has(bus))return coverage.get(bus);
+  const target=String(bus).padStart(2,'0');let complete=records.has('/bus/'+target+'/config')&&records.has('/bus/'+target+'/mix');
+  // Missing strips/sends may be omitted snippet data, not proof of an empty bus.
+  for(const [kind,count] of [['ch',32],['auxin',8],['fxrtn',8]])for(let i=1;i<=count&&complete;i++){
+   const path='/'+kind+'/'+String(i).padStart(2,'0'),mix=records.get(path+'/mix'),send=sceneSend(records,path,bus);
+   complete=records.has(path+'/config')&&mix?.length>=6&&['ON','OFF'].includes(mix[0])&&send?.length>=2&&['ON','OFF'].includes(send[0])&&level(send[1])!==null&&['IN/LC','<-EQ','EQ->','PRE','POST','GRP'].includes(send[3]);
+  }
+  coverage.set(bus,Boolean(complete));return Boolean(complete);
+ };
+ const slotIdle=slot=>{
+  if(idleSlots.has(slot))return idleSlots.get(slot);
+  const base='/fx/'+slot,type=records.get(base+'/type')?.[0]??records.get(base)?.[0],source=records.get(base+'/source');
+  const idle=returnEffectTypes.has(type)&&source?.length===2&&source.every(value=>{const match=/^MIX(\d+)$/.exec(value),bus=match?Number(match[1]):0;return bus>=1&&bus<=16&&busKnown(bus)&&!fed.has('bus:'+String(bus).padStart(2,'0'));});
+  idleSlots.set(slot,Boolean(idle));return Boolean(idle);
+ };
+ for(const strip of strips){
+  if(strip.kind!=='fxrtn')continue;
+  const {id,path,config,mix,meta,groups,edited,usable}=strip,n=Number(id),name=scalar(config[0]).trim();
+  const generic=!name||new RegExp('^FX\\s*'+Math.ceil(n/2)+'\\s*'+(n%2?'L':'R')+'$','i').test(name)||new RegExp('^FX[- ]?(?:Returns?|Rtn)\\s*0*'+n+'$','i').test(name);
+  const flatEq=records.get(path+'/eq')?.[0]==='OFF'&&Array.from({length:4},(_,i)=>records.get(path+'/eq/'+(i+1))).every(band=>band&&['PEQ','LShv','HShv'].includes(band[0])&&numeric(band[2])===0);
+  const defaultReturn=generic&&[0,-Infinity].includes(meta.fader)&&meta.pan===(n%2?-100:100)&&mix[0]==='ON'&&mix[2]==='ON'&&mix[4]==='OFF'&&level(mix[5])===-Infinity&&flatEq&&!edited&&groups===0&&!Array.from({length:16},(_,i)=>sceneSend(records,path,i+1)).some(send=>send&&usable(send));
+  strip.fxUnused=Boolean(defaultReturn&&slotIdle(Math.ceil(n/2)));
+ }
+}
 function classifyScene(sections,records){
  const strips=[],assigned=new Map(),fed=new Set();let membershipKnown=false;
  for(const section of sections)for(const row of section.rows){
   const kind=({'Kanäle':'ch','Aux-Kanäle':'auxin','FX-Returns':'fxrtn','Busse':'bus','Matrizen':'mtx','Main':'main','DCAs':'dca'})[section.title];
   const id=kind==='main'?(row[0]==='LR'?'st':'m'):kind==='dca'?row[0]:row[0].padStart(2,'0'),path='/'+kind+'/'+id,config=records.get(path+'/config')??[],mix=records.get(kind==='dca'?path:path+'/mix')??[],meta=section.stripData[row[0]],groups=mask(records.get(path+'/grp/dca')?.[0]??records.get(path+'/grp')?.[0]);
   const edited=['eq','dyn','gate','insert'].some(key=>records.get(path+'/'+key)?.[0]==='ON');
-  const sends=Array.from({length:16},(_,i)=>records.get(path+'/mix/'+String(i+1).padStart(2,'0'))).filter(Boolean);
+  const sends=Array.from({length:16},(_,i)=>sceneSend(records,path,i+1)).filter(Boolean);
   const usable=send=>send[0]==='ON'&&(send[3]==='GRP'||level(send[1])!==-Infinity);
   const preamp=records.get(path+'/preamp');
   // AUX returns have only trim/polarity and EQ: no HPF, gate or dynamics block.
   const auxDefault=kind==='auxin'&&Number(id)<=6&&numeric(config[3])===32+Number(id)&&row[2]==='Aux '+Number(id)&&preamp?.length===2&&numeric(preamp[0])===0&&preamp[1]==='OFF'&&records.get(path+'/eq')?.[0]==='OFF'&&!Array.from({length:4},(_,i)=>records.get(path+'/eq/'+(i+1))).some(band=>band&&(numeric(band[2])!==0||['LCut','HCut'].includes(band[0])));
   const defaultProcessing=kind==='auxin'?auxDefault:preamp&&numeric(preamp[0])===0&&preamp[1]==='OFF'&&preamp[2]==='OFF'&&['eq','dyn'].every(key=>records.has(path+'/'+key));
   const standard=['ch','auxin','fxrtn'].includes(kind)&&!named(config[0],row[0])&&meta.fader===-Infinity&&meta.pan===0&&mix[0]==='ON'&&defaultProcessing&&!edited&&!sends.some(usable)&&mix[4]!=='ON'&&!(groups>0);
-  strips.push({kind,id,path,config,mix,meta,row,standard,edited,usable});
+  strips.push({kind,id,path,config,mix,meta,row,standard,edited,usable,groups});
   if(groups!==null){membershipKnown=true;for(let bit=0;bit<8;bit++)if(groups&(1<<bit)){const dca=String(bit+1);if(!assigned.has(dca))assigned.set(dca,[]);assigned.get(dca).push(row[1]);}}
  }
+ const collectFeeds=()=>{fed.clear();
  for(const strip of strips){
-  const {kind,path,mix,standard,usable,meta}=strip;if(standard||['ch','auxin'].includes(kind)&&strip.row[2]==='OFF')continue;
+  const {kind,path,mix,standard,usable,meta}=strip;if(standard||strip.fxUnused||['ch','auxin'].includes(kind)&&strip.row[2]==='OFF')continue;
   if(['ch','auxin','fxrtn','bus'].includes(kind)){if(mix[2]==='ON')fed.add('main:st');if(mix[4]==='ON')fed.add('main:m');}
-  if(kind!=='dca'&&kind!=='mtx')for(let target=1;target<=(['bus','main'].includes(kind)?6:16);target++)if(usable(records.get(path+'/mix/'+String(target).padStart(2,'0'))??[]))fed.add((['bus','main'].includes(kind)?'mtx:':'bus:')+String(target).padStart(2,'0'));
+  if(kind!=='dca'&&kind!=='mtx')for(let target=1;target<=(['bus','main'].includes(kind)?6:16);target++)if(usable(sceneSend(records,path,target)??[]))fed.add((['bus','main'].includes(kind)?'mtx:':'bus:')+String(target).padStart(2,'0'));
  }
- for(const {kind,id,config,meta,row,standard,edited} of strips){
-  meta.inactiveReason=['ch','auxin'].includes(kind)&&row[2]==='OFF'?'OFF':standard?'Standard':'';
+ };
+ collectFeeds();classifyFxReturns(strips,records,fed);collectFeeds();
+ for(const {kind,id,config,meta,row,standard,edited,fxUnused} of strips){
+  meta.inactiveReason=fxUnused?'Unbelegt':['ch','auxin'].includes(kind)&&row[2]==='OFF'?'OFF':standard?'Standard':'';
   if(kind==='dca'){meta.members=assigned.get(id)??[];if(membershipKnown&&!meta.members.length)meta.inactiveReason='Unbelegt';}
   else if(['bus','mtx','main'].includes(kind)&&!named(config[0],row[0])&&!edited&&!fed.has(kind+':'+id))meta.inactiveReason='Unbelegt';
  }

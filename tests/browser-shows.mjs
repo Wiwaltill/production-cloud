@@ -1,3 +1,4 @@
+import {m32FxFixture} from './helpers/m32-fx-fixture.mjs';
 import {createServer} from 'node:http';
 import {readFile,mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
@@ -12,13 +13,14 @@ let auxFixture='';for(let i=1;i<=8;i++){const id=String(i).padStart(2,'0'),usb=i
 for(let i=3;i<=12;i++){const id=String(i).padStart(2,'0');auxFixture+=`/bus/${id}/config "MixBus ${i}" 71 CY\n/bus/${id}/mix ON -oo OFF 0 OFF -oo\n/bus/${id}/eq OFF\n/bus/${id}/dyn OFF\n`;}
 files.scn=Buffer.concat([files.scn,Buffer.from(auxFixture)]);
 const eqSnapshot=JSON.parse(files.snap);eqSnapshot.ae_data.ch['1'].eq={on:true,mdl:'STD','1f':1000,'1g':6,'1q':2};eqSnapshot.ae_data.ch['2'].eq={on:false,mdl:'STD','1f':800,'1g':-3,'1q':1};eqSnapshot.ae_data.ch['1'].dyn={on:true,mdl:'COMP',thr:-10,ratio:3,knee:3,att:50,hld:20,rel:150,gain:2,mix:80,auto:false};eqSnapshot.ae_data.ch['1'].dynsc={type:'OFF',f:1000,q:2,src:'SELF'};eqSnapshot.ae_data.ch['1'].gate={on:false,mdl:'GATE',thr:-40,range:40,ratio:'1:3',gain:0,mix:100,att:10,hld:10,rel:200};files.snap=Buffer.from(JSON.stringify(eqSnapshot));
+files.fx=Buffer.from(m32FxFixture().replace('/ch/01/mix/15 ON -oo 0 POST 0','/ch/01/mix/15 ON -12 0 POST 0').replace('/fxrtn/07/config \"\"','/fxrtn/07/config \"Custom return\"'));
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
  if(url.pathname.startsWith('/show.')){res.setHeader('Content-Type','application/octet-stream');res.end(files[url.pathname.slice(6)]||'invalid');return;}
  res.setHeader('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self';img-src 'self' data:;connect-src 'self';object-src 'none';base-uri 'none'");
  const thumb=(kind,format)=>`<a id="${kind}" class="document-preview-thumbnail ratio ratio-16x9" data-document-thumb data-document-size="${files[kind].length}" data-read-preview="${format}" href="/show.${kind}"><div data-document-thumb-content></div><span data-document-thumb-fallback>${format}</span></a>`;
- res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row"><div class="col-4">'+thumb('scn','m32')+'</div><div class="col-4">'+thumb('snap','wing')+'</div><div class="col-4">'+thumb('shw','wwb')+'</div><div class="col-4">'+thumb('cws','wwb')+'</div></div><a id="bad" data-read-preview="wwb" href="/show.bad">Invalid file</a></main>');
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row"><div class="col-4">'+thumb('scn','m32')+'</div><div class="col-4">'+thumb('snap','wing')+'</div><div class="col-4">'+thumb('shw','wwb')+'</div><div class="col-4">'+thumb('cws','wwb')+'</div></div><a id="fx-return-test" data-read-preview="m32" href="/show.fx">FX Returns</a><a id="bad" data-read-preview="wwb" href="/show.bad">Invalid file</a></main>');
  }catch(error){res.statusCode=500;res.end(error.message);}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const profile=await mkdtemp(join(tmpdir(),'pc-bootstrap-browser-'));
@@ -151,6 +153,18 @@ try {
     await click('.reading-close');await delay(350);
     assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0,'Closing releases overview contents');
    }
+   await click('#fx-return-test');await delay(550);
+   await click('.show-overview-sections button:nth-child(3)');
+   assert.equal(await evaluate(`document.querySelectorAll('.channel-strip[data-inactive-state=unused]').length`),5,'Unfed default FX returns are grey even at native 0 dB');
+   await click('[data-hide-inactive]');
+   assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.channel-strip-name')).map(el=>el.textContent)`),['FX-Returns 5','FX-Returns 6','Custom return'],'Filter preserves the fed stereo pair and custom return');
+   await click('[data-overview-mode=table]');
+   assert.equal(await evaluate(`document.querySelectorAll('.show-overview tbody tr').length`),3,'FX table matches filtered strips');
+   await click('[data-hide-inactive]');
+   assert.equal(await evaluate(`document.querySelectorAll('.show-overview tr.table-secondary').length`),5,'FX grey states remain consistent in table');
+   await click('[data-overview-mode=strips]');
+   assert.equal(await evaluate(`document.querySelectorAll('.channel-strip').length`),8,'All FX returns can be restored');
+   await click('.reading-close');await delay(350);
   }
   const checks=await evaluate(`(async()=>{const {parseWorkbench,parseWing,showOverview}=await import('/assets/show-overview.mjs');const encode=text=>new TextEncoder().encode(text);const malformed=['<show>','<html/>','<!DOCTYPE show [<!ENTITY x SYSTEM "https://evil.invalid">]><show/>'];let rejected=0;for(const value of malformed){try{parseWorkbench(encode(value));}catch{rejected++;}}const source=await(await fetch('/show.cws')).text();const mhz=parseWorkbench(encode(source.replace('units="khz"','units="mhz"').replace('475025','475.025'))).sections[0].rows[0][5];const model=parseWorkbench(encode(source));const div=document.createElement('div'),select=document.createElement('select'),prev=document.createElement('button'),next=document.createElement('button'),page=document.createElement('span');model.sections[0].rows=Array.from({length:105},()=>model.sections[0].rows[0]);const control=new AbortController();showOverview(model,div,{select,prev,next,page},control.signal);const first=div.querySelectorAll('.show-overview-entry').length;next.click();const second=div.querySelectorAll('.show-overview-entry').length;control.abort();return {rejected,mhz,first,second};})()`);
   assert.deepEqual(checks,{rejected:3,mhz:'475,025',first:100,second:5},'XML validation, explicit units and pagination');

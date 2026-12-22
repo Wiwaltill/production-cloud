@@ -100,3 +100,12 @@ Für unbenutzte AUX 1–6 wird das eigene Kanalformat geprüft: zweifeldiger Pre
 Die USB-Wiedergaberückwege AUX 7/8 werden bei Quellwert `0` in den unterstützten SCN-Exporten als USB L/R angezeigt und nicht als Quelle OFF ausgegraut. Ausdrücklich eingetragene andere Quellen und der gespeicherte Mute-Zustand bleiben erhalten. USB-Verfügbarkeit bedeutet keine Aussage über aktuell laufende Wiedergabe. Quelle `0` in regulären Kanälen oder AUX 1–6 bleibt OFF.
 
 `MixBus N` und `Mix Bus N` gelten wie `Bus N` als generische Namen. Ohne nutzbare Eingangssends oder aktivierte Bearbeitung werden solche Busse als unbelegt markiert. Sends mit Pegel −∞ zählen außerhalb des GRP-Modus nicht als Belegung. Eigene Busnamen sowie nutzbare Sends oder aktivierte Bearbeitung bleiben geschützt. Die Darstellung und der Filter stimmen zwischen Strips und Tabelle überein.
+
+
+### Unbelegte M32-FX-Returns
+
+FX-Returns werden als unbelegt ausgegraut und über denselben Schalter wie die übrigen Strips ausgeblendet. Die Erkennung verlangt ein vollständig lesbares Send-Routing aller 32 Kanäle, acht AUX- und acht FX-Returns zu den betreffenden Quellbussen. Beide Eingänge des zugehörigen bekannten FX-Slots müssen auf nachweislich ungespeiste `MIX1`–`MIX16` zeigen. Ein gespeister Eingang schützt beide Stereo-Returns. Benannte Quellbusse oder deren Masterfader allein gelten nicht als Eingangssignal.
+
+Der Return selbst muss unverändert aussehen: leerer/generischer Name, Fader 0 dB oder −∞, normaler Stereo-Pan (links/rechts), ausgeschalteter flacher vierbandiger EQ, Main-LR-Standardzuweisung, keine DCA-Zuordnung und keine nutzbaren eigenen Sends. Dafür werden keine bei FX-Returns nicht vorhandenen Preamp- oder Dynamics-Felder vorausgesetzt. Eigene Namen, veränderte Bearbeitung oder Pegel/Pan und Zuweisungen bleiben sichtbar. Fehlende Daten, unbekannte Effektmodelle sowie Insert- oder Main/Center-Quellen bleiben vorsichtshalber sichtbar. Es handelt sich um eine Prüfung der gespeicherten Konfiguration, keine Live-Audiomessung.
+
+Native FX-Typen und das Quellbusformat sind im [X32/M32-OSC-Protokoll, Effects](https://x32ram.com/wp-content/uploads/download-files/X32-OSC.pdf#page=41) beschrieben. Beim Bewerten von Sends wird der Tap-Modus gerader Wege vom ungeraden Partner übernommen; GRP-Zuweisungen werden daher auf beiden Seiten erhalten. Leere Returns erzeugen keine künstliche Main-Belegung. Kleine/große Vorschau, EQs und Quelldateien bleiben erhalten; Strips, Tabelle und Ausblendfilter nutzen denselben Status.
