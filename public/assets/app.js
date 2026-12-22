@@ -168,12 +168,19 @@ async function uploadDocumentForm(form) {
   const message = feedback.querySelector('[data-upload-message]');
   const progress = feedback.querySelector('[data-upload-progress]');
   const cancel = feedback.querySelector('[data-upload-cancel]');
+  const top = section.querySelector('[data-upload-top]');
+  const topMessage = top?.querySelector('[data-upload-top-message]');
+  const topProgress = top?.querySelector('[data-upload-top-progress]');
+  const topCancel = top?.querySelector('[data-upload-top-cancel]');
   const controller = new AbortController();
-  if(cancel){cancel.hidden=deleting;cancel.onclick=()=>{cancel.disabled=true;controller.abort();};}
+  const abortUpload = () => { if(cancel)cancel.disabled=true;if(topCancel)topCancel.disabled=true;controller.abort(); };
+  if(top){top.hidden=deleting;topCancel.disabled=false;topCancel.onclick=abortUpload;}
+  const setMessage = text => { message.textContent=text;if(topMessage)topMessage.textContent=text; };
+  if(cancel){cancel.hidden=deleting;cancel.onclick=abortUpload;}
 
-  const setProgress = percent => { progress.setAttribute('aria-valuenow', String(Math.round(percent))); progress.querySelector('.progress-bar').style.width = percent + '%'; };
+  const setProgress = percent => { for(const bar of [progress,topProgress].filter(Boolean)){bar.setAttribute('aria-valuenow', String(Math.round(percent)));bar.querySelector('.progress-bar').style.width = percent + '%';} };
   feedback.hidden = false; feedback.classList.remove('alert-danger'); feedback.classList.add('alert-info');
-  message.textContent = deleting ? 'Wird gelöscht …' : 'Wird hochgeladen …'; progress.hidden = deleting; setProgress(0);
+  setMessage(deleting ? 'Wird gelöscht …' : 'Wird hochgeladen …'); progress.hidden = deleting; setProgress(0);
   zone.dataset.uploading = 'true'; zone.setAttribute('aria-busy', 'true');
   const controls = new Map();
   const lockControls = () => {
@@ -187,7 +194,7 @@ async function uploadDocumentForm(form) {
     const upload = uploadSelectionInBackground(form, (percent, detail) => {
       if (deleting) return;
       setProgress(percent);
-      message.textContent = detail.total > 1 ? `Datei ${detail.index} von ${detail.total}: ${detail.name} · ${Math.round(percent)} %` : (percent < 100 ? `Wird hochgeladen … ${Math.round(percent)} %` : 'Übertragen. Datei wird gespeichert …');
+      setMessage(detail.total > 1 ? `Datei ${detail.index} von ${detail.total}: ${detail.name} · ${Math.round(percent)} %` : (percent < 100 ? `Wird hochgeladen … ${Math.round(percent)} %` : 'Übertragen. Datei wird gespeichert …'));
     }, {signal: controller.signal, onSaved: result => {
       applyUploadedDocuments(section, result);
       bindDropZones(section);
@@ -221,6 +228,7 @@ async function uploadDocumentForm(form) {
     }
     if (zone.contains(form)) zone.open = true;
   } finally {
+    if(top){top.hidden=true;topMessage.textContent='';topCancel.onclick=null;}
     progress.hidden = true;
     if(cancel){cancel.hidden=true;cancel.onclick=null;}
     controls.forEach((disabled, control) => { control.disabled = disabled; });
