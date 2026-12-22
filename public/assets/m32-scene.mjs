@@ -1,4 +1,4 @@
-import {m32Dynamics} from './dynamics-preview.mjs?v=b7e4244be4d6';
+import {m32Dynamics} from './dynamics-preview.mjs?v=f770ac234c7d';
 import {m32Eq} from './eq-curve.mjs?v=8d15fd82f88d';
 // Read-only M32/X32 SCN exports. See docs/show-previews.md for format references.
 const scalar=value=>typeof value==='string'?value.slice(0,1000):'';
