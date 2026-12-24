@@ -144,6 +144,14 @@ sich über dieselbe geschützte Downloadroute und im selben Vorschaufenster wie
 WING und M32, einschließlich lokaler Miniaturvorschau, Suche, Tabellenansicht
 und Channel-Strips. Es werden keine Dateien an Konvertierungsdienste gesendet.
 
+Die automatische Yamaha-Kachelvorschau liest nur die ersten sechs Kanalzeilen
+des aktuellen Stands (ohne Szenenauswertung, EQ- oder Dynamikbänke). Auswertung
+und vollständige Lesevorschau laufen in einem lokalen Modul-Web-Worker, damit
+Dateiklicks und die Seite während des Ladens bedienbar bleiben. Schließen oder
+Entfernen einer Datei beendet den zugehörigen Worker; automatische Kacheln haben
+15 Sekunden, geöffnete Vorschauen 60 Sekunden Zeitlimit. Dateien verlassen die
+Instanz dabei nicht. Die vollständige Vorschau behält alle Szenen und DSP-Werte.
+
 ### Verlässlich dargestellter Umfang
 
 - DM7: Kanalnummern, Namen, gespeicherte Farben, Kanal-On/Mute und

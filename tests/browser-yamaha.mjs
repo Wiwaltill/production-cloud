@@ -30,14 +30,16 @@ try{
  const evaluate=async expression=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
  const wait=async expression=>{for(let i=0;i<200;i++){if(await evaluate(expression))return;await delay(30);}assert.fail('Timed out: '+expression);};
  const origin='http://127.0.0.1:'+server.address().port;
- await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Page.navigate',{url:origin});await wait(`document.querySelectorAll('[data-thumb-ready=true]').length>=2`);
+ await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.yamahaMaxGap=0;let previous=performance.now();setInterval(()=>{const now=performance.now();window.yamahaMaxGap=Math.max(window.yamahaMaxGap,now-previous);previous=now;},20);`});await send('Page.navigate',{url:origin});await wait(`document.querySelectorAll('[data-thumb-ready=true]').length>=2`);
  assert.ok(await evaluate(`document.querySelector('#file-0').textContent.includes('Lead <Voice>')`),'DM7 thumbnail escapes native channel names');
+ if(files.some(file=>file.local)){await wait(`document.querySelectorAll('[data-thumb-ready=true]').length===${files.length}`);assert.ok(await evaluate(`window.yamahaMaxGap<1000`),'Automatic Yamaha thumbnails leave the main thread responsive');}
  for(const width of [1280,390,320]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
   for(let i=0;i<files.length;i++){
    if(files[i].local&&width!==390)continue;
-   await evaluate(`document.querySelector('#file-${i}').click()`);await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);await delay(350);
+   await evaluate(`window.yamahaMaxGap=0;document.querySelector('#file-${i}').click()`);await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);await delay(350);
    assert.ok(await evaluate(`document.querySelector('[data-reader-stage]').textContent.includes('Yamaha')`));
+   assert.ok(await evaluate(`window.yamahaMaxGap<1500`),'Yamaha loading must not freeze the UI thread');
    assert.ok(await evaluate(`document.querySelectorAll('.channel-strip .channel-fader').length>0`),'Verified stored faders are visible');
    assert.ok(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length>0`),'Yamaha dynamics are available');
    if(files[i].format==='clf'){assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-pan]')!==null&&document.querySelector('.channel-strip [data-yamaha-eq]')!==null`),'Verified CL/QL Pan and EQ are available');assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-input-flag=polarity]').length`),0,'Unverified CL/QL polarity stays absent');}
@@ -120,7 +122,9 @@ try{
    await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0);
   }
  }
+ assert.equal(await evaluate(`(async()=>{const {readYamahaAsync}=await import('/assets/yamaha-loader.mjs');const controller=new AbortController();const data=new Uint8Array(await(await fetch('/file/0')).arrayBuffer());const pending=readYamahaAsync(data,'dm7',controller.signal);controller.abort();try{await pending;return 'unexpected';}catch(error){return error.name;}})()`),'AbortError','Pending Yamaha workers can be cancelled without blocking the page');
  await evaluate(`document.querySelector('#bad').click()`);await wait(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`);
+ assert.ok(network.some(url=>url.includes('/yamaha-worker.mjs')),'Yamaha parsing uses a local worker');
  assert.deepEqual(errors,[]);assert.ok(network.filter(url=>/^https?:/.test(url)).every(url=>new URL(url).origin===origin),'No files leave the local instance');
  console.log('PASS Yamaha: protected reader, thumbnails, channel strips, snapshots, known-only values, table mode, mobile, dark mode and bounded errors ('+files.length+' files).');
 }finally{clearTimeout(timer);ws?.close();child.kill();await new Promise(resolve=>server.close(resolve));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
