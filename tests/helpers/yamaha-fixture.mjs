@@ -36,6 +36,10 @@ export function yamahaClfFixture(){
  for(let block=0;block<2;block++){
   const body=Buffer.alloc(0x9a1c),h=Buffer.alloc(20);text(body,0,'Synthetic '+(block+1),16);body.writeUInt16BE(7,16);body.writeUInt16BE(766,2586);body.writeUInt16BE(276,2586+32);body[1377]=41;body[1373]=1;body[2382]=1;
   for(let i=0;i<88;i++){const name=Buffer.alloc(8);text(name,0,i===0?(block?'Evening':'Lead Mic'):'Input '+(i+1),8);const at=0x7238+i*4;name.copy(body,at,0,4);name.copy(body,at+384,4,8);body[0x712b+i]=i<4?0x41+i:i===4?0x49:0;}
+  body.fill(255,6920,6932);
+  for(let slot=0;slot<96;slot++)for(let band=0;band<4;band++){const at=7160+396*band;body[at+slot]=23;body[at+96+slot]=[36,72,96,112][band];}
+  body.writeInt8(-21,2490);body[7556]=10;body[7652]=56;body.writeInt16BE(-45,7748);
+  body[38285]=0;body[6933]=1;body[38381]=34;
   h.writeUInt32LE(0x6cff);h.writeUInt32LE(20,4);text(h,8,'MEMAPI',8);h.writeUInt32LE(body.length,16);blocks.push(Buffer.concat([h,body]));
  }
  return Buffer.concat([header,...blocks]);

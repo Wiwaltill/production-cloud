@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {yamahaDm7Fixture,yamahaClfFixture} from './helpers/yamaha-fixture.mjs';
 const files=[{format:'dm7',bytes:yamahaDm7Fixture()},{format:'clf',bytes:yamahaClfFixture()}];
 if(process.env.YAMAHA_FILE_DIR)for(const name of await readdir(process.env.YAMAHA_FILE_DIR)){if(/\.(dm7f|clf)$/i.test(name))files.push({format:/\.clf$/i.test(name)?'clf':'dm7',bytes:await readFile(join(process.env.YAMAHA_FILE_DIR,name)),local:true});}
+for(const path of JSON.parse(process.env.YAMAHA_EXTRA_FILES||'[]'))files.push({format:/\.clf$/i.test(path)?'clf':'dm7',bytes:await readFile(path),local:true});
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',/\.(mjs|js)$/.test(url.pathname)?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
@@ -39,7 +40,7 @@ try{
    assert.ok(await evaluate(`document.querySelector('[data-reader-stage]').textContent.includes('Yamaha')`));
    assert.ok(await evaluate(`document.querySelectorAll('.channel-strip .channel-fader').length>0`),'Verified stored faders are visible');
    assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length`),0,'Unverified dynamics stay absent');
-   if(files[i].format==='clf')assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-channel-pan],.channel-strip [data-yamaha-eq],.channel-strip [data-input-flag=polarity]').length`),0,'Unverified CL/QL pan, EQ and polarity stay absent');
+   if(files[i].format==='clf'){assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-pan]')!==null&&document.querySelector('.channel-strip [data-yamaha-eq]')!==null`),'Verified CL/QL Pan and EQ are available');assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-input-flag=polarity]').length`),0,'Unverified CL/QL polarity stays absent');}
    if(i===0){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>');assert.equal(await evaluate(`document.querySelector('.channel-strip [data-input-flag=polarity]').dataset.state`),'an');}
    if(i===1){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead Mic');assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-gain]').textContent.includes('+35 dB')`),'CLF local preamp is read from the patched port');}
    if(i===0){
@@ -50,6 +51,15 @@ try{
     await evaluate(`(()=>{const s=document.querySelector('[data-yamaha-bank]');s.value='0';s.dispatchEvent(new Event('change'));})()`);
     assert.ok(await evaluate(`document.querySelector('.eq-detail svg')!==null`),'Confirmed complete EQ has a larger approximation');
     await evaluate(`document.querySelector('.eq-detail .btn-close').click()`);await delay(350);
+   }
+   if(i===1){
+    assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-pan]').textContent.includes('Pan L21')`));
+    await evaluate(`document.querySelector('[data-yamaha-eq]').click()`);await wait(`Boolean(document.querySelector('.eq-detail[open]'))`);
+    assert.ok(await evaluate(`document.querySelector('.eq-detail').textContent.includes('-4,5')&&document.querySelector('.eq-detail').textContent.includes('400')`),'QL EQ detail shows native gain and frequency');
+    assert.equal(await evaluate(`document.querySelector('.eq-detail [data-yamaha-bank]')`),null,'A single QL EQ needs no bank selector');
+    assert.ok(await evaluate(`document.querySelector('.eq-detail svg')!==null`),'QL EQ opens the larger graphical response');
+    assert.ok(await evaluate(`(()=>{const d=document.querySelector('.eq-detail').getBoundingClientRect();return d.left>=0&&d.right<=innerWidth;})()`),'QL EQ detail fits mobile');
+    await evaluate(`document.querySelector('.eq-detail .btn-close').click()`);
    }
    const snapshotCount=await evaluate(`document.querySelector('[data-yamaha-snapshot]')?.options.length||1`);
    if(snapshotCount>1){

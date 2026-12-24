@@ -11,7 +11,7 @@ test('DM7 reads stored scenes, packed flags and explicitly raw patch codes with 
 });
 test('CL/QL locates tables relative to validated records and keeps unknown source codes explicit',()=>{
  const model=parseClf(yamahaClfFixture());assert.equal(model.snapshots.length,2);assert.equal(model.sections[0].rows.length,72);assert.equal(model.sections[1].rows.length,16);
- assert.deepEqual(model.sections[0].rows[0],['1','Lead Mic','Local 1','Nein','-2.85','35']);assert.equal(model.sections[0].rows[4][2],'Quellcode 0x49');assert.equal(model.snapshots[1].model.sections[0].rows[0][1],'Evening');assert.equal(model.sections[0].stripData['1'].headamp.gain,35);assert.equal(model.sections[0].stripData['1'].headamp.phantom,true);assert.equal(model.sections[0].stripData['17'].fader,-34.7);
+ assert.deepEqual(model.sections[0].rows[0],['1','Lead Mic','Local 1','Nein','-2.85','35','Pan L21']);assert.equal(model.sections[0].rows[4][2],'Quellcode 0x49');assert.equal(model.snapshots[1].model.sections[0].rows[0][1],'Evening');assert.equal(model.sections[0].stripData['1'].headamp.gain,35);assert.equal(model.sections[0].stripData['1'].headamp.phantom,true);assert.equal(model.sections[0].stripData['17'].fader,-34.7);
  assert.equal(model.sections[0].stripData['1'].polarity,undefined);assert.match(model.warnings[0],/Physisches Pultmodell/);
 });
 test('Yamaha parsers reject truncated containers, unknown memory profiles and overflowing schema declarations',async()=>{

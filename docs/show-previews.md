@@ -196,10 +196,42 @@ werden über den tatsächlichen Local-Patch zugeordnet. Dante und unbekannte
 Quellen erhalten keinen erfundenen Gain. Die Werte sind gespeicherte Portwerte,
 keine Aussage über aktuell angeschlossene Hardware.
 
-CL/QL-Pan, digitaler Gain, EQ und Dynamik sowie Yamaha-Low-Cut bleiben mangels
-vollständig bestätigter Zuordnung ausgeblendet. Auch aus Standardnamen wird
+CL/QL-Pan und EQ werden wie unten beschrieben gelesen. Digitaler Gain,
+Dynamik sowie Yamaha-Low-Cut bleiben mangels vollständig bestätigter Zuordnung
+ausgeblendet. Auch aus Standardnamen wird
 kein Belegungsstatus abgeleitet. Unbekannte Anzeigen werden vollständig
 weggelassen, ohne neutrale Ersatzkurven oder erfundene 0-dB-Werte.
+
+### Pan und EQ bei CL/QL-Profil 7
+
+`ql-dsp.mjs` liest ausschließlich die Mono- und Stereo-Eingangsslots des bereits
+validierten MEMAPI-Profils 7. Alle Offsets beziehen sich auf den Blockanfang:
+
+- Pan: i8 bei 2490 + Slot, L63 bis R63, Diagrammposition normalisiert auf ±100.
+  Stereo-Eingänge tragen die neutrale Beschriftung „Pan/Balance“.
+- EQ-On: Bitmaske bei 6920. Die vier Bandtabellen beginnen bei 7160 + 396 × Band:
+  Q-Index i8 bei +Slot, Frequenzindex u8 bei +96 + Slot und Gain i16 BE in 0,1 dB
+  bei +192 + 2 × Slot. Die Anzeige folgt den diskreten Yamaha-Frequenz- und
+  Q-Stufen; es wird keine logarithmische Interpolation als gespeicherter Wert ausgegeben.
+- LOW/HIGH-Typ: u8 bei 6932 bzw. 7028 + Slot (Bell, Shelf oder Filter).
+- Modell: u8 bei 38284 + Slot (0 PRECISE, 1 AGGRESSIVE, 2 SMOOTH, 3 LEGACY).
+  LEGACY-Typ I/II folgt der Maske bei 6908. Band-Bypass folgt den vier Masken
+  bei 38572 + 12 × Band. PRECISE-Shelf-Q folgt den separaten Stufenindizes
+  bei 38380 bzw. 38476 + Slot. LEGACY-Shelves haben keinen einstellbaren Q-Wert.
+
+Die Channel Strips zeigen Pan und eine anklickbare EQ-Lesevorschau. Die Detailansicht
+enthält die vier Bänder mit Frequenz, Gain, Q, Typ und Bypass; bei QL gibt es keine
+zusätzliche Bankauswahl. PRECISE und LEGACY erhalten bei vollständig bestätigten
+Bandwerten dieselbe allgemeine PEQ-Näherung wie DM7. LEGACY-Shelves verwenden eine
+feste mathematische Shelf-Form; diese ist kein gespeicherter Q-Wert und erscheint
+nicht als solcher in der Tabelle. Filter ohne bestätigte Flanke, unbekannte Modelle
+und unzulässige Stufen liefern keine Ersatzkurve. AGGRESSIVE und SMOOTH zeigen
+weiterhin ihre Parameter. ATT, HPF und LPF bleiben aus der Näherung ausgeschlossen.
+
+Die Zuordnung wurde mit der Parametermetadatenstruktur und den numerischen
+Anzeigetabellen des lokal installierten QL Editors 5.8.1 sowie gezielten Editor-
+Testkopien abgeglichen. In die Tests gehen selbst konstruierte Speicherblöcke ein;
+Editorbestandteile und private Showdateien werden nicht mitgeliefert.
 
 ### Format und Grenzen
 

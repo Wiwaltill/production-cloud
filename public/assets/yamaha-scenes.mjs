@@ -1,3 +1,4 @@
+import {qlDsp} from './ql-dsp.mjs?v=0efe05a6909b';
 import {dm7Dsp} from './yamaha-dsp.mjs?v=ed193e0e8e68';
 // Read-only Yamaha MBDF/MMSXLIT and bounded CL/QL MEMAPI profiles.
 // Format observations, limits and intentionally omitted values: docs/show-previews.md.
@@ -117,7 +118,7 @@ export async function parseDm7(input){
  if(!snapshots.length)throw new Error('Die DM7-Datei enthält keinen unterstützten aktuellen Stand oder gespeicherte Szenen.');
  return {...snapshots[0].model,snapshots};
 }
-const clfWarning='CL/QL: gespeicherte Kanalnamen, Quellen, Fader und Kanal-On/Mute. Gain und 48V nur für bestätigte lokale Eingangsports. Physisches Pultmodell, digitaler Gain, Pan, EQ und Dynamik bleiben unbestimmt. Die Speicherslots entsprechen nicht zwingend der Kanalzahl des Pults.';
+const clfWarning='CL/QL: gespeicherte Kanalnamen, Quellen, Fader und Kanal-On/Mute. Gain und 48V nur für bestätigte lokale Eingangsports. Pan und die vier EQ-Bänder werden aus dem bestätigten Profil gelesen; Kurven bleiben PEQ-Näherungen ohne ATT/HPF/LPF. Physisches Pultmodell, digitaler Gain und Dynamik bleiben unbestimmt. Die Speicherslots entsprechen nicht zwingend der Kanalzahl des Pults.';
 // Independent read-only implementation of the editor-verified MEMAPI value map:
 // https://github.com/michaelkeithlewis/show-file-skills/blob/main/yamaha/references/FORMAT.md
 export function clfFader(value){
@@ -132,12 +133,13 @@ function clfModel(body,index){
  if(names.filter(Boolean).length<8)fail();
  const sections=[];
  for(const [title,start,count] of [['Eingänge · Speicherslots',0,72],['Stereo-Eingänge · Speicherslots',72,16]]){
-  const section={title,columns:[...columns,'Fader (dB)','Gain (dB)'],rows:[],stripData:{}};
+  const section={title,columns:[...columns,'Fader (dB)','Gain (dB)','Pan / Balance'],rows:[],stripData:{}};
   for(let j=0;j<count;j++){const i=start+j,id=String(j+1),code=body[0x712b+i];
    const source=code===0?'Nicht gepatcht':code<=0x40?'Dante '+code:code<=0x48?'Local '+(code-0x40):code>=0xc1&&code<=0xd8?'Local '+(code-0xc0+8):'Quellcode 0x'+code.toString(16).padStart(2,'0');
    const fader=clfFader(view.getUint16(2586+2*i,false)),on=Boolean(body[2382+Math.floor(i/8)]&(1<<(i%8))),port=code>=65&&code<=72?code-65:code>=193&&code<=216?code-193+8:null;
    const headamp=port===null||body[1377+port]>72?undefined:{gain:body[1377+port]-6,phantom:Boolean(body[1373+Math.floor(port/8)]&(1<<(port%8))),source:'Local '+(port+1)};
-   section.rows.push([id,names[i]||'Slot '+(i+1),source,on?'Nein':'Ja',level(fader),level(headamp?.gain)]);section.stripData[id]={knownOnly:true,...(fader===undefined?{}:{fader}),headamp};
+   const dsp=qlDsp(body,i);
+   section.rows.push([id,names[i]||'Slot '+(i+1),source,on?'Nein':'Ja',level(fader),level(headamp?.gain),dsp.panLabel||'']);section.stripData[id]={knownOnly:true,...(fader===undefined?{}:{fader}),headamp,...dsp};
   }sections.push(section);
  }
  const title=string(body,0,16).trim();return {title:'Yamaha CL/QL',kind:'mixer',metadata:[['Speicherblock',String(index+1)],...(title?[['Titel',title]]:[])],sections,warnings:[clfWarning]};
