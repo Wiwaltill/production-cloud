@@ -404,3 +404,20 @@ Ergänzende Wertreferenzen: [editorgeprüfte CL/QL- und DM7-Zuordnungen](https:/
 und [DM7-Feldmap mit Nachweisstatus](https://github.com/michaelkeithlewis/show-file-skills/blob/main/yamaha/references/dm7-fields.md).
 Die Implementierung ist unabhängig und ausschließlich lesend. Skalierungen wurden
 zusätzlich gegen die lokal bereitgestellten Dateien und die Editoranzeige geprüft.
+
+
+### Gespeicherte Szenenauswahl
+
+Die zuletzt erfolgreich angezeigte Yamaha-Szene wird pro angemeldetem Benutzer
+und unveränderlicher Dateiversion in der Instanzdatenbank gespeichert. Beim
+nächsten Öffnen gilt sie auch auf einem anderen Gerät. Andere Benutzer und neue
+Dateiversionen haben eine eigene Auswahl. Ein Öffnen allein überschreibt keine
+auf einem anderen Gerät gespeicherte Wahl. Ist der Server nicht erreichbar,
+bleibt die Vorschau mit einem Hinweis nutzbar; eine geräteübergreifende
+Speicherung kann dann nicht zugesichert werden.
+
+WING-SNAP/SNIP und M32/X32-SCN sind einzelne Speicherstände beziehungsweise
+Ausschnitte. Sie öffnen direkt als Channel-Strips und zeigen den gespeicherten
+Stand an. Sie enthalten keine zusätzliche Szenenliste wie eine Yamaha-Showdatei.
+Mehrere separat hochgeladene Snapshots bleiben separate Dateivorschauen;
+WING-Showarchive und M32-SHOW-Sammlungen werden nicht als Mehrszenenformat gelesen.

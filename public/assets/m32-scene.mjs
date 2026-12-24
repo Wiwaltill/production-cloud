@@ -142,5 +142,5 @@ export function parseM32(bytes){
  }
  classifyScene(sections,records);
  if(!sections.length)throw new Error('Die SCN-Datei enthält keine unterstützten Kanal- oder Busdaten.');
- return {kind:'mixer',inactiveFilter:true,title:'M32 / X32',metadata:[['Szene',scalar(parts[1])],['Dateiversion',scalar(parts[0]).replaceAll('#','')]].filter(([,v])=>v),sections,warnings:[]};
+ return {kind:'mixer',inactiveFilter:true,title:'M32 / X32',storedStand:scalar(parts[1])||'Einzelne Szene',metadata:[['Szene',scalar(parts[1])],['Dateiversion',scalar(parts[0]).replaceAll('#','')]].filter(([,v])=>v),sections,warnings:[]};
 }

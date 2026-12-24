@@ -7,7 +7,7 @@ import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
 import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=2d69e0b0c2cb';
-import {parseM32} from './m32-scene.mjs?v=f05007cb0464';
+import {parseM32} from './m32-scene.mjs?v=492c679be212';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -127,7 +127,7 @@ export function parseWing(bytes){
  }
  if(!sections.length)throw new Error('Der WING-Export enthält keine unterstützten Kanal- oder Busdaten.');
  if(/^snippet\./i.test(root.type))warnings.push('Dieser Snippet enthält nur einen Ausschnitt der Pulteinstellungen. Fehlende Werte werden als „–“ angezeigt.');
- return {kind:'mixer',inactiveFilter:true,title:'WING',metadata:[['Pult',text(root.creator_name)],['Modell',text(root.creator_model)],['Firmware',text(root.creator_fw??root.creator_vers)],['Dateityp',text(root.type)],['Erstellt',text(root.created)]].filter(([,v])=>v),sections,warnings};
+ return {kind:'mixer',inactiveFilter:true,title:'WING',storedStand:/^snippet\./i.test(root.type)?'Snippet (einzelner Ausschnitt)':'Snapshot (einzelner Stand)',metadata:[['Pult',text(root.creator_name)],['Modell',text(root.creator_model)],['Firmware',text(root.creator_fw??root.creator_vers)],['Dateityp',text(root.type)],['Erstellt',text(root.created)]].filter(([,v])=>v),sections,warnings};
 }
 const children=(node,name)=>[...node.children].filter(child=>child.localName===name);
 const field=(node,name)=>text(children(node,name)[0]?.textContent?.trim());
@@ -246,7 +246,7 @@ export function showOverview(model,stage,controls,signal,{loadSnapshot,onSnapsho
   const label=element('div','mb-3 pe-5'),searchLabel=element('label','d-block small mb-2','Szenen suchen'),search=document.createElement('input'),pickerLabel=element('label','d-block small','Gespeicherter Stand'),picker=document.createElement('select'),result=element('p','small text-body-secondary mt-1 mb-0');
   search.type='search';search.className='form-control form-control-sm mt-1';search.placeholder='Szenennummer oder Szenenname …';search.maxLength=200;search.dataset.yamahaSnapshotSearch='';search.autocomplete='off';searchLabel.append(search);
   picker.className='form-select form-select-sm mt-1';picker.dataset.yamahaSnapshot='';pickerLabel.append(picker);result.dataset.yamahaSnapshotResults='';result.setAttribute('role','status');result.setAttribute('aria-live','polite');label.append(searchLabel,pickerLabel,result);
-  let selected=model.initialSnapshot??0,matches=[];
+  let selected=model.initialSnapshot??0,matches=[],initial=true;
   const filter=()=>{
    matches=model.snapshots.map((snapshot,index)=>({snapshot,index})).filter(({snapshot})=>sceneMatches(snapshot.label,search.value));picker.replaceChildren();
    if(!matches.some(({index})=>index===selected)){const placeholder=element('option','',matches.length?'Treffer auswählen …':'Keine passende Szene');placeholder.value='';placeholder.disabled=true;placeholder.selected=true;picker.append(placeholder);}
@@ -264,7 +264,7 @@ export function showOverview(model,stage,controls,signal,{loadSnapshot,onSnapsho
      const result=await loadSnapshot(index,current.signal,event=>{if(current.signal.aborted)return;const phase=previewPhase(event);text.textContent=phase.label;if(phase.total>0){const value=Math.round(phase.completed/phase.total*100);progress.setAttribute('aria-valuenow',String(value));bar.style.width=value+'%';bar.textContent=value+' %';}else{progress.removeAttribute('aria-valuenow');bar.style.width='100%';bar.textContent='';}});
      if(current.signal.aborted||signal.aborted)return;snapshot.model=result.model;snapshot.label=result.label;filter();
     }
-    if(current.signal.aborted||signal.aborted)return;const focused=label.contains(document.activeElement)?document.activeElement:null;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);focused?.focus({preventScroll:true});stage.scrollTo(0,0);onSnapshotChange(snapshot.id);
+    if(current.signal.aborted||signal.aborted)return;const focused=label.contains(document.activeElement)?document.activeElement:null;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);focused?.focus({preventScroll:true});stage.scrollTo(0,0);onSnapshotChange(snapshot.id,{initial});initial=false;
    }catch(error){if(!current.signal.aborted&&!signal.aborted){const alert=element('div','alert alert-danger',error.message||'Speicherstand konnte nicht geladen werden.');alert.setAttribute('role','alert');stage.replaceChildren(label,alert);}}
   };
   search.addEventListener('input',filter,{signal});search.addEventListener('keydown',event=>{
@@ -276,6 +276,7 @@ export function showOverview(model,stage,controls,signal,{loadSnapshot,onSnapsho
  }
  const shell=element('div','show-overview mx-auto');
  const title=element('h1','h4',model.title);
+ const storedStand=model.storedStand?element('p','small fw-semibold mb-2','Gespeicherter Stand: '+model.storedStand):null;
  const meta=element('p','small text-body-secondary',['Gespeicherter Dateistand',...model.metadata.map(([label,value])=>`${label}: ${value}`)].join(' · '));
  const tabs=element('nav','nav nav-pills flex-nowrap overflow-x-auto gap-2 mb-3 show-overview-sections');tabs.setAttribute('aria-label','Bereiche der Showübersicht');
  const toolbar=element('div','d-flex flex-wrap align-items-center gap-2 mb-3');
@@ -288,7 +289,7 @@ export function showOverview(model,stage,controls,signal,{loadSnapshot,onSnapsho
  const hideInactive=document.createElement('input');hideInactive.type='checkbox';hideInactive.className='form-check-input';hideInactive.setAttribute('role','switch');hideInactive.dataset.hideInactive='';hideInactive.checked=Boolean(model.inactiveFilter&&hiddenPreference());
  const hiddenCount=element('span','small text-body-secondary');hiddenCount.dataset.inactiveCount='';hiddenCount.setAttribute('aria-live','polite');
  filterLabel.append(hideInactive,element('span','form-check-label','Ausgegraute ausblenden'));filter.append(filterLabel,hiddenCount);filter.hidden=!model.inactiveFilter;
- shell.append(title,meta,tabs,toolbar,filter,content);stage.replaceChildren(shell);
+ shell.append(title,...(storedStand?[storedStand]:[]),meta,tabs,toolbar,filter,content);stage.replaceChildren(shell);
  controls.select.setAttribute('aria-label','Bereich der Showübersicht');controls.select.replaceChildren();
  let sectionIndex=0,page=0,mode=mixer?'strips':'cards';
  const selectSection=index=>{sectionIndex=index;page=0;controls.select.value=String(index);render();stage.scrollTo(0,0);};

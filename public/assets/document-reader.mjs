@@ -1,4 +1,4 @@
-import {sceneFileKey,readScenePreference,saveScenePreference} from './scene-preference.mjs?v=16e7119ff3c7';
+import {openScenePreference} from './scene-account.mjs?v=acfabfcd41bb';
 import {previewPhase} from './preview-phase.mjs?v=46dc0e9ca95d';
 import {openYamahaAsync} from './yamaha-loader.mjs?v=6b798b8ff764';
 import {observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
@@ -90,11 +90,11 @@ async function openReader(link){
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
   else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=b4c5001883c5');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
   else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=564c58191b25');if(active!==session)return;
-   const yamaha=['dm7','clf'].includes(link.dataset.readPreview),preferenceKey=yamaha?await sceneFileKey(link.href,link.dataset.readPreview):null,opened=yamaha?await openYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{preferredScene:readScenePreference(preferenceKey),onProgress:progress=>{if(active===session&&!session.abort.signal.aborted){const phase=previewPhase(progress);loading(phase.label,phase.completed,phase.total);}}}):null;
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=9f345a3b5c23');if(active!==session)return;
+   const yamaha=['dm7','clf'].includes(link.dataset.readPreview),preference=await openScenePreference(link,session.abort.signal,{onError:message=>{if(active===session)status(message,true);}}),opened=yamaha?await openYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{preferredScene:preference.scene,onProgress:progress=>{if(active===session&&!session.abort.signal.aborted){const phase=previewPhase(progress);loading(phase.label,phase.completed,phase.total);}}}):null;
    const model=yamaha?opened.model:await parseShow(bytes,link.dataset.readPreview);if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
-   showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal,{loadSnapshot:opened?.loadSnapshot,onSnapshotChange:id=>saveScenePreference(preferenceKey,id)});
-   status(model.warnings.join(' '),model.warnings.length>0);
+   showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal,{loadSnapshot:opened?.loadSnapshot,onSnapshotChange:(id,meta)=>preference.save(id,meta)});
+   status([...model.warnings,preference.warning].filter(Boolean).join(' '),model.warnings.length>0||Boolean(preference.warning));
   }
   else if(link.dataset.readPreview==='xlsx'||link.dataset.readPreview==='xls')await readSpreadsheet(bytes,session);
   else throw new Error('Dieses Dateiformat unterstützt keine Lesevorschau.');

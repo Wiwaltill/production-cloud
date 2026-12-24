@@ -67,6 +67,7 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user0@example.invalid', 'password' => 'test-password-only']); verify($r['status'] === 303, 'HTTP valid login redirects');
         $places = $request('/index.php?page=place-search&q=ab'); verify($places['status'] === 422 && json_decode($places['body'], true)['ok'] === false, 'Place search validates queries before any external request');
         $r = $request('/index.php'); $csrf = $token($r['body']); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP authenticated dashboard');
+        require_once __DIR__ . '/scene-selection-http.php'; run_scene_selection_http_checks($request,$token,$cookies);
         require_once __DIR__ . '/portal-http.php'; run_portal_http_checks($request, $token, $cookies);
         require_once __DIR__ . '/remember-http.php';
         run_remember_checks($request, $token, $cookies);

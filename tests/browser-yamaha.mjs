@@ -10,8 +10,10 @@ import {yamahaDm7Fixture,yamahaClfFixture} from './helpers/yamaha-fixture.mjs';
 const files=[{format:'dm7',bytes:yamahaDm7Fixture({sceneNumber:'13.50'})},{format:'clf',bytes:yamahaClfFixture()}];
 if(process.env.YAMAHA_FILE_DIR)for(const name of await readdir(process.env.YAMAHA_FILE_DIR)){if(/\.(dm7f|clf)$/i.test(name))files.push({format:/\.clf$/i.test(name)?'clf':'dm7',bytes:await readFile(join(process.env.YAMAHA_FILE_DIR,name)),local:true});}
 for(const path of JSON.parse(process.env.YAMAHA_EXTRA_FILES||'[]'))files.push({format:/\.clf$/i.test(path)?'clf':'dm7',bytes:await readFile(path),local:true});
+const accountScenes=new Map();
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');
+ if(url.pathname==='/scene-preference'){const account=url.searchParams.get('account')||'one';if(req.method==='POST'){let body='';for await(const chunk of req)body+=chunk;const data=new URLSearchParams(body);assert.equal(data.get('csrf'),'test-token');accountScenes.set(account,data.get('scene_id'));}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,scene_id:accountScenes.get(account)??null}));return;}
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',/\.(mjs|js)$/.test(url.pathname)?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
  if(url.pathname==='/broken-scene'){res.end(yamahaDm7Fixture({badSceneMixing:true,sceneNumber:'13.50'}));return;}
  if(url.pathname==='/slow'){const bytes=files[0].bytes,half=Math.floor(bytes.length/2);res.setHeader('Content-Length',String(bytes.length));res.write(bytes.subarray(0,half));await delay(900);res.end(bytes.subarray(half));return;}
@@ -167,6 +169,17 @@ try{
  await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='1';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait(`!document.querySelector('[data-snapshot-loading]')&&document.querySelector('.channel-strip-name')?.textContent==='Evening'`);
  await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);await evaluate(`document.querySelector('#file-1').click()`);await wait(`Boolean(document.querySelector('.channel-strip'))`);assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening','QL scenes are remembered too');
  await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);
+ // The connected account must restore without browser storage and isolate another login.
+ await evaluate(`(()=>{const link=document.querySelector('#file-0');link.dataset.scenePreferenceUrl='/scene-preference';link.dataset.scenePreferenceCsrf='test-token';localStorage.clear();link.click();})()`);await wait(`Boolean(document.querySelector('.channel-strip'))`);
+ assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>','Account starts independently of old local preferences');
+ await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='1';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait(`document.querySelector('.channel-strip-name')?.textContent==='Evening Vocal'`);
+ await evaluate(`document.querySelector('.reading-close').click();localStorage.clear()`);await delay(350);
+ await evaluate(`document.querySelector('#file-0').click()`);await wait(`Boolean(document.querySelector('.channel-strip'))`);
+ assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening Vocal','Account restores the scene without device storage');
+ await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);
+ await evaluate(`document.querySelector('#file-0').dataset.scenePreferenceUrl='/scene-preference?account=two';document.querySelector('#file-0').click()`);await wait(`Boolean(document.querySelector('.channel-strip'))`);
+ assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>','Another account has its own scene selection');
+ await evaluate(`document.querySelector('.reading-close').click();delete document.querySelector('#file-0').dataset.scenePreferenceUrl`);await delay(350);
  await evaluate(`(async()=>{const {sceneFileKey,saveScenePreference}=await import('/assets/scene-preference.mjs');saveScenePreference(await sceneFileKey(document.querySelector('#file-0').href,'dm7'),'missing-scene');})()`);
  await evaluate(`document.querySelector('#file-0').click()`);await wait(`Boolean(document.querySelector('.channel-strip'))`);assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>','Missing saved scenes fall back safely');
  await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);

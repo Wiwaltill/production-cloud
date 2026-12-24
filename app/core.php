@@ -205,3 +205,5 @@ require_once __DIR__ . '/place-search.php';
 
 require_once __DIR__ . '/job-notes.php';
 require_once __DIR__ . '/production-notes.php';
+
+require_once __DIR__ . '/scene-selection.php';
