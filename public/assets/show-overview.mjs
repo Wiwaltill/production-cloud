@@ -1,6 +1,7 @@
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=5570e03b5b40';
+import {yamahaEqButton} from './yamaha-eq.mjs?v=299f74aea314';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=bc5cbcf4051a';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
-import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=f43cd984c955';
+import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=a3dedb834d15';
 import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=de200813f4b0';
 import {parseM32} from './m32-scene.mjs?v=b83e75905c05';
@@ -218,7 +219,7 @@ export function overviewStrips(section,rows,signal){
   const source=element('div','channel-strip-source small text-body-secondary',[value('Eingangsquelle'),value('Quellenname')].filter(v=>v&&v!=='–').join(' · ')||'–');source.title=[value('Eingangsquelle'),value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');header.append(source);strip.append(header);
   const body=element('div','p-2');
   const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(data.inactiveReason?'text-bg-secondary':mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),data.inactiveReason||(mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –'));if(!data.knownOnly||mute==='Ja'||mute==='Nein')body.append(state);
-  const inputGain=inputGainView(data.headamp,data.trim);if(inputGain)body.append(inputGain);const inputStatus=data.knownOnly&&typeof data.polarity!=='boolean'?null:inputStatusView(data.headamp,data.polarity,data.sourcePolarity);if(inputStatus)body.append(inputStatus);if(!data.knownOnly||Number.isFinite(data.pan))body.append(panGraphic(data.pan));const lowCut=lowCutView(data.lowCut);if(lowCut)body.append(lowCut);
+  const inputGain=inputGainView(data.headamp,data.trim,data.trimLabel);if(inputGain)body.append(inputGain);const inputStatus=data.knownOnly&&!data.headamp&&typeof data.polarity!=='boolean'?null:inputStatusView(data.headamp,data.polarity,data.sourcePolarity,data.knownOnly);if(inputStatus)body.append(inputStatus);if(!data.knownOnly||Number.isFinite(data.pan))body.append(panGraphic(data.pan,data.panLabel));const lowCut=lowCutView(data.lowCut);if(lowCut)body.append(lowCut);
   if(!data.knownOnly||data.fader!==undefined){
   const fader=element('div','channel-fader');fader.setAttribute('role','img');fader.setAttribute('aria-label','Gespeicherter Fader: '+value('Fader (dB)')+' dB');
   const rail=element('div','channel-fader-rail');rail.setAttribute('aria-hidden','true');fader.append(rail);
@@ -229,6 +230,7 @@ export function overviewStrips(section,rows,signal){
   const processors=element('div','d-flex flex-wrap justify-content-center gap-1 mt-2');
   for(const [label,key] of [['EQ','eq']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
   const curve=eqGraphic(data.eqCurve,yes(data.eq),false,data.lowCut);if(curve){if(curve.querySelector('svg')){const button=element('button','btn p-0 border-0 w-100 text-body');button.type='button';button.setAttribute('aria-label','EQ vergrößern: '+name);button.setAttribute('aria-haspopup','dialog');button.dataset.eqPreview='';button.append(curve.querySelector('svg'));curve.prepend(button);button.addEventListener('click',()=>eqDetail(data.eqCurve,yes(data.eq),name,button,signal,data.lowCut));}body.append(curve);}
+  const yamahaEq=yamahaEqButton(data.yamahaEq,name,signal);if(yamahaEq)body.append(yamahaEq);
   const dynamics=element('div','d-grid gap-1 mt-2');for(const settings of [data.dynamics,data.gateSettings]){const button=dynamicsButton(settings,name,signal);if(button)dynamics.append(button);}if(dynamics.childElementCount)body.append(dynamics);
   const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
   if(data.members){const details=element('details','small border-top mt-2 pt-2');details.append(element('summary','text-body-secondary','Zuweisungen ('+data.members.length+')'));for(const member of data.members)details.append(element('div','mt-1 text-break',member));body.append(details);}

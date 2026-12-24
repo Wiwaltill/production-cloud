@@ -1,3 +1,4 @@
+import {dm7Dsp} from './yamaha-dsp.mjs?v=ed193e0e8e68';
 // Read-only Yamaha MBDF/MMSXLIT and bounded CL/QL MEMAPI profiles.
 // Format observations, limits and intentionally omitted values: docs/show-previews.md.
 const MAX_FILE=8*1024*1024,MAX_BLOCK=4*1024*1024,MAX_TOTAL=32*1024*1024;
@@ -53,6 +54,8 @@ export function readYamahaMms(bytes){
  }
  return {
   count:path=>locate(path)?.node.count??0,
+  spec(path){const node=locate(path)?.node;return node?{type:node.type,size:node.size,count:node.count}:null;},
+  number(path,indices){const entry=locate(path,indices);if(!entry||entry.node.children||entry.node.type===0||!entry.node.size||entry.node.size>4)return null;const {node,at}=entry;let value=0;for(let i=0;i<node.size;i++)value+=bytes[at+i]*2**(8*i);return node.type===1&&value>=2**(node.size*8-1)?value-2**(node.size*8):value;},
   text(path,indices){const entry=locate(path,indices);if(!entry||entry.node.type!==0)return null;return string(bytes,entry.at,entry.node.size);},
   value(path,indices){const entry=locate(path,indices);if(!entry||entry.node.children||entry.node.type===0)return null;const {node,at,bit}=entry;
    if(!node.size)return Boolean(bytes[at]&(1<<bit));
@@ -70,11 +73,12 @@ async function inflate(data,budget){
 const columns=['Nr.','Name','Eingangsquelle','Mute'];
 const colors={Red:'RD',Green:'GN',Yellow:'YE',Blue:'BL',Magenta:'MG',Purple:'MG',Cyan:'CY',White:'WH'};
 const bool=value=>typeof value==='boolean'?value:null;
-function dm7Model(bytes,label){
+function dm7Model(bytes,label,setup){
  const fields=records(bytes).filter(record=>record.tag==='#MMS FIELD'),mix=fields.find(field=>field.name==='Mixing');if(!mix)fail();
  const data=readYamahaMms(mix.data),sections=[];
+ const processing=fields.find(field=>field.name==='Process');let process=null;try{if(processing)process=readYamahaMms(processing.data);}catch{/* Optional head amps remain unknown. */}
  for(const [key,title] of [['InputChannel','Eingänge'],['Mix','Mix-Busse'],['Matrix','Matrizen'],['Stereo','Stereo'],['DCA','DCAs']]){
-  const count=data.count([key]);if(!count)continue;if(count>256)fail();const section={title,columns:[...columns],rows:[],stripData:{}};
+  const count=data.count([key]);if(!count)continue;if(count>256)fail();const section={title,columns:[...columns,'Fader (dB)','D. Gain (dB)','Pan / Balance'],rows:[],stripData:{}};
   for(let i=0;i<count;i++){
    const get=path=>data.value([key,...path],[i]),text=path=>data.text([key,...path],[i]),id=String(i+1),name=text(['Label','Name'])?.trim()||title+' '+id;
    const on=bool(get(['Fader','On'])),polarity=bool(get(['Input','Phase'])),bank=get(['InPatch','Select']);
@@ -82,8 +86,14 @@ function dm7Model(bytes,label){
    // an explicit raw patch code: no unverified port-number conversion.
    const source=typeof bank==='boolean'?data.value([key,'InPatch','Bank','Source'],[i,bank?1:0]):null;
    const sourceLabel=Number.isInteger(source)?'Patch-Code 0x'+source.toString(16).padStart(8,'0'):'';
-   section.rows.push([id,name,sourceLabel,on===null?'':on?'Nein':'Ja']);
-   section.stripData[id]={knownOnly:true,color:colors[text(['Label','Color'])],polarity};
+   const dsp=dm7Dsp(data,key,i,bool(setup?.value(['InputChannel','ActorMode','On'],[i])));
+   if(key==='InputChannel'&&process&&source>=0x01401000&&source<=0x0140101f){
+    const port=source-0x01401000,path=['Omni','InputPort','HeadAmp'];
+    const spec=process.spec([...path,'Gain']),gain=process.number([...path,'Gain'],[port]),phantom=bool(process.value([...path,'48V'],[port]));
+    if(port<process.count(['Omni','InputPort'])&&spec?.type===1&&spec.size===2&&Number.isInteger(gain)&&gain>=-600&&gain<=6600)dsp.headamp={gain:gain/100,phantom,source:'OMNI '+(port+1)};
+   }
+   section.rows.push([id,name,sourceLabel,on===null?'':on?'Nein':'Ja',level(dsp.fader),level(dsp.trim),dsp.panLabel||'']);
+   section.stripData[id]={knownOnly:true,color:colors[text(['Label','Color'])],polarity,...dsp};
   }
   sections.push(section);
  }
@@ -92,45 +102,77 @@ function dm7Model(bytes,label){
  if(scene){try{const info=readYamahaMms(scene.data);sceneTitle=info.text(['Title'])||info.text(['Info','Title'])||'';}catch{/* Mixing remains independently valid. */}}
  return {title:'Yamaha DM7',kind:'mixer',metadata:[['Speicherstand',sceneTitle||label]],sections,warnings:[dmWarning]};
 }
-const dmWarning='Bestätigte Beschriftungen, Farben, Kanal-On und Polarität. Patch-Codes sind unveränderte Rohwerte. Pegel, Pan, EQ-, Dynamik- und Headampwerte werden mangels bestätigter Skalierung nicht dargestellt.';
+const level=value=>value===-Infinity?'−∞':Number.isFinite(value)?String(Math.round(value*100)/100):'';
+const dmWarning='Gespeicherte DM7-Werte: Fader, digitaler Gain, Pan/Balance und EQ-Bänder. OMNI-Gain nur bei bestätigtem lokalem Patch. Die EQ-Kurve ist eine PEQ-Näherung ohne ATT/HPF/LPF. Die Bankauswahl folgt dem gespeicherten Setup, sofern vorhanden. Andere Headamps und Dynamik bleiben unbestimmt.';
 export async function parseDm7(input){
  const bytes=bytesOf(input),items=records(bytes),budget={total:0},snapshots=[];
+ let setup=null;const setupItem=items.find(item=>item.tag==='#FILE'&&item.name==='Setup'&&!item.filename.endsWith('.old'));
+ if(setupItem){const fields=records(await inflate(setupItem.data,budget)),field=fields.find(item=>item.name==='Setup');if(field)setup=readYamahaMms(field.data);}
  for(const item of items){
   if(item.tag!=='#FILE'||item.filename.endsWith('.old')||!(item.name==='Current'||(item.name.startsWith('Scn/')&&item.filename.endsWith('.dm7s'))))continue;
   if(snapshots.length>=128)throw new Error('Die Yamaha-Datei enthält zu viele Speicherstände für diese Vorschau.');
   const label=item.name==='Current'?'Aktueller Stand':'Szene '+(snapshots.filter(item=>item.scene).length+1);
-  const model=dm7Model(await inflate(item.data,budget),label);snapshots.push({label:model.metadata[0][1]===label?label:label+' · '+model.metadata[0][1],model,scene:item.name!=='Current'});
+  const model=dm7Model(await inflate(item.data,budget),label,setup);snapshots.push({label:model.metadata[0][1]===label?label:label+' · '+model.metadata[0][1],model,scene:item.name!=='Current'});
  }
  if(!snapshots.length)throw new Error('Die DM7-Datei enthält keinen unterstützten aktuellen Stand oder gespeicherte Szenen.');
  return {...snapshots[0].model,snapshots};
 }
-const clfWarning='CL/QL: bestätigte Kanalnamen und ausgewählte Eingangsquellcodes. Physisches Pultmodell, Pegel, Mute, Pan, EQ, Dynamik und Headamps sind nicht sicher bestimmt und werden nicht dargestellt. Die Kanalslots entsprechen dem gespeicherten CL/QL-Speicher, nicht zwingend der Kanalzahl des Pults.';
+const clfWarning='CL/QL: gespeicherte Kanalnamen, Quellen, Fader und Kanal-On/Mute. Gain und 48V nur für bestätigte lokale Eingangsports. Physisches Pultmodell, digitaler Gain, Pan, EQ und Dynamik bleiben unbestimmt. Die Speicherslots entsprechen nicht zwingend der Kanalzahl des Pults.';
+// Independent read-only implementation of the editor-verified MEMAPI value map:
+// https://github.com/michaelkeithlewis/show-file-skills/blob/main/yamaha/references/FORMAT.md
+export function clfFader(value){
+ if(!Number.isInteger(value)||value<0||value>1023)return undefined;
+ if(value===0)return -Infinity;
+ return Math.round((value<=15?-141+3*value:value<=33?-111+value:value<=223?-78+.2*(value-33):value<=423?-40+.1*(value-223):.05*(value-823))*100)/100;
+}
 function clfModel(body,index){
- if(body.length!==0x9a1c)fail();
+ if(body.length!==0x9a1c||reader(body).u16(16,false)!==7)fail();
+ const view=new DataView(body.buffer,body.byteOffset,body.byteLength);
  const names=[];for(let i=0;i<88;i++){const at=0x7238+i*4,raw=new Uint8Array(8);raw.set(body.subarray(at,at+4));raw.set(body.subarray(at+384,at+388),4);names.push(string(raw,0,8).trim());}
  if(names.filter(Boolean).length<8)fail();
  const sections=[];
  for(const [title,start,count] of [['Eingänge · Speicherslots',0,72],['Stereo-Eingänge · Speicherslots',72,16]]){
-  const section={title,columns:columns.slice(0,3),rows:[],stripData:{}};
+  const section={title,columns:[...columns,'Fader (dB)','Gain (dB)'],rows:[],stripData:{}};
   for(let j=0;j<count;j++){const i=start+j,id=String(j+1),code=body[0x712b+i];
    const source=code===0?'Nicht gepatcht':code<=0x40?'Dante '+code:code<=0x48?'Local '+(code-0x40):code>=0xc1&&code<=0xd8?'Local '+(code-0xc0+8):'Quellcode 0x'+code.toString(16).padStart(2,'0');
-   section.rows.push([id,names[i]||'Slot '+(i+1),source]);section.stripData[id]={knownOnly:true};
+   const fader=clfFader(view.getUint16(2586+2*i,false)),on=Boolean(body[2382+Math.floor(i/8)]&(1<<(i%8))),port=code>=65&&code<=72?code-65:code>=193&&code<=216?code-193+8:null;
+   const headamp=port===null||body[1377+port]>72?undefined:{gain:body[1377+port]-6,phantom:Boolean(body[1373+Math.floor(port/8)]&(1<<(port%8))),source:'Local '+(port+1)};
+   section.rows.push([id,names[i]||'Slot '+(i+1),source,on?'Nein':'Ja',level(fader),level(headamp?.gain)]);section.stripData[id]={knownOnly:true,...(fader===undefined?{}:{fader}),headamp};
   }sections.push(section);
  }
  const title=string(body,0,16).trim();return {title:'Yamaha CL/QL',kind:'mixer',metadata:[['Speicherblock',String(index+1)],...(title?[['Titel',title]]:[])],sections,warnings:[clfWarning]};
 }
+// Read scene identities only from a validated container index, never file order.
+function clfSceneRanges(bytes){
+ const r=reader(bytes);
+ const indexAt=head=>{
+  if(head<0||head+16>bytes.length||r.u16(head,false)!==0x100)return [];
+  const size=r.u32(head+4,false),count=r.u16(head+12,false),at=head+8+size;
+  if(![8,40].includes(size)||count>1024||at+8+count*8>bytes.length||r.u16(at,false)!==0x200||r.u32(at+4,false)!==count*8)return [];
+  return Array.from({length:count},(_,i)=>({id:r.u16(at+8+i*8,false),at:r.u32(at+12+i*8,false)}));
+ };
+ const scene=indexAt(0).find(item=>item.id===0x10);if(!scene)return [];
+ const ranges=[];for(const item of indexAt(scene.at)){
+  if(item.at+8>bytes.length||r.u16(item.at,false)!==0x300)continue;
+  const size=r.u32(item.at+4,false);if(size&&item.at+8+size<=bytes.length&&(item.id===0xfffe||item.id>=1&&item.id<=300))ranges.push({id:item.id,start:item.at+8,end:item.at+8+size});
+ }
+ return ranges;
+}
 export function parseClf(input){
  const bytes=bytesOf(input),r=reader(bytes);if(bytes.length<40||r.u32(0)!==1||r.u32(4,false)!==40)fail();
- const snapshots=[];
+ const snapshots=[],ranges=clfSceneRanges(bytes);
  for(let at=40;at+20<=bytes.length;at+=4){
   if(r.u32(at)!==0x6cff)continue;const header=r.u32(at+4),size=r.u32(at+16);if(header!==20||at+header+size>bytes.length)fail();
   if(string(bytes,at+8,8)==='MEMAPI'){
    if(size!==0x9a1c)throw new Error('Diese CL/QL-MEMAPI-Version wird noch nicht zuverlässig unterstützt.');
    if(snapshots.length>=128)fail();const model=clfModel(bytes.subarray(at+header,at+header+size),snapshots.length);
-   snapshots.push({label:'Speicherblock '+(snapshots.length+1)+(model.metadata[1]?' · '+model.metadata[1][1]:''),model});
+   const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end),label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(snapshots.length+1);
+   if(range)model.metadata[0]=['Speicherstand',label];
+   snapshots.push({label:label+(model.metadata[1]?' · '+model.metadata[1][1]:''),model,current:range?.id===0xfffe});
   }
   at=align(at+header+size)-4;
  }
  if(!snapshots.length)throw new Error('In dieser CL/QL-Datei wurde kein unterstützter Kanalspeicher gefunden.');
+ snapshots.sort((a,b)=>Number(b.current)-Number(a.current));
  return {...snapshots[0].model,snapshots};
 }

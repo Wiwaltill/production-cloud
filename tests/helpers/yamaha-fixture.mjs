@@ -6,12 +6,17 @@ function collection(name,offset,size,count=1,params=[],children=[]){const b=Buff
 function mms(schema,values,name='Mixing'){const h=Buffer.alloc(88);text(h,0,'MMSXLIT',8);text(h,8,name,32);h.writeUInt32LE(schema.length,80);h.writeUInt32LE(values.length,84);return Buffer.concat([h,schema,values]);}
 export function yamahaMixingFixture(name='Lead <Voice>'){
  const label=collection('Label',0,24,1,[parameter('Name',16,1,0),parameter('Color',8,1,0)]);
- const input=collection('Input',24,3,1,[parameter('Phase',0),parameter('Gain',2)]);
+ const input=collection('Input',24,3,1,[parameter('Phase',0),parameter('Gain',2,1,1)]);
  const patch=collection('InPatch',27,9,1,[parameter('Select',0)],[collection('Bank',1,4,2,[parameter('Source',4)])]);
  const fader=collection('Fader',36,3,1,[parameter('Level',2,1,1),parameter('On',0)]);
- const schema=collection('Mixing',0,78,1,[],[collection('InputChannel',0,39,2,[],[label,input,patch,fader])]);
- const values=Buffer.alloc(78);
- for(let i=0;i<2;i++){const at=i*39;text(values,at,i?'Other Input':name,16);text(values,at+16,i?'Red':'Blue',8);values[at+24]=i?0:1;values[at+27]=i?1:0;values.writeUInt32LE(0x01a00000+i,at+28);values.writeUInt32LE(0x02b00000+i,at+32);values.writeInt16LE(i?-32768:-300,at+36);values[at+38]=i?0:1;}
+ const band=collection('Band',21,9,4,[parameter('Frequency',4),parameter('Gain',2,1,1),parameter('Q',2),parameter('Bypass',0)]);
+ const eqBank=collection('Bank',2,57,4,[parameter('Type',12,1,0),parameter('On',0)],[collection('Attenuator',13,2,1,[parameter('Gain',2,1,1)]),collection('LowShelving',15,3,1,[parameter('On',0),parameter('Q',2)]),collection('HighShelving',18,3,1,[parameter('On',0),parameter('Q',2)]),band]);
+ const eq=collection('PEQ',40,230,1,[parameter('Select',0),parameter('ActorSelect',1)], [eqBank]);
+ const schema=collection('Mixing',0,540,1,[],[collection('InputChannel',0,270,2,[],[label,input,patch,fader,collection('ToStereo',39,1,1,[parameter('Pan',1,1,1)]),eq])]);
+ const values=Buffer.alloc(540);
+ for(let i=0;i<2;i++){const at=i*270;text(values,at,i?'Other Input':name,16);text(values,at+16,i?'Red':'Blue',8);values[at+24]=i?0:1;values[at+27]=i?1:0;values.writeUInt32LE(0x01a00000+i,at+28);values.writeUInt32LE(0x02b00000+i,at+32);values.writeInt16LE(i?-32768:-300,at+36);values[at+38]=i?0:1;values.writeInt16LE(i?-4200:125,at+25);values.writeInt8(i?63:-31,at+39);values[at+40]=1;values[at+41]=2;
+  for(let bank=0;bank<4;bank++){const b=at+42+bank*57;text(values,b,'PRECISE',12);values[b+12]=1;values.writeInt16LE(-300,b+13);values.writeUInt16LE(4000,b+16);values.writeUInt16LE(4000,b+19);for(let n=0;n<4;n++){const q=b+21+n*9;values.writeUInt32LE([1250,3550,35500,63000][n],q);values.writeInt16LE(bank===1&&n===1?-650:0,q+4);values.writeUInt16LE(1400,q+6);values[q+8]=n===2?1:0;}}
+ }
  return mms(schema,values);
 }
 function field(name,payload){const h=Buffer.alloc(36);text(h,0,'#MMS FIELD',12);text(h,12,name,12);h.writeUInt32BE(payload.length,28);return padded(Buffer.concat([h,payload]));}
@@ -22,13 +27,14 @@ function embedded(slot,filename,payload){const name=Buffer.from(filename),h=Buff
 export function yamahaDm7Fixture(){
  const current=container('Backup',[field('Mixing',yamahaMixingFixture()),field('Scene',sceneTitle('Current rehearsal'))]);
  const scene=container('Scene',[field('Scene',sceneTitle('Evening show')),field('Mixing',yamahaMixingFixture('Evening Vocal'))]);
- return container('ProjectFile',[embedded('Current','CurrentBackupFile.bup',current),embedded('Current','CurrentBackupFile.bup.old',Buffer.from('ignored old copy')),embedded('Scn/UserA','synthetic.dm7s',scene)]);
+ const setupValues=Buffer.from([0,1]),setup=container('Backup',[field('Setup',mms(collection('Setup',0,2,1,[],[collection('InputChannel',0,1,2,[],[collection('ActorMode',0,1,1,[parameter('On',0)])])]),setupValues,'Setup'))]);
+ return container('ProjectFile',[embedded('Setup','SetupBackupFile.bup',setup),embedded('Current','CurrentBackupFile.bup',current),embedded('Current','CurrentBackupFile.bup.old',Buffer.from('ignored old copy')),embedded('Scn/UserA','synthetic.dm7s',scene)]);
 }
 export function yamahaClfFixture(){
  const header=Buffer.alloc(40);header.writeUInt32LE(1);header.writeUInt32BE(40,4);
  const blocks=[];
  for(let block=0;block<2;block++){
-  const body=Buffer.alloc(0x9a1c),h=Buffer.alloc(20);text(body,0,'Synthetic '+(block+1),16);
+  const body=Buffer.alloc(0x9a1c),h=Buffer.alloc(20);text(body,0,'Synthetic '+(block+1),16);body.writeUInt16BE(7,16);body.writeUInt16BE(766,2586);body.writeUInt16BE(276,2586+32);body[1377]=41;body[1373]=1;body[2382]=1;
   for(let i=0;i<88;i++){const name=Buffer.alloc(8);text(name,0,i===0?(block?'Evening':'Lead Mic'):'Input '+(i+1),8);const at=0x7238+i*4;name.copy(body,at,0,4);name.copy(body,at+384,4,8);body[0x712b+i]=i<4?0x41+i:i===4?0x49:0;}
   h.writeUInt32LE(0x6cff);h.writeUInt32LE(20,4);text(h,8,'MEMAPI',8);h.writeUInt32LE(body.length,16);blocks.push(Buffer.concat([h,body]));
  }
@@ -36,3 +42,19 @@ export function yamahaClfFixture(){
 }
 
 export function yamahaOversizedFixture(){return container('ProjectFile',[embedded('Current','CurrentBackupFile.bup',Buffer.alloc(4*1024*1024+1))]);}
+
+export function yamahaClfIndexedFixture(){
+ const flat=yamahaClfFixture(),size=20+0x9a1c,record=(type,body)=>{const head=Buffer.alloc(8);head.writeUInt16BE(type);head.writeUInt32BE(body.length,4);return Buffer.concat([head,body]);};
+ const root=Buffer.alloc(40);root.writeUInt16BE(0x170);root.writeUInt16BE(0x5c0,2);root.writeUInt16BE(1,4);
+ const rootIndex=Buffer.alloc(8);rootIndex.writeUInt16BE(0x10);rootIndex.writeUInt32BE(64,4);
+ const scene=Buffer.alloc(8);scene.writeUInt16BE(0x170);scene.writeUInt16BE(2,4);
+ const indices=Buffer.alloc(16);indices.writeUInt16BE(1);indices.writeUInt32BE(104,4);indices.writeUInt16BE(0xfffe,8);indices.writeUInt32BE(104+8+size,12);
+ return Buffer.concat([record(0x100,root),record(0x200,rootIndex),record(0x100,scene),record(0x200,indices),record(0x300,flat.subarray(40,40+size)),record(0x300,flat.subarray(40+size))]);
+}
+
+export function yamahaHeadampFixture(){
+ const mixing=yamahaMixingFixture(),start=88+mixing.readUInt32LE(80);mixing.writeUInt32LE(0x01401001,start+28);
+ const processSchema=collection('Process',0,6,1,[],[collection('Omni',0,6,1,[],[collection('InputPort',0,3,2,[],[collection('HeadAmp',0,3,1,[parameter('48V',0),parameter('Gain',2,1,1)])])])]);
+ const ports=Buffer.alloc(6);ports.writeInt16LE(-600,1);ports[3]=1;ports.writeInt16LE(3500,4);
+ const current=container('Backup',[field('Mixing',mixing),field('Process',mms(processSchema,ports,'Process'))]);return container('ProjectFile',[embedded('Current','CurrentBackupFile.bup',current)]);
+}

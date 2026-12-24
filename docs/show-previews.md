@@ -149,8 +149,8 @@ und Channel-Strips. Es werden keine Dateien an Konvertierungsdienste gesendet.
 - DM7: Kanalnummern, Namen, gespeicherte Farben, Kanal-On/Mute und
   Kanalpolarität, soweit die entsprechenden Felder vorhanden sind. Die
   ausgewählte Eingangs-Patchbank wird gelesen; ihre Quellkennung wird ausdrücklich
-  als **Patch-Code** in Hexadezimalform dargestellt. Eine Umrechnung in physische
-  Ports ist noch nicht bestätigt.
+  als **Patch-Code** in Hexadezimalform dargestellt. OMNI-Eingänge werden zusätzlich für die Zuordnung
+  des lokalen Vorverstärkers ausgewertet.
 - DM7: Eingänge, Mix-Busse, Matrizen, Stereo und DCAs entsprechend den im
   Dateischema deklarierten Arrays. Das ist der gespeicherte Parameterspeicher,
   keine automatische Bestimmung des physischen Pultmodells oder der Belegung.
@@ -162,18 +162,44 @@ und Channel-Strips. Es werden keine Dateien an Konvertierungsdienste gesendet.
   Codebereiche werden als Dante oder Local bezeichnet; andere Codes bleiben
   sichtbar als **Quellcode**, ohne erfundene Portzuordnung. Jeder gefundene
   Kanalspeicherblock ist separat auswählbar. Seine gespeicherte Bezeichnung ist
-  sichtbar, eine unbestätigte Zuordnung zu aktuellem Stand/Szenennummern erfolgt
-  nicht.
+  sichtbar. Ein gültiger Containerindex kennzeichnet den aktuellen Stand
+  (0xfffe) und die Szenennummern; der aktuelle Stand wird zuerst geöffnet.
+  Ohne bestätigten Index heißen die Einträge nur Speicherblock.
 - CL/QL: 72 gespeicherte Mono- und 16 Stereo-Kanalslots. Diese gemeinsame
   Speicherstruktur ist nicht mit der physisch nutzbaren Kanalzahl eines QL1
   gleichzusetzen. Das konkrete Modell wird aus diesem Profil nicht sicher erkannt.
 
-Pegel, Gain/Trim, 48V, Pan, EQ-Kurven, Low-Cut und Dynamikwerte werden noch nicht
-angezeigt. Bei DM7 erfordern insbesondere die Verarbeitungsbänke und numerischen
-Skalierungen eine gesonderte Verifikation. Bei CL/QL ist deren Speicherzuordnung
-noch nicht bestätigt. Die begrenzten Yamaha-Strips lassen unbekannte Anzeigen
-vollständig weg; sie erzeugen keine 0-dB-Fader, ON-Badges oder neutralen Kurven.
-Auch aus Standardnamen wird kein Belegungsstatus abgeleitet.
+### DSP-Werte bei Yamaha DM7
+
+DM7 liest Fader-Level als vorzeichenbehaftete 16-Bit-Werte in 0,01 dB
+(`-32768` = −∞), `Input/Gain` als **digitalen** Gain in 0,01 dB und
+Pan/Balance als vorzeichenbehaftete 8-Bit-Werte von L63 bis R63. Das Diagramm
+normalisiert nur die Position; die Beschriftung behält den nativen Wertebereich.
+Lokaler analoger Gain und 48V werden ausschließlich bei bestätigtem OMNI-Patch
+(0x01401000 bis 0x0140101f) aus `Process/Omni/InputPort/HeadAmp` gelesen.
+Dante-/Remote-Headamps werden nicht aus Kanalnummern hergeleitet.
+
+Die EQ-Leseansicht zeigt alle gespeicherten Bänke mit Frequenz (0,1 Hz), Gain
+(0,01 dB), Q (0,001), Shelf-Typ, Bypass und Attenuator. `Setup/InputChannel/ActorMode/On`
+bestimmt, ob `PEQ/Select` (A/B) oder `ActorSelect` gilt. Ohne bestätigten Modus
+wird keine wirksame Eingangsbank behauptet. Die Bankauswahl im Detailfenster
+ändert ausschließlich die Leseansicht. Die Kurve für vollständige PRECISE-/LEGACY-
+Bänke ist ausdrücklich eine allgemeine PEQ-Näherung bei 48 kHz, kein Yamaha-DSP-
+Nachbau. ATT, HPF und LPF sind darin nicht enthalten; andere EQ-Modelle zeigen
+nur ihre Parameter. Schema-Typen, Breiten und Wertebereiche werden vor jeder
+Umrechnung geprüft. Unbekannte oder ungültige Werte bleiben leer.
+
+CL/QL-Profil 7 liest die Eingangs-Fader als BE-u16 bei Offset 2586 (96 Slots)
+mit der editorgeprüften stückweisen 0–1023-Skalierung und Kanal-On als Bitmaske
+bei 2382. Lokaler Headamp-Gain (u8 minus 6 dB, ab 1377) und 48V (Maske ab 1373)
+werden über den tatsächlichen Local-Patch zugeordnet. Dante und unbekannte
+Quellen erhalten keinen erfundenen Gain. Die Werte sind gespeicherte Portwerte,
+keine Aussage über aktuell angeschlossene Hardware.
+
+CL/QL-Pan, digitaler Gain, EQ und Dynamik sowie Yamaha-Low-Cut bleiben mangels
+vollständig bestätigter Zuordnung ausgeblendet. Auch aus Standardnamen wird
+kein Belegungsstatus abgeleitet. Unbekannte Anzeigen werden vollständig
+weggelassen, ohne neutrale Ersatzkurven oder erfundene 0-dB-Werte.
 
 ### Format und Grenzen
 
@@ -206,3 +232,8 @@ und [Songbook CL/QL-Beobachtungen](https://github.com/stoatworks-labs/songbook/b
 Die hier verwendeten DM7-Schemalängen und die relativen CLF-Blockpositionen wurden
 an den lokal bereitgestellten Beispielen geprüft; ein DM3-Parser oder absolute
 Offsets einer anderen CLF-Version werden nicht ungeprüft übernommen.
+
+Ergänzende Wertreferenzen: [editorgeprüfte CL/QL- und DM7-Zuordnungen](https://github.com/michaelkeithlewis/show-file-skills/blob/main/yamaha/references/FORMAT.md)
+und [DM7-Feldmap mit Nachweisstatus](https://github.com/michaelkeithlewis/show-file-skills/blob/main/yamaha/references/dm7-fields.md).
+Die Implementierung ist unabhängig und ausschließlich lesend. Skalierungen wurden
+zusätzlich gegen die lokal bereitgestellten Dateien und die Editoranzeige geprüft.
