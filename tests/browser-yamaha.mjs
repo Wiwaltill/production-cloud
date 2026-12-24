@@ -39,8 +39,7 @@ try{
    await evaluate(`document.querySelector('#file-${i}').click()`);await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);await delay(350);
    assert.ok(await evaluate(`document.querySelector('[data-reader-stage]').textContent.includes('Yamaha')`));
    assert.ok(await evaluate(`document.querySelectorAll('.channel-strip .channel-fader').length>0`),'Verified stored faders are visible');
-   if(files[i].format!=='clf')assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length`),0,'Unverified dynamics stay absent');
-   else assert.ok(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length>0`),'QL input dynamics are available');
+   assert.ok(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length>0`),'Yamaha dynamics are available');
    if(files[i].format==='clf'){assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-pan]')!==null&&document.querySelector('.channel-strip [data-yamaha-eq]')!==null`),'Verified CL/QL Pan and EQ are available');assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-input-flag=polarity]').length`),0,'Unverified CL/QL polarity stays absent');}
    if(i===0){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>');assert.equal(await evaluate(`document.querySelector('.channel-strip [data-input-flag=polarity]').dataset.state`),'an');}
    if(i===1){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead Mic');assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-gain]').textContent.includes('+35 dB')`),'CLF local preamp is read from the patched port');}
@@ -53,6 +52,14 @@ try{
     assert.ok(await evaluate(`document.querySelector('.eq-detail svg')!==null`),'Confirmed complete EQ has a larger approximation');
     await evaluate(`document.querySelector('.eq-detail .btn-close').click()`);await delay(350);
    }
+   if(i===0){for(const kind of ['gate','dyn']){
+    await evaluate(`document.querySelector('[data-dynamics-preview=${kind}]').click()`);await wait(`Boolean(document.querySelector('.dynamics-detail[open] [data-dynamics-bank]'))`);
+    assert.equal(await evaluate(`document.querySelector('[data-dynamics-bank]').options.length`),4);
+    await evaluate(`(()=>{const s=document.querySelector('[data-dynamics-bank]');s.value='2';s.dispatchEvent(new Event('change'));})()`);
+    assert.ok(await evaluate(`document.querySelector('.dynamics-detail [data-dynamics-curve]')!==null`));
+    assert.ok(await evaluate(`(()=>{const r=document.querySelector('.dynamics-detail').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})()`));
+    await evaluate(`document.querySelector('.dynamics-detail .btn-close').click()`);
+   }}
    if(i===1){
     assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-pan]').textContent.includes('Pan L21')`));
     await evaluate(`document.querySelector('[data-yamaha-eq]').click()`);await wait(`Boolean(document.querySelector('.eq-detail[open]'))`);

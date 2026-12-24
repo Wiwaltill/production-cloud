@@ -1,3 +1,4 @@
+import {dm7Dynamics} from './dm7-dynamics.mjs?v=7849c565ce1f';
 // DM7 numeric fields are read only when schema type, width and range agree.
 // Unit references and the distinction between stored EQ banks and active DSP:
 // docs/show-previews.md (DSP-Werte bei Yamaha DM7).
@@ -12,6 +13,7 @@ export function dm7Dsp(data,key,index,actorMode=null){
  const rawGain=read(['Input','Gain'],1,2,-9600,2400);if(rawGain!==null){dsp.trim=rawGain/100;dsp.trimLabel='D. Gain';}
  const panPath=['InputChannel','Mix'].includes(key)?['ToStereo','Pan']:['Out','Balance'];
  const rawPan=read(panPath,1,1,-63,63);if(rawPan!==null){const label=panPath[0]==='Out'?'Balance':'Pan';dsp.pan=rawPan/63*100;dsp.panLabel=label+' '+(rawPan===0?'C':(rawPan<0?'L':'R')+Math.abs(rawPan));}
+ const dynamics=dm7Dynamics(data,key,index,actorMode);if(dynamics[0])dsp.gateSettings=dynamics[0];if(dynamics[1])dsp.dynamics=dynamics[1];
  const count=data.count([...base,'PEQ','Bank']);if(count<1||count>4)return dsp;
  const mode=key==='InputChannel'?actorMode===true?'Actor':actorMode===false?'A/B':null:'A/B';
  const selected=mode==='Actor'?read(['PEQ','ActorSelect'],2,1,0,count-1):mode==='A/B'?state(data.value([...base,'PEQ','Select'],indices)):null;

@@ -23,7 +23,7 @@ async function render(link,state){
   const {renderWord}=await import('./word-reader.mjs?v=319505045d73');if(signal.aborted)return;
   const page=document.createElement('div');page.className='document-mini-page';renderWord(bytes,page,{thumbnail:true});if(!page.textContent.trim())throw new Error('Keine Textvorschau verfügbar.');container.replaceChildren(page);
  }else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-  const {parseShow,overviewTable}=await import('./show-overview.mjs?v=66b35f36ef47');if(signal.aborted)return;
+  const {parseShow,overviewTable}=await import('./show-overview.mjs?v=472ca6b4500f');if(signal.aborted)return;
   const model=await parseShow(bytes,link.dataset.readPreview);if(signal.aborted)return;const section=model.sections[0],page=document.createElement('div');page.className='document-mini-page document-mini-sheet';
   const heading=document.createElement('p');heading.textContent=model.title+' · '+section.title;const indexes=link.dataset.readPreview==='wwb'?['Kanal','Name','Modell','Serie','Frequenz (MHz)','Zone'].map(name=>section.columns.indexOf(name)).filter(index=>index>=0).slice(0,5):[0,1,2,3,4].filter(index=>index<section.columns.length);page.append(heading,overviewTable({...section,columns:indexes.map(index=>section.columns[index])},section.rows.slice(0,6).map(row=>indexes.map(index=>row[index]))));container.replaceChildren(page);
  }else{

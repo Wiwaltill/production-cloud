@@ -148,8 +148,7 @@ und Channel-Strips. Es werden keine Dateien an Konvertierungsdienste gesendet.
 
 - DM7: Kanalnummern, Namen, gespeicherte Farben, Kanal-On/Mute und
   Kanalpolarität, soweit die entsprechenden Felder vorhanden sind. Die
-  ausgewählte Eingangs-Patchbank wird gelesen; ihre Quellkennung wird ausdrücklich
-  als **Patch-Code** in Hexadezimalform dargestellt. OMNI-Eingänge werden zusätzlich für die Zuordnung
+  ausgewählte Eingangs-Patchbank wird gelesen; bestätigte Quellbereiche erscheinen als Dante, OMNI IN, AES/EBU IN oder USB IN mit Portnummer. Unbekannte Kennungen bleiben als **Patch-Code** sichtbar. OMNI-Eingänge werden zusätzlich für die Zuordnung
   des lokalen Vorverstärkers ausgewertet.
 - DM7: Eingänge, Mix-Busse, Matrizen, Stereo und DCAs entsprechend den im
   Dateischema deklarierten Arrays. Das ist der gespeicherte Parameterspeicher,
@@ -188,6 +187,18 @@ Bänke ist ausdrücklich eine allgemeine PEQ-Näherung bei 48 kHz, kein Yamaha-D
 Nachbau. ATT, HPF und LPF sind darin nicht enthalten; andere EQ-Modelle zeigen
 nur ihre Parameter. Schema-Typen, Breiten und Wertebereiche werden vor jeder
 Umrechnung geprüft. Unbekannte oder ungültige Werte bleiben leer.
+
+DM7-Dynamik liest die gespeicherten DYN-Slots mit allen Bänken, Status, Modell,
+Mix und Sidechain-Feldern. A/B- oder Actor-Auswahl folgt dem gespeicherten Setup;
+ohne bestätigten Modus wird keine aktive Eingangsbank behauptet. Die anklickbare
+Detailansicht zeigt die Bänke getrennt und verändert ausschließlich die Vorschau.
+GATE, Legacy Comp (`PM Comp`) und Comp 260 (`Classic Comp`) erhalten statische
+Kennlinien mit Threshold, Range bzw. Ratio, Knee, Out Gain und Mix. Attack,
+Hold, Decay und Release werden mit den modellspezifischen Einheiten dargestellt:
+Gate Hold/Decay und Legacy-Release aus Mikrosekunden; Comp-260-Attack aus
+Mikrosekunden, Release aus Zehntelmillisekunden. Knee verwendet dieselbe ausdrücklich
+angenäherte Darstellung wie die übrigen Pulte, keine VCM-Emulation. Andere Modelle
+und unbestätigte Ratio-Codes bleiben ohne erfundene Kennlinie mit Rohwerten sichtbar.
 
 CL/QL-Profil 7 liest die Eingangs-Fader als BE-u16 bei Offset 2586 (96 Slots)
 mit der editorgeprüften stückweisen 0–1023-Skalierung und Kanal-On als Bitmaske

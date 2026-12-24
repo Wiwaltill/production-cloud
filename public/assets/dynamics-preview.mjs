@@ -1,4 +1,4 @@
-import {dynamicsGraphic} from './dynamics-curve.mjs?v=36ad195cabc9';
+import {dynamicsGraphic} from './dynamics-curve.mjs?v=a4dc1f31591b';
 import {openShowDetail} from './show-detail.mjs?v=81ab6c61fbe6';
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const scalar=value=>['string','number','boolean'].includes(typeof value)?String(value).slice(0,1000):'';
@@ -33,11 +33,12 @@ export function m32Dynamics(records,path,kind){
 }
 const el=(tag,cls,text)=>{const item=document.createElement(tag);item.className=cls;if(text!==undefined)item.textContent=text;return item;};
 export function dynamicsDetail(data,name,trigger,signal){
- const content=el('div',''),groups=new Map();
- for(const r of data.rows){if(!groups.has(r.group))groups.set(r.group,[]);groups.get(r.group).push(r);}
- content.append(dynamicsGraphic(data,true));
- const grid=el('div','row g-3');for(const [group,rows] of groups){const col=el('section','col-12 col-md-6'),card=el('div','border rounded-3 p-3 h-100');card.append(el('h3','h6 mb-3',group));const list=el('dl','row small mb-0');for(const r of rows){const term=el('dt','col-6 text-break fw-normal text-body-secondary',r.label);term.title=r.key;list.append(term,el('dd','col-6 text-break fw-semibold',r.value));}card.append(list);col.append(card);grid.append(col);}
- content.append(grid);if(data.timeReference)content.append(el('p','small text-body-secondary mt-3 mb-0','Zeitstufen: Referenzanzeigen für 48 und 44,1 kHz. Die gespeicherte Samplerate ist nicht zuverlässig bestimmt; die Rohindizes bleiben sichtbar.'));if(data.truncated)content.append(el('p','alert alert-warning small mt-3 mb-0','Die Parameter sind für diese Vorschau zu umfangreich; die Anzeige ist gekürzt.'));openShowDetail(data.title+' · '+name,content,trigger,signal,'dynamics');
+ const content=el('div',''),body=el('div','');
+ const render=current=>{body.replaceChildren();const groups=new Map();for(const r of current.rows){if(!groups.has(r.group))groups.set(r.group,[]);groups.get(r.group).push(r);}body.append(dynamicsGraphic(current,true));
+ const grid=el('div','row g-3');for(const [group,rows] of groups){const col=el('section','col-12 col-md-6'),card=el('div','border rounded-3 p-3 h-100');card.append(el('h3','h6 mb-3',group));const list=el('dl','row small mb-0');for(const r of rows){const term=el('dt','col-6 text-break fw-normal text-body-secondary',r.label);term.title=r.key;list.append(term,el('dd','col-6 text-break fw-semibold',r.value));}card.append(list);col.append(card);grid.append(col);}body.append(grid);
+ if(current.timeReference)body.append(el('p','small text-body-secondary mt-3 mb-0','Zeitstufen: Referenzanzeigen für 48 und 44,1 kHz. Die gespeicherte Samplerate ist nicht zuverlässig bestimmt; die Rohindizes bleiben sichtbar.'));if(current.truncated)body.append(el('p','alert alert-warning small mt-3 mb-0','Die Parameter sind für diese Vorschau zu umfangreich; die Anzeige ist gekürzt.'));};
+ if(data.banks?.length){const label=el('label','d-block small mb-3','Gespeicherte Dynamikbank'),select=el('select','form-select mt-1');select.dataset.dynamicsBank='';for(const [i,bank] of data.banks.entries()){const option=el('option','',bank.label+(i===data.active?' · aktiv':''));option.value=String(i);select.append(option);}select.value=String(data.active??0);select.addEventListener('change',()=>render(data.banks[Number(select.value)]),{signal});label.append(select);content.append(label);if(data.active===null)content.append(el('p','alert alert-warning small','Die aktive Bank ist nicht bestimmt. Angezeigt werden die gespeicherten Werte der ausgewählten Bank.'));render(data.banks[data.active??0]);}else render(data);
+ content.append(body);openShowDetail((data.banks?'Dynamik · '+data.slotLabel:data.title)+' · '+name,content,trigger,signal,'dynamics');
 }
 export function dynamicsButton(data,name,signal){
  if(!data)return null;

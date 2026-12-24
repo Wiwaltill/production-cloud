@@ -3,10 +3,10 @@ const numeric=value=>typeof value==='number'&&Number.isFinite(value)?value:typeo
 const inRange=(value,min,max)=>value!==null&&Number.isFinite(value)&&value>=min&&value<=max;
 export function transferParameters(data){
  if(data.curveUnsupported)return {reason:data.curveUnsupported};
- const ql=data.source==='ql';
+ const ql=data.source==='ql',yamaha=ql||data.source==='dm7';
  const raw=key=>data.rows.find(row=>row.group==='Einstellungen'&&row.key===key)?.raw;
  const mode=raw(data.source==='wing'?'mdl':'mode'),threshold=numeric(raw('thr'));
- if(!(data.source==='wing'&&['COMP','GATE'].includes(mode)||ql&&['COMP','GATE'].includes(mode)||data.source==='m32'&&(data.kind==='dyn'&&mode==='COMP'||data.kind==='gate'&&['GATE','EXP2','EXP3','EXP4'].includes(mode))))return {reason:'Modell ohne Kennlinienvorschau'};
+ if(!(data.source==='wing'&&['COMP','GATE'].includes(mode)||yamaha&&['COMP','GATE'].includes(mode)||data.source==='m32'&&(data.kind==='dyn'&&mode==='COMP'||data.kind==='gate'&&['GATE','EXP2','EXP3','EXP4'].includes(mode))))return {reason:'Modell ohne Kennlinienvorschau'};
  if(!inRange(threshold,-120,0))return {reason:'Threshold fehlt oder ist ungültig'};
  let ratio,range=0,kneeIndex=0;
  if(mode==='COMP'){
@@ -14,15 +14,15 @@ export function transferParameters(data){
   if(!Number.isInteger(kneeIndex)||!inRange(kneeIndex,0,5))return {reason:'Knee fehlt oder ist ungültig'};
  }
  else{
-  range=ql?(raw('range')===-Infinity?Infinity:numeric(raw('range'))===null?null:-numeric(raw('range'))):numeric(raw('range'));
-  if(!(ql&&range===Infinity)&&!inRange(range,0,120))return {reason:'Range fehlt oder ist ungültig'};
+  range=yamaha?(raw('range')===-Infinity?Infinity:numeric(raw('range'))===null?null:-numeric(raw('range'))):numeric(raw('range'));
+  if(!(yamaha&&range===Infinity)&&!inRange(range,0,120))return {reason:'Range fehlt oder ist ungültig'};
   if(data.source==='wing'){
    const saved=raw('ratio'),match=/^1:(\d+(?:\.\d+)?)$/.exec(saved??'');ratio=saved==='gate'?Infinity:match?Number(match[1]):null;
   }else ratio=mode==='GATE'?Infinity:Number(mode.slice(3));
  }
  if(ratio!==Infinity&&!inRange(ratio,1,1000)||mode==='COMP'&&ratio===Infinity&&!ql)return {reason:'Ratio fehlt oder ist ungültig'};
  if(data.source==='m32'&&mode==='COMP'&&raw('auto')==='ON')return {reason:'Auto-Gain ist nicht statisch darstellbar'};
- const gain=(data.source==='m32'&&data.kind==='gate'||ql&&mode==='GATE')?0:numeric(raw(data.source==='wing'?'gain':'mgain'));
+ const gain=(data.source==='m32'&&data.kind==='gate'||yamaha&&mode==='GATE')?0:numeric(raw(data.source==='wing'?'gain':'mgain'));
  const mix=(data.source==='m32'&&data.kind==='gate'||ql)?100:numeric(raw('mix'));
  if(!inRange(gain,-60,60)||!inRange(mix,0,100))return {reason:'Gain oder Mix fehlt oder ist ungültig'};
  // The consoles publish a 0–5 index, not its dB width. This is a declared

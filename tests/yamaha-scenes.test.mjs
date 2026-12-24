@@ -5,7 +5,7 @@ import {parseDm7,parseClf,readYamahaMms,clfFader} from '../public/assets/yamaha-
 import {yamahaDm7Fixture,yamahaClfFixture,yamahaMixingFixture,yamahaOversizedFixture,yamahaClfIndexedFixture,yamahaHeadampFixture} from './helpers/yamaha-fixture.mjs';
 test('DM7 reads stored scenes, packed flags and explicitly raw patch codes with schema-checked DSP units',async()=>{
  const model=await parseDm7(yamahaDm7Fixture());assert.equal(model.snapshots.length,2);assert.match(model.snapshots[1].label,/Evening show/);
- const section=model.sections[0];assert.deepEqual(section.rows[0],['1','Lead <Voice>','Patch-Code 0x01a00000','Nein','-3','1.25','Pan L31']);assert.equal(section.rows[1][2],'Patch-Code 0x02b00001');assert.equal(section.rows[1][3],'Ja');
+ const section=model.sections[0];assert.deepEqual(section.rows[0],['1','Lead <Voice>','Dante 1','Nein','-3','1.25','Pan L31']);assert.equal(section.rows[1][2],'Patch-Code 0x02b00001');assert.equal(section.rows[1][3],'Ja');
  assert.equal(section.stripData['1'].polarity,true);assert.equal(section.stripData['1'].color,'BL');assert.equal(section.stripData['1'].fader,-3);assert.equal(section.stripData['2'].fader,-Infinity);assert.equal(section.stripData['1'].pan,-31/63*100);assert.equal(section.stripData['1'].trim,1.25);assert.equal(section.stripData['2'].trim,-42);assert.equal(section.stripData['1'].eqCurve,undefined);assert.equal(section.stripData['1'].headamp,undefined);
  assert.equal(model.snapshots[1].model.sections[0].rows[0][1],'Evening Vocal');
 });

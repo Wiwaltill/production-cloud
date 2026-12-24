@@ -12,9 +12,12 @@ export function yamahaMixingFixture(name='Lead <Voice>'){
  const band=collection('Band',21,9,4,[parameter('Frequency',4),parameter('Gain',2,1,1),parameter('Q',2),parameter('Bypass',0)]);
  const eqBank=collection('Bank',2,57,4,[parameter('Type',12,1,0),parameter('On',0)],[collection('Attenuator',13,2,1,[parameter('Gain',2,1,1)]),collection('LowShelving',15,3,1,[parameter('On',0),parameter('Q',2)]),collection('HighShelving',18,3,1,[parameter('On',0),parameter('Q',2)]),band]);
  const eq=collection('PEQ',40,230,1,[parameter('Select',0),parameter('ActorSelect',1)], [eqBank]);
- const schema=collection('Mixing',0,540,1,[],[collection('InputChannel',0,270,2,[],[label,input,patch,fader,collection('ToStereo',39,1,1,[parameter('Pan',1,1,1)]),eq])]);
- const values=Buffer.alloc(540);
- for(let i=0;i<2;i++){const at=i*270;text(values,at,i?'Other Input':name,16);text(values,at+16,i?'Red':'Blue',8);values[at+24]=i?0:1;values[at+27]=i?1:0;values.writeUInt32LE(0x01a00000+i,at+28);values.writeUInt32LE(0x02b00000+i,at+32);values.writeInt16LE(i?-32768:-300,at+36);values[at+38]=i?0:1;values.writeInt16LE(i?-4200:125,at+25);values.writeInt8(i?63:-31,at+39);values[at+40]=1;values[at+41]=2;
+ const dynBank=collection('Bank',2,74,4,[parameter('On',0),parameter('Type',16,1,0),parameter('MixBalance',1)],[collection('Parameter',18,4,10,[parameter('Value',4,1,1)]),collection('Label',58,16,1,[parameter('Name',16,1,0)])]);
+ const dyn=collection('Dynamics',270,298,2,[parameter('Select',0),parameter('ActorSelect',1)],[dynBank]);
+ const schema=collection('Mixing',0,1732,1,[],[collection('InputChannel',0,866,2,[],[label,input,patch,fader,collection('ToStereo',39,1,1,[parameter('Pan',1,1,1)]),eq,dyn])]);
+ const values=Buffer.alloc(1732);
+ for(let i=0;i<2;i++){const at=i*866;text(values,at,i?'Other Input':name,16);text(values,at+16,i?'Red':'Blue',8);values[at+24]=i?0:1;values[at+27]=i?1:0;values.writeUInt32LE(0x01a00000+i,at+28);values.writeUInt32LE(0x02b00000+i,at+32);values.writeInt16LE(i?-32768:-300,at+36);values[at+38]=i?0:1;values.writeInt16LE(i?-4200:125,at+25);values.writeInt8(i?63:-31,at+39);values[at+40]=1;values[at+41]=2;
+  for(let slot=0;slot<2;slot++){const d=at+270+slot*298;values[d]=slot?0:1;values[d+1]=2;for(let bank=0;bank<4;bank++){const b=d+2+bank*74;values[b]=1;text(values,b+1,slot?'Classic Comp':'GATE',16);values[b+17]=slot?75:100;const params=slot?[-1800,2500,1200,400,3,200,0,0,0,0]:[-3200,12,-4500,5000,180000,0,0,0,0,0];params.forEach((v,n)=>values.writeInt32LE(v,b+18+n*4));}}
   for(let bank=0;bank<4;bank++){const b=at+42+bank*57;text(values,b,'PRECISE',12);values[b+12]=1;values.writeInt16LE(-300,b+13);values.writeUInt16LE(4000,b+16);values.writeUInt16LE(4000,b+19);for(let n=0;n<4;n++){const q=b+21+n*9;values.writeUInt32LE([1250,3550,35500,63000][n],q);values.writeInt16LE(bank===1&&n===1?-650:0,q+4);values.writeUInt16LE(1400,q+6);values[q+8]=n===2?1:0;}}
  }
  return mms(schema,values);

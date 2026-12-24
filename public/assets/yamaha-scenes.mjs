@@ -1,5 +1,6 @@
+import {dm7InputSource} from './dm7-source.mjs?v=391cb452bdfd';
 import {qlDsp} from './ql-dsp.mjs?v=d2c06c2d7ebe';
-import {dm7Dsp} from './yamaha-dsp.mjs?v=ed193e0e8e68';
+import {dm7Dsp} from './yamaha-dsp.mjs?v=1b17ea5d56f4';
 // Read-only Yamaha MBDF/MMSXLIT and bounded CL/QL MEMAPI profiles.
 // Format observations, limits and intentionally omitted values: docs/show-previews.md.
 const MAX_FILE=8*1024*1024,MAX_BLOCK=4*1024*1024,MAX_TOTAL=32*1024*1024;
@@ -83,10 +84,9 @@ function dm7Model(bytes,label,setup){
   for(let i=0;i<count;i++){
    const get=path=>data.value([key,...path],[i]),text=path=>data.text([key,...path],[i]),id=String(i+1),name=text(['Label','Name'])?.trim()||title+' '+id;
    const on=bool(get(['Fader','On'])),polarity=bool(get(['Input','Phase'])),bank=get(['InPatch','Select']);
-   // Bank selection is a packed boolean in the supported schema. Source stays
-   // an explicit raw patch code: no unverified port-number conversion.
+   // Only confirmed input-port kinds are named; other codes stay explicit.
    const source=typeof bank==='boolean'?data.value([key,'InPatch','Bank','Source'],[i,bank?1:0]):null;
-   const sourceLabel=Number.isInteger(source)?'Patch-Code 0x'+source.toString(16).padStart(8,'0'):'';
+   const sourceLabel=dm7InputSource(source);
    const dsp=dm7Dsp(data,key,i,bool(setup?.value(['InputChannel','ActorMode','On'],[i])));
    if(key==='InputChannel'&&process&&source>=0x01401000&&source<=0x0140101f){
     const port=source-0x01401000,path=['Omni','InputPort','HeadAmp'];
@@ -104,7 +104,7 @@ function dm7Model(bytes,label,setup){
  return {title:'Yamaha DM7',kind:'mixer',metadata:[['Speicherstand',sceneTitle||label]],sections,warnings:[dmWarning]};
 }
 const level=value=>value===-Infinity?'−∞':Number.isFinite(value)?String(Math.round(value*100)/100):'';
-const dmWarning='Gespeicherte DM7-Werte: Fader, digitaler Gain, Pan/Balance und EQ-Bänder. OMNI-Gain nur bei bestätigtem lokalem Patch. Die EQ-Kurve ist eine PEQ-Näherung ohne ATT/HPF/LPF. Die Bankauswahl folgt dem gespeicherten Setup, sofern vorhanden. Andere Headamps und Dynamik bleiben unbestimmt.';
+const dmWarning='Gespeicherte DM7-Werte. EQ- und Dynamikkurven sind statische Näherungen. Nicht unterstützte Modelle und Quellen bleiben mit ihren gespeicherten Werten bzw. Codes sichtbar.';
 export async function parseDm7(input){
  const bytes=bytesOf(input),items=records(bytes),budget={total:0},snapshots=[];
  let setup=null;const setupItem=items.find(item=>item.tag==='#FILE'&&item.name==='Setup'&&!item.filename.endsWith('.old'));
