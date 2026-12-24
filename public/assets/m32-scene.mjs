@@ -1,6 +1,6 @@
 import {m32LowCut} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {m32Dynamics} from './dynamics-preview.mjs?v=e254e198a2ab';
-import {m32Eq} from './eq-curve.mjs?v=5571f1fbe66e';
+import {m32Eq} from './eq-curve.mjs?v=2d69e0b0c2cb';
 // Read-only M32/X32 SCN exports. See docs/show-previews.md for format references.
 const scalar=value=>typeof value==='string'?value.slice(0,1000):'';
 const enabled=value=>value==='ON'?true:value==='OFF'?false:undefined;

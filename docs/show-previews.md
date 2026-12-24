@@ -184,9 +184,21 @@ bestimmt, ob `PEQ/Select` (A/B) oder `ActorSelect` gilt. Ohne bestätigten Modus
 wird keine wirksame Eingangsbank behauptet. Die Bankauswahl im Detailfenster
 ändert ausschließlich die Leseansicht. Die Kurve für vollständige PRECISE-/LEGACY-
 Bänke ist ausdrücklich eine allgemeine PEQ-Näherung bei 48 kHz, kein Yamaha-DSP-
-Nachbau. ATT ist darin nicht enthalten; andere EQ-Modelle zeigen
+Nachbau. Der gespeicherte EQ-Attenuator wird wie unten beschrieben ergänzt; andere EQ-Modelle zeigen
 nur ihre Parameter. Schema-Typen, Breiten und Wertebereiche werden vor jeder
 Umrechnung geprüft. Unbekannte oder ungültige Werte bleiben leer.
+
+Der DM7-EQ-Attenuator (`PEQ/Bank/Attenuator/Gain`, vorzeichenbehaftetes i16,
+0,01 dB) erscheint direkt am EQ im Channel Strip. Die Gesamtlinie der kleinen
+und großen Vorschau addiert den gespeicherten Wert in dB zu den aktiven
+EQ-Bändern und Low-/High-Cuts. Der separate Eingangspegel vor dem EQ bleibt
+in der Vorschau auch bei ausgeschalteten EQ-Bändern berücksichtigt. Die
+Großansicht zeigt zusätzlich eine gestrichelte horizontale ATT-Referenzlinie.
+Bankwechsel verwenden den jeweiligen ATT-Wert; ohne bestätigte aktive Bank
+bleiben die Werte ausschließlich in der gespeicherten Bankansicht sichtbar.
+Unlesbare oder ungültige ATT-Werte werden als unbekannt behandelt und erzeugen
+keine erfundene Gesamtlinie. Der Plot bleibt auf ±18 dB begrenzt und schneidet
+außerhalb liegende Verläufe ab. CL/QL-Kurven bleiben von dieser Erweiterung unberührt.
 
 Der kanalbezogene Low-Cut stammt aus `HPF[Bank]`: Status als boolesches Feld,
 Frequenz als u32 in 0,1 Hz (20–2000 Hz), Flanke als u8 mit 6/12/18/24 dB/Okt.

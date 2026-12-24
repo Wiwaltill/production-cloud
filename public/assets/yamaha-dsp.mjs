@@ -23,7 +23,7 @@ export function dm7Dsp(data,key,index,actorMode=null){
   const bankPath=[...base,'PEQ','Bank'],bankIndices=[index,bankIndex];
   const value=path=>data.value([...bankPath,...path],bankIndices),text=path=>data.text([...bankPath,...path],bankIndices);
   const number=(path,type,size,min,max,extra=[])=>numeric(data,[...bankPath,...path],[...bankIndices,...extra],type,size,min,max);
-  const bank={label:String.fromCharCode(65+bankIndex),on:state(value(['On'])),model:text(['Type']),bands:[],attenuator:null,complete:true};
+  const bank={source:'dm7',label:String.fromCharCode(65+bankIndex),on:state(value(['On'])),model:text(['Type']),bands:[],attenuator:null,complete:true};
   const attenuation=number(['Attenuator','Gain'],1,2,-9600,2400);if(attenuation!==null)bank.attenuator=attenuation/100;
   const bandCount=data.count([...bankPath,'Band']);if(![4,8].includes(bandCount))bank.complete=false;
   for(let i=0;i<Math.min(bandCount,8);i++){

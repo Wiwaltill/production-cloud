@@ -1,11 +1,11 @@
 import {highCutView} from './high-cut.mjs?v=26e233b665d0';
-import {yamahaEqButton} from './yamaha-eq.mjs?v=1588f7be9bcf';
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=629591c84f33';
+import {yamahaEqButton} from './yamaha-eq.mjs?v=cec23cd183c8';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=0755c19e52d3';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
-import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=5571f1fbe66e';
-import {parseM32} from './m32-scene.mjs?v=639863a8ac05';
+import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=2d69e0b0c2cb';
+import {parseM32} from './m32-scene.mjs?v=f05007cb0464';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;

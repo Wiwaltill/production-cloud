@@ -22,7 +22,7 @@ export function yamahaMixingFixture(name='Lead <Voice>'){
   for(let bank=0;bank<4;bank++){const f=at+866+bank*6;values[f]=bank===0?0:1;values.writeUInt32LE([800,1250,2500,1000][bank],f+1);values[f+5]=[12,18,24,6][bank];}
   for(let bank=0;bank<4;bank++){const f=at+890+bank*6;values[f]=bank===0?0:1;values.writeUInt32LE([160000,100000,80000,125000][bank],f+1);values[f+5]=bank===2?6:12;}
   for(let slot=0;slot<2;slot++){const d=at+270+slot*298;values[d]=slot?0:1;values[d+1]=2;for(let bank=0;bank<4;bank++){const b=d+2+bank*74;values[b]=1;text(values,b+1,slot?'Classic Comp':'GATE',16);values[b+17]=slot?75:100;const params=slot?[-1800,2500,1200,400,3,200,0,0,0,0]:[-3200,12,-4500,5000,180000,0,0,0,0,0];params.forEach((v,n)=>values.writeInt32LE(v,b+18+n*4));}}
-  for(let bank=0;bank<4;bank++){const b=at+42+bank*57;text(values,b,'PRECISE',12);values[b+12]=1;values.writeInt16LE(-300,b+13);values.writeUInt16LE(4000,b+16);values.writeUInt16LE(4000,b+19);for(let n=0;n<4;n++){const q=b+21+n*9;values.writeUInt32LE([1250,3550,35500,63000][n],q);values.writeInt16LE(bank===1&&n===1?-650:0,q+4);values.writeUInt16LE(1400,q+6);values[q+8]=n===2?1:0;}}
+  for(let bank=0;bank<4;bank++){const b=at+42+bank*57;text(values,b,'PRECISE',12);values[b+12]=1;values.writeInt16LE([0,-300,-650,-1200][bank],b+13);values.writeUInt16LE(4000,b+16);values.writeUInt16LE(4000,b+19);for(let n=0;n<4;n++){const q=b+21+n*9;values.writeUInt32LE([1250,3550,35500,63000][n],q);values.writeInt16LE(bank===1&&n===1?-650:0,q+4);values.writeUInt16LE(1400,q+6);values[q+8]=n===2?1:0;}}
  }
  return mms(schema,values);
 }

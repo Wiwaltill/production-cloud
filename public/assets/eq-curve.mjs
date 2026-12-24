@@ -43,28 +43,34 @@ export function eqResponse(bands,frequency){
  }
  return db;
 }
+// A separately stored pre-EQ level shifts the whole response, independently of band bypass.
+function attenuation(eq){
+ if(!eq||!Object.hasOwn(eq,'attenuator'))return 0;
+ return Number.isFinite(eq.attenuator)&&eq.attenuator>=-96&&eq.attenuator<=24?eq.attenuator:null;
+}
 export function channelEqResponse(eq,on,cut,hz,highCut=null){
- if(on&&(!eq||eq.unsupported)||cut?.on===true&&!lowCutValid(cut)||highCut?.on===true&&!highCutValid(highCut))return null;
- return (on&&eq?eqResponse(eq.bands,hz):0)+(cut?.on===true?lowCutResponse(cut,hz):0)+(highCut?.on===true?highCutResponse(highCut,hz):0);
+ if(attenuation(eq)===null||on&&(!eq||eq.unsupported)||cut?.on===true&&!lowCutValid(cut)||highCut?.on===true&&!highCutValid(highCut))return null;
+ return attenuation(eq)+(on&&eq?eqResponse(eq.bands,hz):0)+(cut?.on===true?lowCutResponse(cut,hz):0)+(highCut?.on===true?highCutResponse(highCut,hz):0);
 }
 let eqChartId=0;
 export function eqGraphic(eq,on,large=false,cut=null,highCut=null){
  if(!eq&&!cut&&!highCut)return null;
  const eqMissing=!eq;eq??={bands:[],unsupported:false};
- const bands=eq.unsupported?[]:eq.bands;
- const cutValid=lowCutValid(cut),cutActive=cutValid&&cut.on===true,highValid=highCutValid(highCut),highActive=highValid&&highCut.on===true,active=on||cutActive||highActive;
+ const bands=eq.unsupported?[]:eq.bands,att=attenuation(eq),attActive=att!==null&&att!==0;
+ const cutValid=lowCutValid(cut),cutActive=cutValid&&cut.on===true,highValid=highCutValid(highCut),highActive=highValid&&highCut.on===true,active=on||cutActive||highActive||attActive;
  const box=document.createElement('figure');box.className='my-2';
  const caption=document.createElement('figcaption');caption.className='text-center text-body-secondary';caption.style.fontSize=large?'.8rem':'.65rem';
+ if(att===null){caption.textContent='EQ-Attenuator nicht lesbar';box.append(caption);return box;}
  if(on&&eqMissing){caption.textContent='EQ-Banddaten fehlen';box.append(caption);return box;}
  if(eq.unsupported&&(on||!(cutActive||highActive))){caption.textContent='EQ-Modell nicht darstellbar';box.append(caption);return box;}
  if(cut?.on===true&&!cutValid){caption.textContent='Low-Cut an · Frequenz oder Flanke nicht lesbar';box.append(caption);return box;}
  if(highCut?.on===true&&!highValid){caption.textContent='High-Cut an · Frequenz oder Flanke nicht lesbar';box.append(caption);return box;}
- const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',large?'0 0 480 240':'0 0 160 85');svg.setAttribute('role','img');svg.setAttribute('aria-label','EQ und Filter, '+(active?'aktiver Verlauf':'gespeicherte Einstellungen')+', näherungsweise');svg.classList.add('w-100');svg.style.display='block';svg.dataset.eqActive=String(on);svg.dataset.lowCutActive=String(cutActive);svg.dataset.highCutActive=String(highActive);
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',large?'0 0 480 240':'0 0 160 85');svg.setAttribute('role','img');svg.setAttribute('aria-label','EQ und Filter, '+(active?'aktiver Verlauf':'gespeicherte Einstellungen')+', näherungsweise');svg.classList.add('w-100');svg.style.display='block';svg.dataset.eqActive=String(on);svg.dataset.lowCutActive=String(cutActive);svg.dataset.highCutActive=String(highActive);if(Object.hasOwn(eq,'attenuator'))svg.dataset.eqAttenuator=String(att);
  let plot;
  const node=(name,attrs,parent)=>{const item=document.createElementNS(ns,name);for(const [key,value] of Object.entries(attrs))item.setAttribute(key,String(value));(parent??(plot&&['path','circle'].includes(name)?plot:svg)).append(item);return item;};
  const left=large?34:8,right=large?464:152,top=large?12:6,bottom=large?210:66;
  const x=f=>left+(right-left)*Math.log10(f/20)/3,y=db=>(top+bottom)/2-db*(bottom-top)/36;
- const title=node('title',{});title.textContent=[...bands.map(b=>`${Math.round(b.f)} Hz · ${b.g} dB · Q ${b.q}`),...(cut?['Low-Cut '+(cut.on===true?'an':cut.on===false?'aus':'unbekannt')+' · '+(cut.frequency??'–')+' Hz · '+(cut.slope??'–')+' dB/Okt']:[]),...(highCut?['High-Cut '+(highCut.on===true?'an':highCut.on===false?'aus':'unbekannt')+' · '+(highCut.frequency??'–')+' Hz · '+(highCut.slope??'–')+' dB/Okt']:[])].join('; ');
+ const title=node('title',{});title.textContent=[...bands.map(b=>`${Math.round(b.f)} Hz · ${b.g} dB · Q ${b.q}`),...(cut?['Low-Cut '+(cut.on===true?'an':cut.on===false?'aus':'unbekannt')+' · '+(cut.frequency??'–')+' Hz · '+(cut.slope??'–')+' dB/Okt']:[]),...(highCut?['High-Cut '+(highCut.on===true?'an':highCut.on===false?'aus':'unbekannt')+' · '+(highCut.frequency??'–')+' Hz · '+(highCut.slope??'–')+' dB/Okt']:[]),...(Object.hasOwn(eq,'attenuator')?['EQ ATT '+att+' dB']:[])].join('; ');
  for(const db of [-12,0,12])node('line',{x1:left,x2:right,y1:y(db),y2:y(db),stroke:'currentColor',opacity:db===0?.35:.12});
  for(const f of [100,1000,10000])node('line',{x1:x(f),x2:x(f),y1:top,y2:bottom,stroke:'currentColor',opacity:.12});
  const clipId='eq-plot-'+(++eqChartId),defs=node('defs',{}),clip=node('clipPath',{id:clipId},defs);node('rect',{x:left,y:top,width:right-left,height:bottom-top},clip);plot=node('g',{'clip-path':'url(#'+clipId+')'});
@@ -75,11 +81,12 @@ export function eqGraphic(eq,on,large=false,cut=null,highCut=null){
  if(!on&&(cutActive||highActive)&&bands.length)node('path',{d:pathFor(bands),fill:'none',stroke:'currentColor',opacity:.35,'stroke-width':1,'stroke-dasharray':'4 3','data-eq-reference':''});
  if(large&&cutValid){node('path',{d:pathForResponse(hz=>lowCutResponse(cut,hz)),fill:'none',stroke:'var(--bs-info)',opacity:cut.on===true?.8:.35,'stroke-width':1.2,'stroke-dasharray':'3 3','data-low-cut-curve':''});if(cut.frequency>=20&&cut.frequency<=20000)node('circle',{cx:x(cut.frequency),cy:y(cutActive?response(cut.frequency):lowCutResponse(cut,cut.frequency)),r:3,fill:'var(--bs-info)','data-low-cut-marker':''});}
  if(large&&highValid){node('path',{d:pathForResponse(hz=>highCutResponse(highCut,hz)),fill:'none',stroke:'var(--bs-success)',opacity:highActive?.8:.35,'stroke-width':1.2,'stroke-dasharray':'3 3','data-high-cut-curve':''});node('circle',{cx:x(highCut.frequency),cy:y(highActive?response(highCut.frequency):highCutResponse(highCut,highCut.frequency)),r:3,fill:'var(--bs-success)','data-high-cut-marker':''});}
+ if(large&&Object.hasOwn(eq,'attenuator'))node('path',{d:pathForResponse(()=>att),fill:'none',stroke:'var(--bs-warning)',opacity:.6,'stroke-width':1,'stroke-dasharray':'3 3','data-eq-attenuator-line':''});
  const path=pathForResponse(response);
  node('path',{d:path,fill:'none',stroke:active?'var(--bs-primary)':'currentColor','data-eq-total':'','stroke-width':1.8,...(!active?{'stroke-dasharray':'4 3',opacity:.6}:{})});
  if(large)for(const [index,b] of bands.entries()){if(b.f<20||b.f>20000)continue;const dot=node('circle',{cx:x(b.f),cy:y(on?response(b.f):eqResponse(bands,b.f)),r:3,fill:bandColor(index),'data-eq-band':''});const title=document.createElementNS(ns,'title');title.textContent='Band '+b.label+' · '+b.f+' Hz · '+b.g+' dB · Q '+b.q;dot.append(title);}
  for(const [f,label] of (large?[[20,'20 Hz'],[100,'100'],[1000,'1 kHz'],[10000,'10k'],[20000,'20k']]:[[20,'20'],[1000,'1k'],[20000,'20k']])){const text=node('text',{x:x(f),y:large?232:80,'font-size':large?12:9,'text-anchor':f===20?'start':f===20000?'end':'middle',fill:'currentColor',opacity:.65});text.textContent=label;}
- caption.textContent=cutActive?(on?'EQ + Low-Cut · ±18 dB':'EQ aus · Low-Cut an'):on?'EQ · ±18 dB':'EQ aus · gespeicherte Kurve';if(!bands.length&&!on&&cut)caption.textContent=cut.on===true?'Low-Cut an':'Low-Cut '+(cut.on===false?'aus':'Status –')+' · gespeichert';if(cut?.on===null)caption.textContent+=' · LC-Status unbekannt';if(highCut)caption.textContent+=' · High-Cut '+(highCut.on===true?'an':highCut.on===false?'aus':'Status unbekannt');if(eq.unsupported)caption.textContent+=' · EQ-Modell nicht darstellbar';box.append(svg,caption);return box;
+ caption.textContent=cutActive?(on?'EQ + Low-Cut · ±18 dB':'EQ aus · Low-Cut an'):on?'EQ · ±18 dB':'EQ aus · gespeicherte Kurve';if(!bands.length&&!on&&cut)caption.textContent=cut.on===true?'Low-Cut an':'Low-Cut '+(cut.on===false?'aus':'Status –')+' · gespeichert';if(cut?.on===null)caption.textContent+=' · LC-Status unbekannt';if(highCut)caption.textContent+=' · High-Cut '+(highCut.on===true?'an':highCut.on===false?'aus':'Status unbekannt');if(Object.hasOwn(eq,'attenuator'))caption.textContent+=' · ATT '+att.toLocaleString('de-DE',{maximumFractionDigits:2})+' dB';if(eq.unsupported)caption.textContent+=' · EQ-Modell nicht darstellbar';box.append(svg,caption);return box;
 }
 
 const bandColor=index=>['var(--bs-primary)','var(--bs-success)','var(--bs-danger)','var(--bs-purple)','var(--bs-info)','var(--bs-warning)','var(--bs-orange)','var(--bs-pink)'][index%8];

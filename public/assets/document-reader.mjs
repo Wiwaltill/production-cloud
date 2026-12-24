@@ -81,7 +81,7 @@ async function openReader(link){
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
   else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=319505045d73');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
   else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=27210b9eb3b1');if(active!==session)return;
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=aac3349da15e');if(active!==session)return;
    const model=await parseShow(bytes,link.dataset.readPreview);if(active!==session)return;el('[data-reader-sheet]').hidden=false;
    showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal);
    status(model.warnings.join(' '),model.warnings.length>0);
