@@ -106,8 +106,9 @@ function dm7Model(bytes,label,setup,thumbnail=false){
 }
 const level=value=>value===-Infinity?'−∞':Number.isFinite(value)?String(Math.round(value*100)/100):'';
 const dmWarning='Gespeicherte DM7-Werte. EQ- und Dynamikkurven sind statische Näherungen. Nicht unterstützte Modelle und Quellen bleiben mit ihren gespeicherten Werten bzw. Codes sichtbar.';
-export async function parseDm7(input,{thumbnail=false}={}){
+export async function parseDm7(input,{thumbnail=false,onProgress=()=>{}}={}){
  const bytes=bytesOf(input),items=records(bytes),budget={total:0},snapshots=[];
+ const total=thumbnail?1:items.filter(item=>item.tag==='#FILE'&&!item.filename.endsWith('.old')&&(item.name==='Current'||item.name.startsWith('Scn/')&&item.filename.endsWith('.dm7s'))).length;onProgress({completed:0,total});
  let setup=null;const setupItem=items.find(item=>item.tag==='#FILE'&&item.name==='Setup'&&!item.filename.endsWith('.old'));
  if(setupItem&&!thumbnail){const fields=records(await inflate(setupItem.data,budget)),field=fields.find(item=>item.name==='Setup');if(field)setup=readYamahaMms(field.data);}
  for(const item of items){
@@ -115,7 +116,7 @@ export async function parseDm7(input,{thumbnail=false}={}){
   if(thumbnail&&items.some(entry=>entry.name==='Current'&&!entry.filename.endsWith('.old'))&&item.name!=='Current')continue;
   if(snapshots.length>=128)throw new Error('Die Yamaha-Datei enthält zu viele Speicherstände für diese Vorschau.');
   const label=item.name==='Current'?'Aktueller Stand':'Szene '+(snapshots.filter(item=>item.scene).length+1);
-  const model=dm7Model(await inflate(item.data,budget),label,setup,thumbnail);snapshots.push({label:model.metadata[0][1]===label?label:label+' · '+model.metadata[0][1],model,scene:item.name!=='Current'});if(thumbnail)break;
+  const model=dm7Model(await inflate(item.data,budget),label,setup,thumbnail);snapshots.push({label:model.metadata[0][1]===label?label:label+' · '+model.metadata[0][1],model,scene:item.name!=='Current'});onProgress({completed:snapshots.length,total});if(thumbnail)break;
  }
  if(!snapshots.length)throw new Error('Die DM7-Datei enthält keinen unterstützten aktuellen Stand oder gespeicherte Szenen.');
  return {...snapshots[0].model,snapshots};
@@ -163,20 +164,25 @@ function clfSceneRanges(bytes){
  }
  return ranges;
 }
-export function parseClf(input,{thumbnail=false}={}){
+export function parseClf(input,{thumbnail=false,onProgress=()=>{}}={}){
  const bytes=bytesOf(input),r=reader(bytes);if(bytes.length<40||r.u32(0)!==1||r.u32(4,false)!==40)fail();
- const snapshots=[],ranges=clfSceneRanges(bytes),currentRange=ranges.find(range=>range.id===0xfffe);
+ const snapshots=[],ranges=clfSceneRanges(bytes),currentRange=ranges.find(range=>range.id===0xfffe),blocks=[];
  for(let at=40;at+20<=bytes.length;at+=4){
   if(r.u32(at)!==0x6cff)continue;const header=r.u32(at+4),size=r.u32(at+16);if(header!==20||at+header+size>bytes.length)fail();
   if(string(bytes,at+8,8)==='MEMAPI'){
    if(size!==0x9a1c)throw new Error('Diese CL/QL-MEMAPI-Version wird noch nicht zuverlässig unterstützt.');
-   if(thumbnail&&currentRange&&!(at>=currentRange.start&&at+header+size<=currentRange.end)){at=align(at+header+size)-4;continue;}
-   if(snapshots.length>=128)fail();const model=clfModel(bytes.subarray(at+header,at+header+size),snapshots.length,thumbnail);
-   const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end),label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(snapshots.length+1);
-   if(range)model.metadata[0]=['Speicherstand',label];
-   snapshots.push({label:label+(model.metadata[1]?' · '+model.metadata[1][1]:''),model,current:range?.id===0xfffe});if(thumbnail)break;
+   if(!thumbnail||!currentRange||at>=currentRange.start&&at+header+size<=currentRange.end)blocks.push({at,header,size});
+   if(blocks.length>128)fail();
+   if(thumbnail&&blocks.length)break;
   }
   at=align(at+header+size)-4;
+ }
+ onProgress({completed:0,total:blocks.length});
+ for(const {at,header,size} of blocks){
+  const model=clfModel(bytes.subarray(at+header,at+header+size),snapshots.length,thumbnail);
+  const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end),label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(snapshots.length+1);
+  if(range)model.metadata[0]=['Speicherstand',label];
+  snapshots.push({label:label+(model.metadata[1]?' · '+model.metadata[1][1]:''),model,current:range?.id===0xfffe});onProgress({completed:snapshots.length,total:blocks.length});
  }
  if(!snapshots.length)throw new Error('In dieser CL/QL-Datei wurde kein unterstützter Kanalspeicher gefunden.');
  snapshots.sort((a,b)=>Number(b.current)-Number(a.current));

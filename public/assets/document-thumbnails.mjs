@@ -1,10 +1,10 @@
-import {readYamahaAsync} from './yamaha-loader.mjs?v=c4cfcf8a4fc5';
-import {fetchPreview} from './office-files.mjs?v=4159aa73af8a';
+import {readYamahaAsync} from './yamaha-loader.mjs?v=8ee2e5e6fa7e';
+import {fetchPreview} from './office-files.mjs?v=4eea045ed06a';
 import {openPdf} from './pdf-source.mjs?v=bae7d5972957';
 const MAX_THUMB_BYTES=10*1024*1024,states=new Map(),queue=[];let running=0;
 function sheetPreview(bytes,signal){
  return new Promise((resolve,reject)=>{
-  const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=ffce4c6b33dc',import.meta.url),{type:'module'});
+  const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=ebadb9abf643',import.meta.url),{type:'module'});
   const abort=()=>{worker.terminate();reject(new DOMException('Abgebrochen','AbortError'));};signal.addEventListener('abort',abort,{once:true});
   const finish=(error,result)=>{signal.removeEventListener('abort',abort);worker.terminate();error?reject(error):resolve(result);};
   worker.onerror=()=>finish(new Error('Tabellenvorschau nicht verfügbar.'));
@@ -21,10 +21,10 @@ async function render(link,state){
   const task=page.render({canvas,canvasContext:canvas.getContext('2d'),viewport});state.cleanup.push(()=>task.cancel());await task.promise;if(signal.aborted)return;container.replaceChildren(canvas);
   await loading.destroy();state.cleanup=[];
  }else if(link.dataset.readPreview==='docx'){
-  const {renderWord}=await import('./word-reader.mjs?v=319505045d73');if(signal.aborted)return;
+  const {renderWord}=await import('./word-reader.mjs?v=b4c5001883c5');if(signal.aborted)return;
   const page=document.createElement('div');page.className='document-mini-page';renderWord(bytes,page,{thumbnail:true});if(!page.textContent.trim())throw new Error('Keine Textvorschau verfügbar.');container.replaceChildren(page);
  }else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-  const {parseShow,overviewTable}=await import('./show-overview.mjs?v=7ab8e00c1063');if(signal.aborted)return;
+  const {parseShow,overviewTable}=await import('./show-overview.mjs?v=419c4f78f96e');if(signal.aborted)return;
   const model=await (['dm7','clf'].includes(link.dataset.readPreview)?readYamahaAsync(bytes,link.dataset.readPreview,signal,{thumbnail:true}):parseShow(bytes,link.dataset.readPreview));if(signal.aborted)return;const section=model.sections[0],page=document.createElement('div');page.className='document-mini-page document-mini-sheet';
   const heading=document.createElement('p');heading.textContent=model.title+' · '+section.title;const indexes=link.dataset.readPreview==='wwb'?['Kanal','Name','Modell','Serie','Frequenz (MHz)','Zone'].map(name=>section.columns.indexOf(name)).filter(index=>index>=0).slice(0,5):[0,1,2,3,4].filter(index=>index<section.columns.length);page.append(heading,overviewTable({...section,columns:indexes.map(index=>section.columns[index])},section.rows.slice(0,6).map(row=>indexes.map(index=>row[index]))));container.replaceChildren(page);
  }else{

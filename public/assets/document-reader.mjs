@@ -1,7 +1,7 @@
-import {readYamahaAsync} from './yamaha-loader.mjs?v=c4cfcf8a4fc5';
+import {readYamahaAsync} from './yamaha-loader.mjs?v=8ee2e5e6fa7e';
 import {observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {openPdf} from './pdf-source.mjs?v=bae7d5972957';
-import {fetchPreview} from './office-files.mjs?v=4159aa73af8a';
+import {fetchPreview} from './office-files.mjs?v=4eea045ed06a';
 let modal,active;
 function makeModal(){
  if(modal)return modal;
@@ -16,6 +16,12 @@ function makeModal(){
 }
 const el=selector=>modal.querySelector(selector);
 const status=(text,show=false,error=false)=>{el('[data-reader-status]').textContent=text;el('[data-reader-status]').classList.toggle('alert-danger',error);el('[data-reader-status]').classList.toggle('alert-info',!error);el('[data-reader-status]').hidden=!show;};
+function loading(label,completed=null,total=null){
+ const stage=el('[data-reader-stage]');let box=stage.querySelector('[data-reader-loading]');
+ if(!box){box=document.createElement('div');box.className='card border-0 shadow-sm mx-auto my-5 p-4';box.style.maxWidth='28rem';box.dataset.readerLoading='';box.innerHTML='<p class="small mb-2" role="status" aria-live="polite" data-loading-label></p><div class="progress" role="progressbar" aria-label="Dateivorschau laden" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar progress-bar-striped progress-bar-animated"></div></div>';stage.replaceChildren(box);}
+ box.querySelector('[data-loading-label]').textContent=label;const progress=box.querySelector('[role=progressbar]'),bar=progress.firstElementChild,known=Number.isFinite(completed)&&Number.isFinite(total)&&total>0;
+ if(known){const percent=Math.round(Math.max(0,Math.min(1,completed/total))*100);progress.setAttribute('aria-valuenow',String(percent));bar.style.width=percent+'%';bar.textContent=percent+' %';}else{progress.removeAttribute('aria-valuenow');bar.style.width='100%';bar.textContent='';}
+}
 async function readPdf(bytes,session){
  const loading=await openPdf(bytes);if(session.abort.signal.aborted){await loading.destroy();return;}
  session.cleanup.push(()=>{loading.destroy().catch(()=>{});});
@@ -48,7 +54,7 @@ async function readPdf(bytes,session){
  let resizeTimer,lastWidth=stage.clientWidth;const observer=new ResizeObserver(()=>{if(Math.abs(stage.clientWidth-lastWidth)<1)return;lastWidth=stage.clientWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>run(false),120);});observer.observe(stage);session.cleanup.push(()=>{clearTimeout(resizeTimer);observer.disconnect();task?.cancel();});await render();
 }
 async function readSpreadsheet(bytes,session){
- const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=ffce4c6b33dc',import.meta.url),{type:'module'});let next=0,pending=new Map(),sheet=0,page=0,revision=0;
+ const worker=new Worker(new URL('./spreadsheet-worker.mjs?v=ebadb9abf643',import.meta.url),{type:'module'});let next=0,pending=new Map(),sheet=0,page=0,revision=0;
  session.cleanup.push(()=>{worker.terminate();for(const request of pending.values())request.reject(new Error('Vorschau geschlossen.'));pending.clear();});
  worker.onmessage=event=>{const entry=pending.get(event.data.id);if(!entry)return;pending.delete(event.data.id);event.data.ok?entry.resolve(event.data):entry.reject(new Error(event.data.message));};
  worker.onerror=()=>{for(const entry of pending.values())entry.reject(new Error('Die Tabellenansicht konnte nicht geladen werden.'));pending.clear();};
@@ -76,19 +82,19 @@ async function openReader(link){
  el('[data-pdf-search]').hidden=true;el('[data-reader-search-toggle]').setAttribute('aria-expanded','false');
  el('[data-sheet-select]').setAttribute('aria-label','Tabellenblatt');
  el('[data-reader-pdf]').hidden=true;el('[data-reader-sheet]').hidden=true;el('[data-reader-info]').textContent='';el('[data-reader-stage]').replaceChildren();el('.modal-title').textContent=link.dataset.readTitle||'Lesevorschau';el('[data-reader-download]').href=link.href;
- bootstrap.Modal.getOrCreateInstance(modal).show();status('Dokument wird geladen …');
+ bootstrap.Modal.getOrCreateInstance(modal).show();status('Dokument wird geladen …');loading('Datei wird geladen …');
  try{
-  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined);if(active!==session)return;
+  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined,({loaded,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Datei wird geladen …',loaded,total);});if(active!==session)return;loading('Vorschau wird vorbereitet …');
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
-  else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=319505045d73');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
+  else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=b4c5001883c5');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
   else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=7ab8e00c1063');if(active!==session)return;
-   const model=await (['dm7','clf'].includes(link.dataset.readPreview)?readYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal):parseShow(bytes,link.dataset.readPreview));if(active!==session)return;el('[data-reader-sheet]').hidden=false;
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=419c4f78f96e');if(active!==session)return;
+   const model=await (['dm7','clf'].includes(link.dataset.readPreview)?readYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{onProgress:({completed,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Speicherstände werden ausgewertet: '+completed+' von '+total,completed,total);}}):parseShow(bytes,link.dataset.readPreview));if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
    showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal);
    status(model.warnings.join(' '),model.warnings.length>0);
   }
   else if(link.dataset.readPreview==='xlsx'||link.dataset.readPreview==='xls')await readSpreadsheet(bytes,session);
   else throw new Error('Dieses Dateiformat unterstützt keine Lesevorschau.');
- }catch(error){if(active===session&&!session.abort.signal.aborted)status(error.name==='PasswordException'?'Passwortgeschützte PDFs werden in der Vorschau nicht unterstützt.':error.message||'Die Vorschau konnte nicht geladen werden. Bitte die Originaldatei herunterladen.',true,true);}
+ }catch(error){if(active===session&&!session.abort.signal.aborted){el('[data-reader-loading]')?.remove();status(error.name==='PasswordException'?'Passwortgeschützte PDFs werden in der Vorschau nicht unterstützt.':error.message||'Die Vorschau konnte nicht geladen werden. Bitte die Originaldatei herunterladen.',true,true);}}
 }
 document.addEventListener('click',event=>{const link=event.target.closest('a[data-read-preview]');if(link){event.preventDefault();openReader(link);}});

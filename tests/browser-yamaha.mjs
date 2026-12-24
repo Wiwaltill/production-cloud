@@ -13,10 +13,11 @@ for(const path of JSON.parse(process.env.YAMAHA_EXTRA_FILES||'[]'))files.push({f
 const server=createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',/\.(mjs|js)$/.test(url.pathname)?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
+ if(url.pathname==='/slow'){const bytes=files[0].bytes,half=Math.floor(bytes.length/2);res.setHeader('Content-Length',String(bytes.length));res.write(bytes.subarray(0,half));await delay(900);res.end(bytes.subarray(half));return;}
  if(url.pathname.startsWith('/file/')){res.end(files[Number(url.pathname.slice(6))]?.bytes||'invalid');return;}
  res.setHeader('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self';connect-src 'self';img-src 'self' data:;object-src 'none';base-uri 'none'");
  const links=files.map((file,i)=>`<div class="col-6"><a id="file-${i}" class="document-preview-thumbnail ratio ratio-16x9" data-document-thumb data-document-size="${file.bytes.length}" data-read-preview="${file.format}" href="/file/${i}"><div data-document-thumb-content></div><span data-document-thumb-fallback>Yamaha</span></a></div>`).join('');
- res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row">'+links+'</div><a id="bad" data-read-preview="dm7" href="/file/999">Invalid Yamaha</a></main>');
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row">'+links+'</div><a id="slow" data-read-preview="dm7" href="/slow">Slow preview</a><a id="bad" data-read-preview="dm7" href="/file/999">Invalid Yamaha</a></main>');
  }catch(error){res.statusCode=500;res.end(error.message);}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const profile=await mkdtemp(join(tmpdir(),'pc-yamaha-browser-')),chrome=process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
@@ -122,8 +123,13 @@ try{
    await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0);
   }
  }
+ await evaluate(`window.loadingPhases=[];window.loadingObserver=new MutationObserver(()=>{const label=document.querySelector('[data-loading-label]');if(label)window.loadingPhases.push(label.textContent);});window.loadingObserver.observe(document.body,{subtree:true,childList:true,characterData:true});document.querySelector('#slow').click()`);await wait(`Boolean(document.querySelector('[data-reader-loading] [role=progressbar][aria-valuenow="50"]'))`);
+ assert.ok(await evaluate(`document.querySelector('[data-reader-loading]').textContent.includes('Datei wird geladen')`),'Loading is visible instead of a blank viewer');
+ await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);assert.equal(await evaluate(`document.querySelector('[data-reader-loading]')`),null,'Loading bar is removed after rendering');
+ assert.ok(await evaluate(`window.loadingPhases.some(text=>text.includes('1 von 2'))`),'Worker reports measured scene progress to the visible loading card');await evaluate(`window.loadingObserver.disconnect()`);
+ await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);
  assert.equal(await evaluate(`(async()=>{const {readYamahaAsync}=await import('/assets/yamaha-loader.mjs');const controller=new AbortController();const data=new Uint8Array(await(await fetch('/file/0')).arrayBuffer());const pending=readYamahaAsync(data,'dm7',controller.signal);controller.abort();try{await pending;return 'unexpected';}catch(error){return error.name;}})()`),'AbortError','Pending Yamaha workers can be cancelled without blocking the page');
- await evaluate(`document.querySelector('#bad').click()`);await wait(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`);
+ await evaluate(`document.querySelector('#bad').click()`);await wait(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`);assert.equal(await evaluate(`document.querySelector('[data-reader-loading]')`),null,'Errors remove the loading state');
  assert.ok(network.some(url=>url.includes('/yamaha-worker.mjs')),'Yamaha parsing uses a local worker');
  assert.deepEqual(errors,[]);assert.ok(network.filter(url=>/^https?:/.test(url)).every(url=>new URL(url).origin===origin),'No files leave the local instance');
  console.log('PASS Yamaha: protected reader, thumbnails, channel strips, snapshots, known-only values, table mode, mobile, dark mode and bounded errors ('+files.length+' files).');

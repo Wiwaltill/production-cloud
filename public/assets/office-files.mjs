@@ -16,13 +16,14 @@ export function officeXml(bytes,rootName){
   if(xml.querySelector('parsererror')||xml.documentElement.localName!==rootName)throw new Error('Die Dokumentbeschreibung ist ungültig.');
   return xml;
 }
-export async function fetchPreview(url,signal,maxBytes=MAX_PREVIEW_BYTES){
+export async function fetchPreview(url,signal,maxBytes=MAX_PREVIEW_BYTES,onProgress=()=>{}){
   const target=new URL(url,location.href);if(target.origin!==location.origin)throw new Error('Ungültige Dokumentadresse.');
   const response=await fetch(target,{credentials:'same-origin',signal,cache:'no-store'});
   if(!response.ok)throw new Error('Datei konnte nicht geladen werden. Bitte Anmeldung und Zugriff prüfen.');
   if(Number(response.headers.get('content-length'))>maxBytes){await response.body?.cancel();throw new Error('Die Datei ist für diese Vorschau zu groß.');}
+  const total=Number(response.headers.get('content-length'));onProgress({loaded:0,total:Number.isFinite(total)&&total>0?total:null});
   const reader=response.body.getReader(),chunks=[];let size=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxBytes){await reader.cancel();throw new Error('Die Datei ist für diese Vorschau zu groß.');}chunks.push(value);}}
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxBytes){await reader.cancel();throw new Error('Die Datei ist für diese Vorschau zu groß.');}chunks.push(value);onProgress({loaded:size,total:Number.isFinite(total)&&total>0?total:null});}}
   finally{reader.releaseLock();}
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}return bytes;
 }

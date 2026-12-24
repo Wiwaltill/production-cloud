@@ -1,4 +1,4 @@
-import {officeArchive,officeXml} from './office-files.mjs?v=d2d98a2d6158';
+import {officeArchive,officeXml} from './office-files.mjs?v=4eea045ed06a';
 const children=node=>[...node.children];
 const direct=(node,name)=>children(node).find(child=>child.localName===name);
 const attr=(node,name)=>node?.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main',name)||node?.getAttribute('w:'+name)||node?.getAttribute(name)||'';
