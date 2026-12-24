@@ -1,4 +1,4 @@
-import {parseDm7,parseClf,openDm7,openClf} from './yamaha-scenes.mjs?v=5a7d18fbbd8f';
+import {parseDm7,parseClf,openDm7,openClf} from './yamaha-scenes.mjs?v=09acd720fa67';
 let session;
 self.onmessage=async event=>{
  const {id,format,data,thumbnail=false,type,index=0}=event.data;

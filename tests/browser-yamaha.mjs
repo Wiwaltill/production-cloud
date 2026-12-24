@@ -111,6 +111,8 @@ try{
     }
    }
    const snapshotCount=await evaluate(`document.querySelector('[data-yamaha-snapshot]')?.options.length||1`);
+   if(i===0)assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot]').options[1].textContent.includes('Evening show')`),'DM7 menu shows scene names before the scene is loaded');
+   if(i===1)assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot]').options[1].textContent.includes('Synthetic 2')`),'QL menu shows scene names before the scene is loaded');
    if(snapshotCount>1){
     if(i===0&&width===1280){
      await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='1';picker.dispatchEvent(new Event('change',{bubbles:true}));picker.value='0';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);await delay(400);

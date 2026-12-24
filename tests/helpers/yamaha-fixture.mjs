@@ -31,9 +31,9 @@ function padded(b){return Buffer.concat([b,Buffer.alloc((4-b.length%4)%4)]);}
 function container(kind,parts){const h=Buffer.alloc(72),end=Buffer.alloc(36);text(h,0,'#YAMAHA MBDF'+kind,24);h.writeUInt32BE(36,24);text(h,36,'DM7',16);text(end,0,'#END',12);return Buffer.concat([h,...parts,end]);}
 function sceneTitle(title){const values=Buffer.alloc(32);text(values,0,title,32);return mms(collection('SceneInfo',0,32,1,[],[collection('Info',0,32,1,[parameter('Title',32,1,0)])]),values,'SceneInfo');}
 function embedded(slot,filename,payload){const name=Buffer.from(filename),h=Buffer.alloc(36),extra=Buffer.alloc(8+name.length),compressed=deflateSync(payload);text(h,0,'#FILE',12);text(h,12,slot,12);h.writeUInt32BE(extra.length,24);h.writeUInt32BE(compressed.length,28);extra.writeUInt16BE(name.length,0);name.copy(extra,8);return padded(Buffer.concat([padded(Buffer.concat([h,extra])),compressed]));}
-export function yamahaDm7Fixture(){
+export function yamahaDm7Fixture({badSceneMixing=false,missingSceneTitle=false}={}){
  const current=container('Backup',[field('Mixing',yamahaMixingFixture()),field('Scene',sceneTitle('Current rehearsal'))]);
- const scene=container('Scene',[field('Scene',sceneTitle('Evening show')),field('Mixing',yamahaMixingFixture('Evening Vocal'))]);
+ const scene=container('Scene',[...(missingSceneTitle?[]:[field('Scene',sceneTitle('Evening show'))]),field('Mixing',badSceneMixing?Buffer.from('Invalid mixing schema'):yamahaMixingFixture('Evening Vocal'))]);
  const setupValues=Buffer.from([0,1]),setup=container('Backup',[field('Setup',mms(collection('Setup',0,2,1,[],[collection('InputChannel',0,1,2,[],[collection('ActorMode',0,1,1,[parameter('On',0)])])]),setupValues,'Setup'))]);
  return container('ProjectFile',[embedded('Setup','SetupBackupFile.bup',setup),embedded('Current','CurrentBackupFile.bup',current),embedded('Current','CurrentBackupFile.bup.old',Buffer.from('ignored old copy')),embedded('Scn/UserA','synthetic.dm7s',scene)]);
 }

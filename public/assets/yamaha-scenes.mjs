@@ -189,13 +189,24 @@ export function parseClf(input,{thumbnail=false,onProgress=()=>{}}={}){
  return {...snapshots[0].model,snapshots};
 }
 
-// Lazy sessions index containers only. Unselected scenes are neither inflated nor decoded.
+// Lazy sessions read scene titles only; channel and DSP models remain deferred.
 export async function openDm7(input){
  const items=records(bytesOf(input)),entries=items.filter(item=>item.tag==='#FILE'&&!item.filename.endsWith('.old')&&(item.name==='Current'||item.name.startsWith('Scn/')&&item.filename.endsWith('.dm7s')));
  if(!entries.length||entries.length>128)throw new Error('Die DM7-Datei enthält keine oder zu viele Speicherstände.');
  entries.sort((a,b)=>Number(b.name==='Current')-Number(a.name==='Current'));
  let scene=0,setupPromise;
  const snapshots=entries.map(item=>({label:item.name==='Current'?'Aktueller Stand':'Szene '+(++scene),current:item.name==='Current'}));
+ // Scene titles live in their own small MMS field. Do not parse Mixing or DSP schemas.
+ const nameBudget={total:0};
+ for(let index=0;index<entries.length;index++){
+  if(nameBudget.total>=MAX_TOTAL)break;
+  if(snapshots[index].current)continue;
+  try{
+   const fields=records(await inflate(entries[index].data,nameBudget)),field=fields.find(item=>item.tag==='#MMS FIELD'&&item.name==='Scene');
+   if(!field)continue;const info=readYamahaMms(field.data),title=info.text(['Title'])||info.text(['Info','Title']);
+   if(title&&title!==snapshots[index].label)snapshots[index].label+=' · '+title;
+  }catch{/* Optional scene names must not prevent the current view from opening. */}
+ }
  const setupItem=items.find(item=>item.tag==='#FILE'&&item.name==='Setup'&&!item.filename.endsWith('.old'));
  const setup=()=>setupPromise??=Promise.resolve().then(async()=>{if(!setupItem)return null;const fields=records(await inflate(setupItem.data,{total:0})),field=fields.find(item=>item.name==='Setup');return field?readYamahaMms(field.data):null;});
  return {snapshots,async read(index,onProgress=()=>{}){
@@ -218,7 +229,10 @@ export function openClf(input){
   at=align(at+header+size)-4;
  }
  if(!blocks.length)throw new Error('Kein unterstützter Kanalspeicher gefunden.');
- blocks.sort((a,b)=>Number(b.current)-Number(a.current));const snapshots=blocks.map(({label,current})=>({label,current}));
+ blocks.sort((a,b)=>Number(b.current)-Number(a.current));const snapshots=blocks.map(({at,header,size,label,current})=>{
+  try{if(size===0x9a1c&&r.u16(at+header+16,false)===7){const title=string(bytes,at+header,16).trim();if(title)label+=' · '+title;}}catch{/* Unknown title encoding keeps the neutral scene label. */}
+  return {label,current};
+ });
  return {snapshots,read(index,onProgress=()=>{}){
   if(!Number.isInteger(index)||index<0||index>=blocks.length)throw new Error('Ungültiger Speicherstand.');
   const {at,header,size,label:base,original,indexed}=blocks[index];onProgress({completed:0,total:1});

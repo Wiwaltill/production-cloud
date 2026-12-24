@@ -15,3 +15,11 @@ test('Damaged unselected scenes do not delay or prevent the current Yamaha view'
  const clf=Buffer.from(yamahaClfFixture()),secondBody=40+20+0x9a1c+20;clf.writeUInt16BE(99,secondBody+16);
  const qlSession=openClf(clf);assert.equal(qlSession.read(0).model.sections[0].rows[0][1],'Lead Mic');assert.throws(()=>qlSession.read(1));
 });
+
+test('Lazy scene menus expose stored titles without parsing unselected DSP data',async()=>{
+ const dm=await openDm7(yamahaDm7Fixture({badSceneMixing:true}));assert.equal(dm.snapshots[1].label,'Szene 1 · Evening show');assert.equal((await dm.read(0)).model.sections[0].rows[0][1],'Lead <Voice>');await assert.rejects(dm.read(1));
+ const missing=await openDm7(yamahaDm7Fixture({missingSceneTitle:true}));assert.equal(missing.snapshots[1].label,'Szene 1');
+ const clf=Buffer.from(yamahaClfFixture()),secondBody=40+20+0x9a1c+20;clf.fill(255,secondBody+7160,secondBody+7160+24);
+ const ql=openClf(clf);assert.equal(ql.snapshots[1].label,'Speicherblock 2 · Synthetic 2');assert.equal((await ql.read(0)).model.sections[0].rows[0][1],'Lead Mic');
+ const unknown=Buffer.from(yamahaClfFixture());unknown.fill(255,secondBody,secondBody+16);assert.equal(openClf(unknown).snapshots[1].label,'Speicherblock 2');
+});

@@ -153,8 +153,12 @@ Entfernen einer Datei beendet den zugehörigen Worker; automatische Kacheln habe
 Instanz dabei nicht. Beim Öffnen wird ausschließlich der aktuelle Stand vollständig ausgewertet; die
 Szenenliste wird aus dem Containerindex aufgebaut. Weitere Szenen werden erst bei
 Auswahl im selben Worker gelesen. Bereits geladene Szenen bleiben während der
-geöffneten Vorschau im Speicher. Szenentitel werden ergänzt, sobald deren Szene
-gelesen wurde. Ein Fehler einer ungewählten Szene verhindert die aktuelle Ansicht
+geöffneten Vorschau im Speicher. Die Szenennamen stehen schon vor der Auswahl bereit: DM7 liest ausschließlich das
+`SceneInfo`-Titelfeld der Szenencontainer, CL/QL die 16 Titelbytes der validierten
+MEMAPI-Blöcke. DM7-Container werden dafür mit den vorhandenen Größenlimits
+entpackt; Mixing-, EQ- und Dynamikdaten werden nicht ausgewertet. Fehlende,
+unlesbare oder über dem Metadatenbudget liegende Namen behalten eine neutrale
+Szenenbezeichnung. Eine beschädigte optionale Namensangabe blockiert die Startansicht nicht. Ein Fehler einer ungewählten Szene verhindert die aktuelle Ansicht
 nicht. Wechsel während des Ladens übernehmen keine verspäteten Ergebnisse;
 Schließen beendet den Worker und entfernt den Zwischenspeicher. Beim Öffnen erscheint ein Bootstrap-Fortschrittsbalken: Empfangene Bytes werden bei bekannter Dateilänge gemessen; sonst bleibt die Ladephase unbestimmt. Danach zeigt der Balken die Auswertung des ausgewählten Speicherstands. Auch beim Nachladen einer Szene erscheint eine Ladeanzeige. Nach dem Aufbau der Vorschau verschwindet der Balken; Ladefehler ersetzen ihn durch einen In-App-Hinweis.
 
