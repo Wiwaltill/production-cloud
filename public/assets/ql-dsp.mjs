@@ -1,3 +1,4 @@
+import {qlDynamics} from './ql-dynamics.mjs?v=5458be666545';
 // Read-only CL/QL scene-format-7 input processing. Offsets are relative to MEMAPI.
 // Verified with QL Editor metadata and controlled editor saves; see docs/show-previews.md.
 const preferred=[20,21.2,22.4,23.6,25,26.5,28,30,31.5,33.5,35.5,37.5,40,42.5,45,47.5,50,53,56,60,63,67,71,75,80,85,90,95,100,106,112,118,125,132,140,150,160,170,180,190];
@@ -28,5 +29,5 @@ export function qlDsp(body,slot){
   if(f===null||g===null||type===null||type==='bell'&&q===null||type?.endsWith('Shelf')&&q===null&&!item.curveQ||type==='lowCut'||type==='highCut')bank.complete=false;
   bank.bands.push(item);
  }
- dsp.yamahaEq={banks:[bank],active:0,mode:'single'};return dsp;
+ dsp.yamahaEq={banks:[bank],active:0,mode:'single'};dsp.gateSettings=qlDynamics(body,slot,1,qlFrequency,qlQuality);dsp.dynamics=qlDynamics(body,slot,2,qlFrequency,qlQuality);return dsp;
 }

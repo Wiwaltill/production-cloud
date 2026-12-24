@@ -36,6 +36,12 @@ export function yamahaClfFixture(){
  for(let block=0;block<2;block++){
   const body=Buffer.alloc(0x9a1c),h=Buffer.alloc(20);text(body,0,'Synthetic '+(block+1),16);body.writeUInt16BE(7,16);body.writeUInt16BE(766,2586);body.writeUInt16BE(276,2586+32);body[1377]=41;body[1373]=1;body[2382]=1;
   for(let i=0;i<88;i++){const name=Buffer.alloc(8);text(name,0,i===0?(block?'Evening':'Lead Mic'):'Input '+(i+1),8);const at=0x7238+i*4;name.copy(body,at,0,4);name.copy(body,at+384,4,8);body[0x712b+i]=i<4?0x41+i:i===4?0x49:0;}
+  body.fill(255,3704,3716);body.fill(255,5204,5216);body.fill(2,5216,5312);
+  for(let slot=0;slot<96;slot++){
+   body[3836+slot]=1;body[4040+slot]=28;body[4136+slot]=23;body[4232+slot]=8;body.writeInt8(-36,4328+slot);body[4424+slot]=60;body[4520+slot]=44;body.writeInt16BE(-410,4904+2*slot);
+   body[5336+slot]=1;body[5540+slot]=28;body[5636+slot]=23;body[5732+slot]=15;body[6020+slot]=37;body[6116+slot]=9;body[6212+slot]=12;body[6308+slot]=2;body.writeInt16BE(-210,6404+2*slot);
+  }
+  body.writeInt8(-70,4329);body[6117]=15;body[6309]=0;
   body.fill(255,6920,6932);
   for(let slot=0;slot<96;slot++)for(let band=0;band<4;band++){const at=7160+396*band;body[at+slot]=23;body[at+96+slot]=[36,72,96,112][band];}
   body.writeInt8(-21,2490);body[7556]=10;body[7652]=56;body.writeInt16BE(-45,7748);

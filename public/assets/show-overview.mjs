@@ -1,10 +1,10 @@
 import {yamahaEqButton} from './yamaha-eq.mjs?v=de8891022bee';
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=46df29a7f216';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=51c84ee3d2d2';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
-import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=a3dedb834d15';
+import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=731c86d7d561';
 import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=de200813f4b0';
-import {parseM32} from './m32-scene.mjs?v=b83e75905c05';
+import {parseM32} from './m32-scene.mjs?v=3169ce4e5ccf';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -231,7 +231,7 @@ export function overviewStrips(section,rows,signal){
   for(const [label,key] of [['EQ','eq']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
   const curve=eqGraphic(data.eqCurve,yes(data.eq),false,data.lowCut);if(curve){if(curve.querySelector('svg')){const button=element('button','btn p-0 border-0 w-100 text-body');button.type='button';button.setAttribute('aria-label','EQ vergrößern: '+name);button.setAttribute('aria-haspopup','dialog');button.dataset.eqPreview='';button.append(curve.querySelector('svg'));curve.prepend(button);button.addEventListener('click',()=>eqDetail(data.eqCurve,yes(data.eq),name,button,signal,data.lowCut));}body.append(curve);}
   const yamahaEq=yamahaEqButton(data.yamahaEq,name,signal);if(yamahaEq)body.append(yamahaEq);
-  const dynamics=element('div','d-grid gap-1 mt-2');for(const settings of [data.dynamics,data.gateSettings]){const button=dynamicsButton(settings,name,signal);if(button)dynamics.append(button);}if(dynamics.childElementCount)body.append(dynamics);
+  const dynamics=element('div','d-grid gap-1 mt-2');for(const settings of (data.gateSettings?.source==='ql'?[data.gateSettings,data.dynamics]:[data.dynamics,data.gateSettings])){const button=dynamicsButton(settings,name,signal);if(button)dynamics.append(button);}if(dynamics.childElementCount)body.append(dynamics);
   const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
   if(data.members){const details=element('details','small border-top mt-2 pt-2');details.append(element('summary','text-body-secondary','Zuweisungen ('+data.members.length+')'));for(const member of data.members)details.append(element('div','mt-1 text-break',member));body.append(details);}
   strip.append(body);bank.append(strip);

@@ -39,7 +39,8 @@ try{
    await evaluate(`document.querySelector('#file-${i}').click()`);await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);await delay(350);
    assert.ok(await evaluate(`document.querySelector('[data-reader-stage]').textContent.includes('Yamaha')`));
    assert.ok(await evaluate(`document.querySelectorAll('.channel-strip .channel-fader').length>0`),'Verified stored faders are visible');
-   assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length`),0,'Unverified dynamics stay absent');
+   if(files[i].format!=='clf')assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length`),0,'Unverified dynamics stay absent');
+   else assert.ok(await evaluate(`document.querySelectorAll('.channel-strip [data-dynamics-preview]').length>0`),'QL input dynamics are available');
    if(files[i].format==='clf'){assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-pan]')!==null&&document.querySelector('.channel-strip [data-yamaha-eq]')!==null`),'Verified CL/QL Pan and EQ are available');assert.equal(await evaluate(`document.querySelectorAll('.channel-strip [data-input-flag=polarity]').length`),0,'Unverified CL/QL polarity stays absent');}
    if(i===0){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>');assert.equal(await evaluate(`document.querySelector('.channel-strip [data-input-flag=polarity]').dataset.state`),'an');}
    if(i===1){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead Mic');assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-gain]').textContent.includes('+35 dB')`),'CLF local preamp is read from the patched port');}
@@ -60,6 +61,25 @@ try{
     assert.ok(await evaluate(`document.querySelector('.eq-detail svg')!==null`),'QL EQ opens the larger graphical response');
     assert.ok(await evaluate(`(()=>{const d=document.querySelector('.eq-detail').getBoundingClientRect();return d.left>=0&&d.right<=innerWidth;})()`),'QL EQ detail fits mobile');
     await evaluate(`document.querySelector('.eq-detail .btn-close').click()`);
+   }
+   if(i===1){
+    assert.ok(await evaluate(`!Array.from(document.querySelectorAll('.channel-strip svg path')).some(p=>/NaN|Infinity/.test(p.getAttribute('d')))`),'Limiter and fully closed gate remain drawable');
+    const storedPath=await evaluate(`document.querySelector('.channel-strip [data-dynamics-preview=gate] [data-dynamics-curve] path:last-of-type')?.getAttribute('d')`);assert.ok(storedPath);
+    for(const kind of ['gate','dyn']){
+     await evaluate(`document.querySelector('.channel-strip [data-dynamics-preview=${kind}]').click()`);await wait(`Boolean(document.querySelector('.dynamics-detail[open] [data-dynamics-curve]'))`);
+     assert.ok(await evaluate(`document.querySelector('.dynamics-detail').textContent.includes('${kind==='gate'?'-41 dB':'4 : 1'}')`),'QL dynamics detail shows native values');
+     assert.ok(await evaluate(`document.querySelector('.dynamics-detail').textContent.includes('48 kHz')&&document.querySelector('.dynamics-detail').textContent.includes('44,1 kHz')`),'Samplerate-dependent time references remain explicit');
+     assert.ok(await evaluate(`!Array.from(document.querySelectorAll('.dynamics-detail svg path')).some(p=>/NaN|Infinity/.test(p.getAttribute('d')))`),'QL dynamics curves stay finite on screen');
+     assert.ok(await evaluate(`(()=>{const d=document.querySelector('.dynamics-detail').getBoundingClientRect();return d.left>=0&&d.right<=innerWidth;})()`),'QL dynamics details fit mobile');
+     await evaluate(`document.querySelector('.dynamics-detail .btn-close').click()`);
+    }
+   }
+   if(files[i].local&&files[i].format==='clf'){
+    for(const kind of ['gate','dyn']){
+     await evaluate(`document.querySelector('.channel-strip [data-dynamics-preview=${kind}]').click()`);await wait(`Boolean(document.querySelector('.dynamics-detail[open] [data-dynamics-curve]'))`);
+     assert.ok(await evaluate(`document.querySelector('.dynamics-detail').textContent.includes('Threshold')&&document.querySelector('.dynamics-detail').textContent.includes('Gespeicherte Rohwerte')`),'Local QL dynamics show a curve and complete native parameters');
+     await evaluate(`document.querySelector('.dynamics-detail .btn-close').click()`);
+    }
    }
    const snapshotCount=await evaluate(`document.querySelector('[data-yamaha-snapshot]')?.options.length||1`);
    if(snapshotCount>1){

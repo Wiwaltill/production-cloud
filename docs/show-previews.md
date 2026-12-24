@@ -196,8 +196,8 @@ werden über den tatsächlichen Local-Patch zugeordnet. Dante und unbekannte
 Quellen erhalten keinen erfundenen Gain. Die Werte sind gespeicherte Portwerte,
 keine Aussage über aktuell angeschlossene Hardware.
 
-CL/QL-Pan und EQ werden wie unten beschrieben gelesen. Digitaler Gain,
-Dynamik sowie Yamaha-Low-Cut bleiben mangels vollständig bestätigter Zuordnung
+CL/QL-Pan und EQ werden wie unten beschrieben gelesen. Digitaler Gain
+sowie Yamaha-Low-Cut bleiben mangels vollständig bestätigter Zuordnung
 ausgeblendet. Auch aus Standardnamen wird
 kein Belegungsstatus abgeleitet. Unbekannte Anzeigen werden vollständig
 weggelassen, ohne neutrale Ersatzkurven oder erfundene 0-dB-Werte.
@@ -232,6 +232,52 @@ Die Zuordnung wurde mit der Parametermetadatenstruktur und den numerischen
 Anzeigetabellen des lokal installierten QL Editors 5.8.1 sowie gezielten Editor-
 Testkopien abgeglichen. In die Tests gehen selbst konstruierte Speicherblöcke ein;
 Editorbestandteile und private Showdateien werden nicht mitgeliefert.
+
+### Gate und Kompressor bei CL/QL-Profil 7
+
+DYN1 und DYN2 erscheinen als getrennte anklickbare Schaltflächen in nativer
+Reihenfolge. Die Leseansicht zeigt Status, Modell, Threshold, Attack und je nach
+Modell Range/Hold/Decay oder Ratio/Out Gain/Knee/Release. Sidechain-Quelle,
+Filterstatus, Frequenz und Q stehen in einer eigenen Gruppe. Nicht bestätigte
+Quell- und Filtertypzuordnungen bleiben als Code sichtbar; die gespeicherten
+Rohfelder bleiben zusätzlich vollständig zugänglich. Andere Dynamikmodelle
+werden mit Namen und Rohwerten angezeigt, ohne eine Ersatzkennlinie zu erzeugen.
+
+`ql-dynamics.mjs` liest die InputDynamics1-Tabelle ab 3704; DYN2 liegt jeweils
+1500 Bytes später. Masken enthalten ein Bit pro Slot, u8/i8-Tabellen einen Wert
+pro Slot, i16-Tabellen zwei Bytes BE pro Slot:
+
+| Feld DYN1 | Offset | Einheit |
+| --- | --- | --- |
+| On, Typ, AutoOn, LeftSideChain | 3704, 3716, 3812, 3824 | Maske, u8, Maske, Maske |
+| Key In, Filter On/Typ/Frequenz/Q | 3836, 3932, 3944, 4040, 4136 | Code, Maske, Code, Frequenz-/Q-Stufe |
+| Attack, Range, Hold, Decay | 4232, 4328, 4424, 4520 | u8 ms, i8 dB, Zeitindex, Zeitindex |
+| Ratio, Gain, Knee, Threshold | 4616, 4712, 4808, 4904 | Ratio-Stufe, u8 0,1 dB, Index 0–5, i16 0,1 dB |
+
+Die Ratio-Stufen reichen von 1:1 bis ∞:1. Gate-Range −70 repräsentiert die native
+Stellung −∞; endliche Range wird negativ angezeigt und als positive Absenkung
+in der Kennlinie verwendet. Die Kennlinie unterstützt GATE und COMPRESSOR,
+auch COMPRESSOR im DYN1-Slot, einschließlich Limiter-Ratio ∞:1. Geschlossene
+Gates mit Range −∞ werden am unteren Plotrand abgeschnitten, ohne ungültige
+SVG-Koordinaten zu erzeugen. AutoOn ist nicht statisch verifiziert und unterdrückt
+daher die Kennlinie. Ungültige Pflichtwerte erzeugen keine Standardwerte.
+
+Zeitindizes werden mit den numerischen Anzeigestufen des QL Editors 5.8.1 für
+44,1 und 48 kHz ausgewertet (`ql-dynamics-time.mjs`). Beide Referenzen stehen
+explizit in der Detailansicht; die originale Clock-Zuordnung wird noch nicht
+behauptet. Die Anzeige interpoliert keine exakten DSP-Zeiten aus gerundeten
+Editorwerten. Attack ist direkt als Millisekundenwert gespeichert.
+
+Die Kurven verwenden dieselbe idealisierte statische Darstellung wie WING/M32,
+mit festem seriellen Signalweg (QL hat hier keinen Mix-Regler). Knee 0 ist hart;
+Knee 1–5 folgt der oben erklärten, **nicht pultkalibrierten** Konvention von 4 dB
+Übergangsbreite je Stufe. Zeitverhalten, Sidechain, Link und Live-Gain-Reduction
+werden nicht simuliert. Die Originaldatei bleibt unverändert.
+
+Die Speicherfelder wurden mit den Parametermetadaten des installierten Editors
+und gezielten QL-Testkopien verglichen. Bedeutung und Bereiche der Regler:
+[Yamaha QL Editor, Dynamics](https://data.yamaha.com/download/files/2106902#page=38)
+und [QL-Dynamikparameter](https://data.yamaha.com/files/download/other_assets/5/392925/ql5_en_rm_a0.pdf).
 
 ### Format und Grenzen
 

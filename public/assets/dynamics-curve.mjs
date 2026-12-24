@@ -2,26 +2,28 @@
 const numeric=value=>typeof value==='number'&&Number.isFinite(value)?value:typeof value==='string'&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?Number(value):null;
 const inRange=(value,min,max)=>value!==null&&Number.isFinite(value)&&value>=min&&value<=max;
 export function transferParameters(data){
+ if(data.curveUnsupported)return {reason:data.curveUnsupported};
+ const ql=data.source==='ql';
  const raw=key=>data.rows.find(row=>row.group==='Einstellungen'&&row.key===key)?.raw;
  const mode=raw(data.source==='wing'?'mdl':'mode'),threshold=numeric(raw('thr'));
- if(!(data.source==='wing'&&['COMP','GATE'].includes(mode)||data.source==='m32'&&(data.kind==='dyn'&&mode==='COMP'||data.kind==='gate'&&['GATE','EXP2','EXP3','EXP4'].includes(mode))))return {reason:'Modell ohne Kennlinienvorschau'};
+ if(!(data.source==='wing'&&['COMP','GATE'].includes(mode)||ql&&['COMP','GATE'].includes(mode)||data.source==='m32'&&(data.kind==='dyn'&&mode==='COMP'||data.kind==='gate'&&['GATE','EXP2','EXP3','EXP4'].includes(mode))))return {reason:'Modell ohne Kennlinienvorschau'};
  if(!inRange(threshold,-120,0))return {reason:'Threshold fehlt oder ist ungültig'};
  let ratio,range=0,kneeIndex=0;
  if(mode==='COMP'){
-  ratio=numeric(raw('ratio'));kneeIndex=numeric(raw('knee'));
+  ratio=ql&&raw('ratio')===Infinity?Infinity:numeric(raw('ratio'));kneeIndex=numeric(raw('knee'));
   if(!Number.isInteger(kneeIndex)||!inRange(kneeIndex,0,5))return {reason:'Knee fehlt oder ist ungültig'};
  }
  else{
-  range=numeric(raw('range'));
-  if(!inRange(range,0,120))return {reason:'Range fehlt oder ist ungültig'};
+  range=ql?(raw('range')===-Infinity?Infinity:numeric(raw('range'))===null?null:-numeric(raw('range'))):numeric(raw('range'));
+  if(!(ql&&range===Infinity)&&!inRange(range,0,120))return {reason:'Range fehlt oder ist ungültig'};
   if(data.source==='wing'){
    const saved=raw('ratio'),match=/^1:(\d+(?:\.\d+)?)$/.exec(saved??'');ratio=saved==='gate'?Infinity:match?Number(match[1]):null;
   }else ratio=mode==='GATE'?Infinity:Number(mode.slice(3));
  }
- if(ratio!==Infinity&&!inRange(ratio,1,1000)||mode==='COMP'&&ratio===Infinity)return {reason:'Ratio fehlt oder ist ungültig'};
+ if(ratio!==Infinity&&!inRange(ratio,1,1000)||mode==='COMP'&&ratio===Infinity&&!ql)return {reason:'Ratio fehlt oder ist ungültig'};
  if(data.source==='m32'&&mode==='COMP'&&raw('auto')==='ON')return {reason:'Auto-Gain ist nicht statisch darstellbar'};
- const gain=data.source==='m32'&&data.kind==='gate'?0:numeric(raw(data.source==='wing'?'gain':'mgain'));
- const mix=data.source==='m32'&&data.kind==='gate'?100:numeric(raw('mix'));
+ const gain=(data.source==='m32'&&data.kind==='gate'||ql&&mode==='GATE')?0:numeric(raw(data.source==='wing'?'gain':'mgain'));
+ const mix=(data.source==='m32'&&data.kind==='gate'||ql)?100:numeric(raw('mix'));
  if(!inRange(gain,-60,60)||!inRange(mix,0,100))return {reason:'Gain oder Mix fehlt oder ist ungültig'};
  // The consoles publish a 0–5 index, not its dB width. This is a declared
  // visualisation convention (4 dB per step), NOT a manufacturer calibration.
@@ -48,7 +50,7 @@ export function dynamicsGraphic(data,large=false){
  const node=(name,attrs,parent=svg)=>{const item=document.createElementNS(ns,name);for(const [key,value] of Object.entries(attrs))item.setAttribute(key,String(value));parent.append(item);return item;};
  const left=large?48:20,right=large?462:152,top=large?12:5,bottom=large?239:84;
  const minInput=Math.min(-80,Math.floor((curve.threshold-10)/20)*20),minOutput=curve.mode==='compressor'?minInput:minInput-40,maxOutput=Math.max(12,Math.ceil(curve.gain/6)*6);
- const x=value=>left+(value-minInput)/-minInput*(right-left),y=value=>bottom-(value-minOutput)/(maxOutput-minOutput)*(bottom-top);
+ const x=value=>left+(value-minInput)/-minInput*(right-left),y=value=>value===-Infinity?bottom+10:bottom-(value-minOutput)/(maxOutput-minOutput)*(bottom-top);
  const label=(value,xx,yy,anchor='middle',size=large?12:7)=>{const text=node('text',{x:xx,y:yy,'font-size':size,'text-anchor':anchor,fill:'currentColor',opacity:.7});text.textContent=value;return text;};
  for(const value of [minInput,minInput/2,0]){node('line',{x1:x(value),x2:x(value),y1:top,y2:bottom,stroke:'currentColor',opacity:.12});label(value,x(value),bottom+(large?17:10));}
  for(const value of [minOutput,minOutput/2,0]){node('line',{x1:left,x2:right,y1:y(value),y2:y(value),stroke:'currentColor',opacity:.12});label(value,left-(large?6:3),y(value)+3,'end');}

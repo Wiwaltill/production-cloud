@@ -1,4 +1,4 @@
-import {dynamicsGraphic} from './dynamics-curve.mjs?v=b4c0a684ae37';
+import {dynamicsGraphic} from './dynamics-curve.mjs?v=36ad195cabc9';
 import {openShowDetail} from './show-detail.mjs?v=81ab6c61fbe6';
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const scalar=value=>['string','number','boolean'].includes(typeof value)?String(value).slice(0,1000):'';
@@ -37,13 +37,13 @@ export function dynamicsDetail(data,name,trigger,signal){
  for(const r of data.rows){if(!groups.has(r.group))groups.set(r.group,[]);groups.get(r.group).push(r);}
  content.append(dynamicsGraphic(data,true));
  const grid=el('div','row g-3');for(const [group,rows] of groups){const col=el('section','col-12 col-md-6'),card=el('div','border rounded-3 p-3 h-100');card.append(el('h3','h6 mb-3',group));const list=el('dl','row small mb-0');for(const r of rows){const term=el('dt','col-6 text-break fw-normal text-body-secondary',r.label);term.title=r.key;list.append(term,el('dd','col-6 text-break fw-semibold',r.value));}card.append(list);col.append(card);grid.append(col);}
- content.append(grid);if(data.truncated)content.append(el('p','alert alert-warning small mt-3 mb-0','Die Parameter sind für diese Vorschau zu umfangreich; die Anzeige ist gekürzt.'));openShowDetail(data.title+' · '+name,content,trigger,signal,'dynamics');
+ content.append(grid);if(data.timeReference)content.append(el('p','small text-body-secondary mt-3 mb-0','Zeitstufen: Referenzanzeigen für 48 und 44,1 kHz. Die gespeicherte Samplerate ist nicht zuverlässig bestimmt; die Rohindizes bleiben sichtbar.'));if(data.truncated)content.append(el('p','alert alert-warning small mt-3 mb-0','Die Parameter sind für diese Vorschau zu umfangreich; die Anzeige ist gekürzt.'));openShowDetail(data.title+' · '+name,content,trigger,signal,'dynamics');
 }
 export function dynamicsButton(data,name,signal){
  if(!data)return null;
  const button=el('button','btn btn-sm border text-start w-100 p-1');button.type='button';button.dataset.dynamicsPreview=data.kind;button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',data.title+' vergrößern: '+name);
  const mode=data.rows.find(r=>r.group==='Einstellungen'&&['mdl','mode'].includes(r.key))?.value;
- button.append(el('span','d-block small fw-semibold '+(data.on?'text-primary':'text-body-secondary'),(data.kind==='gate'?'Gate':'DYN')+(mode?' · '+mode:'')+' · '+(data.on===null?'Status –':data.on?'An':'Aus')));
+ button.append(el('span','d-block small fw-semibold '+(data.on?'text-primary':'text-body-secondary'),(data.slotLabel||(data.kind==='gate'?'Gate':'DYN'))+(mode?' · '+mode:'')+' · '+(data.on===null?'Status –':data.on?'An':'Aus')));
  button.append(dynamicsGraphic(data));
  const headline=data.summary.filter(r=>['thr','ratio','range'].includes(r.key));
  if(headline.length)button.append(el('span','d-block text-body small',headline.map(r=>(r.key==='thr'?'Thr ':r.key==='range'?'Range ':'')+r.value).join(' · ')));

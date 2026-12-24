@@ -1,9 +1,9 @@
 import {bindProductionHistory} from './production-history.mjs?v=80af3e0e4ef6';
 bindProductionHistory();
-import './document-thumbnails.mjs?v=47c5b936b741';
+import './document-thumbnails.mjs?v=3f0de7b053fa';
 import {bindAppDialogs} from './app-dialogs.mjs?v=92dd7cf06d5c';
 import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';
-import './document-reader.mjs?v=f2fea92f276f';
+import './document-reader.mjs?v=83d74d464c09';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=4419c4bebba5';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';

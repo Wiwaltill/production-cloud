@@ -1,4 +1,4 @@
-import {qlDsp} from './ql-dsp.mjs?v=0efe05a6909b';
+import {qlDsp} from './ql-dsp.mjs?v=d2c06c2d7ebe';
 import {dm7Dsp} from './yamaha-dsp.mjs?v=ed193e0e8e68';
 // Read-only Yamaha MBDF/MMSXLIT and bounded CL/QL MEMAPI profiles.
 // Format observations, limits and intentionally omitted values: docs/show-previews.md.
@@ -118,7 +118,7 @@ export async function parseDm7(input){
  if(!snapshots.length)throw new Error('Die DM7-Datei enthält keinen unterstützten aktuellen Stand oder gespeicherte Szenen.');
  return {...snapshots[0].model,snapshots};
 }
-const clfWarning='CL/QL: gespeicherte Kanalnamen, Quellen, Fader und Kanal-On/Mute. Gain und 48V nur für bestätigte lokale Eingangsports. Pan und die vier EQ-Bänder werden aus dem bestätigten Profil gelesen; Kurven bleiben PEQ-Näherungen ohne ATT/HPF/LPF. Physisches Pultmodell, digitaler Gain und Dynamik bleiben unbestimmt. Die Speicherslots entsprechen nicht zwingend der Kanalzahl des Pults.';
+const clfWarning='CL/QL: gespeicherte Kanalnamen, Quellen, Fader und Kanal-On/Mute. Gain und 48V nur für bestätigte lokale Eingangsports. Pan und die vier EQ-Bänder werden aus dem bestätigten Profil gelesen; Kurven bleiben PEQ-Näherungen ohne ATT/HPF/LPF. Gate und Kompressor erscheinen mit statischer Kennlinie und getrennten Zeitreferenzen für 44,1/48 kHz. Physisches Pultmodell und digitaler Gain bleiben unbestimmt. Die Speicherslots entsprechen nicht zwingend der Kanalzahl des Pults.';
 // Independent read-only implementation of the editor-verified MEMAPI value map:
 // https://github.com/michaelkeithlewis/show-file-skills/blob/main/yamaha/references/FORMAT.md
 export function clfFader(value){
