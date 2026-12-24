@@ -35,7 +35,16 @@ export function dm7Dsp(data,key,index,actorMode=null){
    if(f===null||g===null||q===null||bypass===null||type===null)bank.complete=false;
    bank.bands.push({label:String(i+1),type,f:f===null?null:f/10,g:g===null?null:g/100,q:q===null?null:q/1000,bypass});
   }
+  const filterPath=[...base,'HPF'];
+  if(data.count(filterPath)===count){
+   const filterIndices=data.count(base)>1?[index,bankIndex]:[bankIndex];
+   const onSpec=data.spec([...filterPath,'On']),on=onSpec?.type===2&&onSpec.size===0?state(data.value([...filterPath,'On'],filterIndices)):null;
+   const frequency=numeric(data,[...filterPath,'Frequency'],filterIndices,2,4,200,20000),slope=numeric(data,[...filterPath,'Slope'],filterIndices,2,1,6,24);
+   bank.lowCut={on,frequency:frequency===null?null:frequency/10,slope:[6,12,18,24].includes(slope)?slope:null};
+  }
   banks.push(bank);
  }
- dsp.yamahaEq={banks,active:active!==null&&active<count?active:null,mode};return dsp;
+ dsp.yamahaEq={banks,active:active!==null&&active<count?active:null,mode};
+ if(dsp.yamahaEq.active!==null&&banks[dsp.yamahaEq.active].lowCut)dsp.lowCut=banks[dsp.yamahaEq.active].lowCut;
+ return dsp;
 }

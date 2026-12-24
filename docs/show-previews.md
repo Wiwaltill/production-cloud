@@ -184,9 +184,21 @@ bestimmt, ob `PEQ/Select` (A/B) oder `ActorSelect` gilt. Ohne bestätigten Modus
 wird keine wirksame Eingangsbank behauptet. Die Bankauswahl im Detailfenster
 ändert ausschließlich die Leseansicht. Die Kurve für vollständige PRECISE-/LEGACY-
 Bänke ist ausdrücklich eine allgemeine PEQ-Näherung bei 48 kHz, kein Yamaha-DSP-
-Nachbau. ATT, HPF und LPF sind darin nicht enthalten; andere EQ-Modelle zeigen
+Nachbau. ATT und LPF sind darin nicht enthalten; andere EQ-Modelle zeigen
 nur ihre Parameter. Schema-Typen, Breiten und Wertebereiche werden vor jeder
 Umrechnung geprüft. Unbekannte oder ungültige Werte bleiben leer.
+
+Der kanalbezogene Low-Cut stammt aus `HPF[Bank]`: Status als boolesches Feld,
+Frequenz als u32 in 0,1 Hz (20–2000 Hz), Flanke als u8 mit 6/12/18/24 dB/Okt.
+Die Auswahl folgt derselben gespeicherten EQ-Bank einschließlich Actor-Modus.
+Channel-Strips zeigen Status und Frequenz; die EQ-Detailansicht zeigt zusätzlich
+die Flanke pro Bank. Kleine und große EQ-Kurven berücksichtigen einen aktiven
+Low-Cut unabhängig vom EQ-Schalter als Butterworth-Näherung bei 48 kHz.
+Ein ausgeschalteter Low-Cut verändert den aktiven Gesamtverlauf nicht und bleibt
+in der Detailansicht als gespeicherte Referenz sichtbar. Fehlende oder ungültige
+Filterdaten werden nicht durch Standardwerte ersetzt. Bei unbekannter aktiver
+Bank bleiben die Filterwerte nur in der gespeicherten Bankansicht verfügbar.
+Port-HPF und LPF werden damit nicht zusätzlich simuliert.
 
 DM7-Dynamik liest die gespeicherten DYN-Slots mit allen Bänken, Status, Modell,
 Mix und Sidechain-Feldern. A/B- oder Actor-Auswahl folgt dem gespeicherten Setup;

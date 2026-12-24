@@ -1,5 +1,5 @@
-import {yamahaEqButton} from './yamaha-eq.mjs?v=de8891022bee';
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=483727455df3';
+import {yamahaEqButton} from './yamaha-eq.mjs?v=de73158d058f';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=234854ccb0b2';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
@@ -229,7 +229,7 @@ export function overviewStrips(section,rows,signal){
   }
   const processors=element('div','d-flex flex-wrap justify-content-center gap-1 mt-2');
   for(const [label,key] of [['EQ','eq']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
-  const curve=eqGraphic(data.eqCurve,yes(data.eq),false,data.lowCut);if(curve){if(curve.querySelector('svg')){const button=element('button','btn p-0 border-0 w-100 text-body');button.type='button';button.setAttribute('aria-label','EQ vergrößern: '+name);button.setAttribute('aria-haspopup','dialog');button.dataset.eqPreview='';button.append(curve.querySelector('svg'));curve.prepend(button);button.addEventListener('click',()=>eqDetail(data.eqCurve,yes(data.eq),name,button,signal,data.lowCut));}body.append(curve);}
+  const curve=data.yamahaEq?null:eqGraphic(data.eqCurve,yes(data.eq),false,data.lowCut);if(curve){if(curve.querySelector('svg')){const button=element('button','btn p-0 border-0 w-100 text-body');button.type='button';button.setAttribute('aria-label','EQ vergrößern: '+name);button.setAttribute('aria-haspopup','dialog');button.dataset.eqPreview='';button.append(curve.querySelector('svg'));curve.prepend(button);button.addEventListener('click',()=>eqDetail(data.eqCurve,yes(data.eq),name,button,signal,data.lowCut));}body.append(curve);}
   const yamahaEq=yamahaEqButton(data.yamahaEq,name,signal);if(yamahaEq)body.append(yamahaEq);
   const dynamics=element('div','d-grid gap-1 mt-2');for(const settings of (['ql','dm7'].includes(data.gateSettings?.source)?[data.gateSettings,data.dynamics]:[data.dynamics,data.gateSettings])){const button=dynamicsButton(settings,name,signal);if(button)dynamics.append(button);}if(dynamics.childElementCount)body.append(dynamics);
   const sends=value('Aktive Sends / Main');if(sends&&sends!=='–'){const details=element('details','small border-top mt-2 pt-2');const list=sends.split(' · ');details.append(element('summary','text-body-secondary','Routing ('+list.length+')'));for(const send of list)details.append(element('div','mt-1 text-break',send));body.append(details);}
