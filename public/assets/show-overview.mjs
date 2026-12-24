@@ -2,7 +2,7 @@ import {sceneMatches} from './scene-search.mjs?v=3d04699d4196';
 import {previewPhase} from './preview-phase.mjs?v=46dc0e9ca95d';
 import {highCutView} from './high-cut.mjs?v=26e233b665d0';
 import {yamahaEqButton} from './yamaha-eq.mjs?v=cec23cd183c8';
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=9328e194f39e';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=c8eb295f9926';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
@@ -241,7 +241,7 @@ export function overviewStrips(section,rows,signal){
  }
  return bank;
 }
-export function showOverview(model,stage,controls,signal,{loadSnapshot}={}){
+export function showOverview(model,stage,controls,signal,{loadSnapshot,onSnapshotChange=()=>{}}={}){
  if(model.snapshots?.length>1){
   const label=element('div','mb-3 pe-5'),searchLabel=element('label','d-block small mb-2','Szenen suchen'),search=document.createElement('input'),pickerLabel=element('label','d-block small','Gespeicherter Stand'),picker=document.createElement('select'),result=element('p','small text-body-secondary mt-1 mb-0');
   search.type='search';search.className='form-control form-control-sm mt-1';search.placeholder='Szenennummer oder Szenenname …';search.maxLength=200;search.dataset.yamahaSnapshotSearch='';search.autocomplete='off';searchLabel.append(search);
@@ -264,7 +264,7 @@ export function showOverview(model,stage,controls,signal,{loadSnapshot}={}){
      const result=await loadSnapshot(index,current.signal,event=>{if(current.signal.aborted)return;const phase=previewPhase(event);text.textContent=phase.label;if(phase.total>0){const value=Math.round(phase.completed/phase.total*100);progress.setAttribute('aria-valuenow',String(value));bar.style.width=value+'%';bar.textContent=value+' %';}else{progress.removeAttribute('aria-valuenow');bar.style.width='100%';bar.textContent='';}});
      if(current.signal.aborted||signal.aborted)return;snapshot.model=result.model;snapshot.label=result.label;filter();
     }
-    if(current.signal.aborted||signal.aborted)return;const focused=label.contains(document.activeElement)?document.activeElement:null;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);focused?.focus({preventScroll:true});stage.scrollTo(0,0);
+    if(current.signal.aborted||signal.aborted)return;const focused=label.contains(document.activeElement)?document.activeElement:null;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);focused?.focus({preventScroll:true});stage.scrollTo(0,0);onSnapshotChange(snapshot.id);
    }catch(error){if(!current.signal.aborted&&!signal.aborted){const alert=element('div','alert alert-danger',error.message||'Speicherstand konnte nicht geladen werden.');alert.setAttribute('role','alert');stage.replaceChildren(label,alert);}}
   };
   search.addEventListener('input',filter,{signal});search.addEventListener('keydown',event=>{

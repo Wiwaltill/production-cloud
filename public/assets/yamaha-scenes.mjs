@@ -216,7 +216,7 @@ export async function openDm7(input,{onProgress=()=>{}}={}){
  entries.sort((a,b)=>Number(b.name==='Current')-Number(a.name==='Current'));
  const numbers=await dm7Numbers(items);let scene=0,setupPromise;
  entries.sort((a,b)=>{if(a.name==='Current'||b.name==='Current')return Number(b.name==='Current')-Number(a.name==='Current');const first=numbers.get(a.name+'/'+a.filename),second=numbers.get(b.name+'/'+b.filename);return first&&second?first.bank.localeCompare(second.bank)||Number(first.number)-Number(second.number):Number(Boolean(second))-Number(Boolean(first));});
- const snapshots=entries.map(item=>{const identity=numbers.get(item.name+'/'+item.filename),current=item.name==='Current',base=current?'Aktueller Stand':identity?'Szene '+identity.bank+' '+identity.number:'Speicherstand '+(++scene)+' (Nummer unbekannt)';return {base,label:base,current,number:identity?.number??null,bank:identity?.bank??null};});
+ const snapshots=entries.map(item=>{const identity=numbers.get(item.name+'/'+item.filename),current=item.name==='Current',base=current?'Aktueller Stand':identity?'Szene '+identity.bank+' '+identity.number:'Speicherstand '+(++scene)+' (Nummer unbekannt)';return {id:current?'current':'dm7:'+item.name+'/'+item.filename,base,label:base,current,number:identity?.number??null,bank:identity?.bank??null};});
  // Scene titles live in their own small MMS field. Do not parse Mixing or DSP schemas.
  const nameBudget={total:0};
  for(let index=0;index<entries.length;index++){
@@ -246,14 +246,14 @@ export function openClf(input,{onProgress=()=>{}}={}){
   if(string(bytes,at+8,8)==='MEMAPI'){
    if(blocks.length>=128)fail();const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end);
    const label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(blocks.length+1)+' (Nummer unbekannt)';
-   blocks.push({at,header,size,label,current:range?.id===0xfffe,indexed:Boolean(range),original:blocks.length});
+   blocks.push({at,header,size,label,current:range?.id===0xfffe,indexed:Boolean(range),sceneId:range?.id??null,original:blocks.length});
   }
   at=align(at+header+size)-4;
  }
  if(!blocks.length)throw new Error('Kein unterstützter Kanalspeicher gefunden.');
- blocks.sort((a,b)=>Number(b.current)-Number(a.current));const snapshots=blocks.map(({at,header,size,label,current})=>{
+ blocks.sort((a,b)=>Number(b.current)-Number(a.current));const snapshots=blocks.map(({at,header,size,label,current,sceneId})=>{
   try{if(size===0x9a1c&&r.u16(at+header+16,false)===7){const title=string(bytes,at+header,16).trim();if(title)label+=' · '+title;}}catch{/* Unknown title encoding keeps the neutral scene label. */}
-  return {label,current};
+  return {label,current,id:current?'current':sceneId!==null?'ql:scene:'+sceneId:'ql:block:'+at};
  });
  return {snapshots,read(index,onProgress=()=>{}){
   if(!Number.isInteger(index)||index<0||index>=blocks.length)throw new Error('Ungültiger Speicherstand.');

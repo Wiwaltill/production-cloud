@@ -160,6 +160,18 @@ entpackt; Mixing-, EQ- und Dynamikdaten werden nicht ausgewertet. Fehlende,
 unlesbare oder über dem Metadatenbudget liegende Namen behalten eine neutrale
 Szenenbezeichnung. Eine beschädigte optionale Namensangabe blockiert die Startansicht nicht. Ein Fehler einer ungewählten Szene verhindert die aktuelle Ansicht
 nicht. Wechsel während des Ladens übernehmen keine verspäteten Ergebnisse;
+Die zuletzt erfolgreich angezeigte Yamaha-Szene wird pro Download/Dateiversion
+lokal im Browser gemerkt. Der Speicher verwendet einen Hash der Downloadadresse
+und die Szenenkennung: DM7-Bank plus Dateiname, QL-Szenen-ID bzw. Blockposition
+bei nicht indizierten Dateien. Namen und Listenpositionen bestimmen die Auswahl
+nicht. Beim Wiederöffnen liest der Worker direkt die gespeicherte Szene;
+der aktuelle Stand wird nicht vorher zusätzlich ausgewertet. Fehlende oder
+unlesbare gespeicherte Szenen fallen auf den ersten verfügbaren Stand zurück.
+Abgebrochene/fehlgeschlagene Wechsel überschreiben die letzte erfolgreiche
+Auswahl nicht. Der Speicher ist auf 128 Dateien begrenzt; gesperrter oder voller
+Browserspeicher verhindert die Vorschau nicht. Andere Browser/Geräte haben ihren
+eigenen Auswahlstand.
+
 Die Szenenauswahl hat ein Suchfeld für Nummer und Name. Mehrere Wörter werden
 kombiniert; Groß-/Kleinschreibung und Akzente werden ignoriert. Nummern lassen
 sich auch mit Dezimalkomma oder führenden Nullen suchen. Tippen filtert nur die
