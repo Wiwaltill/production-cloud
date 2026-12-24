@@ -75,9 +75,10 @@ async function inflate(data,budget){
 const columns=['Nr.','Name','Eingangsquelle','Mute'];
 const colors={Red:'RD',Green:'GN',Yellow:'YE',Blue:'BL',Magenta:'MG',Purple:'MG',Cyan:'CY',White:'WH'};
 const bool=value=>typeof value==='boolean'?value:null;
-function dm7Model(bytes,label,setup,thumbnail=false){
+function dm7Model(bytes,label,setup,thumbnail=false,onProgress=()=>{}){
  const fields=records(bytes).filter(record=>record.tag==='#MMS FIELD'),mix=fields.find(field=>field.name==='Mixing');if(!mix)fail();
- const data=readYamahaMms(mix.data),sections=[];
+ const data=readYamahaMms(mix.data),sections=[],total=['InputChannel','Mix','Matrix','Stereo','DCA'].reduce((sum,key)=>sum+data.count([key]),0);let completed=0;
+ if(!thumbnail)onProgress({phase:'channels',completed,total});
  const processing=fields.find(field=>field.name==='Process');let process=null;try{if(processing&&!thumbnail)process=readYamahaMms(processing.data);}catch{/* Optional head amps remain unknown. */}
  for(const [key,title] of [['InputChannel','Eingänge'],['Mix','Mix-Busse'],['Matrix','Matrizen'],['Stereo','Stereo'],['DCA','DCAs']]){
   const count=data.count([key]);if(!count)continue;if(count>256)fail();const section={title,columns:[...columns,'Fader (dB)','D. Gain (dB)','Pan / Balance'],rows:[],stripData:{}};
@@ -95,7 +96,7 @@ function dm7Model(bytes,label,setup,thumbnail=false){
     if(port<process.count(['Omni','InputPort'])&&spec?.type===1&&spec.size===2&&Number.isInteger(gain)&&gain>=-600&&gain<=6600)dsp.headamp={gain:gain/100,phantom,source:'OMNI '+(port+1)};
    }
    section.rows.push([id,name,sourceLabel,on===null?'':on?'Nein':'Ja',level(dsp.fader),level(dsp.trim),dsp.panLabel||'']);
-   section.stripData[id]={knownOnly:true,color:colors[text(['Label','Color'])],polarity,...dsp};
+   section.stripData[id]={knownOnly:true,color:colors[text(['Label','Color'])],polarity,...dsp};if(++completed%4===0||completed===total)onProgress({phase:'channels',completed,total});
   }
   sections.push(section);if(thumbnail){section.columns=columns;break;}
  }
@@ -129,9 +130,10 @@ export function clfFader(value){
  if(value===0)return -Infinity;
  return Math.round((value<=15?-141+3*value:value<=33?-111+value:value<=223?-78+.2*(value-33):value<=423?-40+.1*(value-223):.05*(value-823))*100)/100;
 }
-function clfModel(body,index,thumbnail=false){
+function clfModel(body,index,thumbnail=false,onProgress=()=>{}){
  if(body.length!==0x9a1c||reader(body).u16(16,false)!==7)fail();
  const view=new DataView(body.buffer,body.byteOffset,body.byteLength);
+ if(!thumbnail)onProgress({phase:'channels',completed:0,total:88});
  const names=[];for(let i=0;i<88;i++){const at=0x7238+i*4,raw=new Uint8Array(8);raw.set(body.subarray(at,at+4));raw.set(body.subarray(at+384,at+388),4);names.push(string(raw,0,8).trim());}
  if(names.filter(Boolean).length<8)fail();
  const sections=[];
@@ -143,7 +145,7 @@ function clfModel(body,index,thumbnail=false){
    const fader=clfFader(view.getUint16(2586+2*i,false)),on=Boolean(body[2382+Math.floor(i/8)]&(1<<(i%8))),port=code>=65&&code<=72?code-65:code>=193&&code<=216?code-193+8:null;
    const headamp=port===null||body[1377+port]>72?undefined:{gain:body[1377+port]-6,phantom:Boolean(body[1373+Math.floor(port/8)]&(1<<(port%8))),source:'Local '+(port+1)};
    const dsp=qlDsp(body,i);
-   section.rows.push([id,names[i]||'Slot '+(i+1),source,on?'Nein':'Ja',level(fader),level(headamp?.gain),dsp.panLabel||'']);section.stripData[id]={knownOnly:true,...(fader===undefined?{}:{fader}),headamp,...dsp};
+   section.rows.push([id,names[i]||'Slot '+(i+1),source,on?'Nein':'Ja',level(fader),level(headamp?.gain),dsp.panLabel||'']);section.stripData[id]={knownOnly:true,...(fader===undefined?{}:{fader}),headamp,...dsp};if((i+1)%4===0)onProgress({phase:'channels',completed:i+1,total:88});
   }sections.push(section);if(thumbnail){section.columns=columns;break;}
  }
  const title=string(body,0,16).trim();return {title:'Yamaha CL/QL',kind:'mixer',metadata:[['Speicherblock',String(index+1)],...(title?[['Titel',title]]:[])],sections,warnings:[clfWarning]};
@@ -180,7 +182,7 @@ export function parseClf(input,{thumbnail=false,onProgress=()=>{}}={}){
  onProgress({completed:0,total:blocks.length});
  for(const {at,header,size} of blocks){
   const model=clfModel(bytes.subarray(at+header,at+header+size),snapshots.length,thumbnail);
-  const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end),label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(snapshots.length+1);
+  const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end),label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(snapshots.length+1)+' (Nummer unbekannt)';
   if(range)model.metadata[0]=['Speicherstand',label];
   snapshots.push({label:label+(model.metadata[1]?' · '+model.metadata[1][1]:''),model,current:range?.id===0xfffe});onProgress({completed:snapshots.length,total:blocks.length});
  }
@@ -189,13 +191,32 @@ export function parseClf(input,{thumbnail=false,onProgress=()=>{}}={}){
  return {...snapshots[0].model,snapshots};
 }
 
+async function dm7Numbers(items){
+ const result=new Map(),list=items.find(item=>item.tag==='#FILE'&&item.name==='SceneList'&&!item.filename.endsWith('.old'));
+ if(!list)return result;
+ try{
+  const fields=records(await inflate(list.data,{total:0})),field=fields.find(item=>item.tag==='#MMS FIELD'&&item.name==='SceneList');if(!field)return result;
+  const data=readYamahaMms(field.data),banks=data.count(['Bank']),count=data.count(['Bank','Info']);
+  if(banks!==2||count<1||count>500)return result;
+  for(const name of ['FileName','SceneNumber']){const spec=data.spec(['Bank','Info',name]);if(spec?.type!==0||spec.count!==1||spec.size>(name==='FileName'?128:8))return result;}
+  for(let bank=0;bank<banks;bank++)for(let row=0;row<count;row++){
+   const indices=count>1?[bank,row]:[bank],file=data.text(['Bank','Info','FileName'],indices),number=data.text(['Bank','Info','SceneNumber'],indices)?.trim();
+   if(!file||!/^\d{1,3}(?:\.\d{1,2})?$/.test(number??''))continue;
+   const key='Scn/User'+String.fromCharCode(65+bank)+'/'+file,previous=result.get(key);
+   result.set(key,result.has(key)&&(!previous||previous.number!==number)?null:{number,bank:String.fromCharCode(65+bank)});
+  }
+ }catch{/* Unknown or damaged numbering stays explicitly unknown. */}
+ return result;
+}
 // Lazy sessions read scene titles only; channel and DSP models remain deferred.
-export async function openDm7(input){
+export async function openDm7(input,{onProgress=()=>{}}={}){
+ onProgress({phase:'metadata',completed:null,total:null});
  const items=records(bytesOf(input)),entries=items.filter(item=>item.tag==='#FILE'&&!item.filename.endsWith('.old')&&(item.name==='Current'||item.name.startsWith('Scn/')&&item.filename.endsWith('.dm7s')));
  if(!entries.length||entries.length>128)throw new Error('Die DM7-Datei enthält keine oder zu viele Speicherstände.');
  entries.sort((a,b)=>Number(b.name==='Current')-Number(a.name==='Current'));
- let scene=0,setupPromise;
- const snapshots=entries.map(item=>({label:item.name==='Current'?'Aktueller Stand':'Szene '+(++scene),current:item.name==='Current'}));
+ const numbers=await dm7Numbers(items);let scene=0,setupPromise;
+ entries.sort((a,b)=>{if(a.name==='Current'||b.name==='Current')return Number(b.name==='Current')-Number(a.name==='Current');const first=numbers.get(a.name+'/'+a.filename),second=numbers.get(b.name+'/'+b.filename);return first&&second?first.bank.localeCompare(second.bank)||Number(first.number)-Number(second.number):Number(Boolean(second))-Number(Boolean(first));});
+ const snapshots=entries.map(item=>{const identity=numbers.get(item.name+'/'+item.filename),current=item.name==='Current',base=current?'Aktueller Stand':identity?'Szene '+identity.bank+' '+identity.number:'Speicherstand '+(++scene)+' (Nummer unbekannt)';return {base,label:base,current,number:identity?.number??null,bank:identity?.bank??null};});
  // Scene titles live in their own small MMS field. Do not parse Mixing or DSP schemas.
  const nameBudget={total:0};
  for(let index=0;index<entries.length;index++){
@@ -211,19 +232,20 @@ export async function openDm7(input){
  const setup=()=>setupPromise??=Promise.resolve().then(async()=>{if(!setupItem)return null;const fields=records(await inflate(setupItem.data,{total:0})),field=fields.find(item=>item.name==='Setup');return field?readYamahaMms(field.data):null;});
  return {snapshots,async read(index,onProgress=()=>{}){
   if(!Number.isInteger(index)||index<0||index>=entries.length)throw new Error('Ungültiger Speicherstand.');
-  onProgress({completed:0,total:1});const entry=entries[index],base=snapshots[index].current?'Aktueller Stand':snapshots[index].label.split(' · ')[0];
-  const model=dm7Model(await inflate(entry.data,{total:0}),base,await setup()),title=model.metadata[0][1];
-  const label=title===base?base:base+' · '+title;snapshots[index].label=label;onProgress({completed:1,total:1});return {model,label};
+  onProgress({phase:'prepare',completed:null,total:null});const entry=entries[index],base=snapshots[index].base;
+  const model=dm7Model(await inflate(entry.data,{total:0}),base,await setup(),false,onProgress),title=model.metadata[0][1];
+  const label=title===base?base:base+' · '+title;snapshots[index].label=label;onProgress({phase:'render',completed:null,total:null});return {model,label};
  }};
 }
-export function openClf(input){
+export function openClf(input,{onProgress=()=>{}}={}){
+ onProgress({phase:'metadata',completed:null,total:null});
  const bytes=bytesOf(input),r=reader(bytes);if(bytes.length<40||r.u32(0)!==1||r.u32(4,false)!==40)fail();
  const ranges=clfSceneRanges(bytes),blocks=[];
  for(let at=40;at+20<=bytes.length;at+=4){
   if(r.u32(at)!==0x6cff)continue;const header=r.u32(at+4),size=r.u32(at+16);if(header!==20||at+header+size>bytes.length)fail();
   if(string(bytes,at+8,8)==='MEMAPI'){
    if(blocks.length>=128)fail();const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end);
-   const label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(blocks.length+1);
+   const label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(blocks.length+1)+' (Nummer unbekannt)';
    blocks.push({at,header,size,label,current:range?.id===0xfffe,indexed:Boolean(range),original:blocks.length});
   }
   at=align(at+header+size)-4;
@@ -235,8 +257,8 @@ export function openClf(input){
  });
  return {snapshots,read(index,onProgress=()=>{}){
   if(!Number.isInteger(index)||index<0||index>=blocks.length)throw new Error('Ungültiger Speicherstand.');
-  const {at,header,size,label:base,original,indexed}=blocks[index];onProgress({completed:0,total:1});
-  const model=clfModel(bytes.subarray(at+header,at+header+size),original);if(indexed)model.metadata[0]=['Speicherstand',base];
-  const label=base+(model.metadata[1]?' · '+model.metadata[1][1]:'');snapshots[index].label=label;onProgress({completed:1,total:1});return {model,label};
+  const {at,header,size,label:base,original,indexed}=blocks[index];onProgress({phase:'prepare',completed:null,total:null});
+  const model=clfModel(bytes.subarray(at+header,at+header+size),original,false,onProgress);if(indexed)model.metadata[0]=['Speicherstand',base];
+  const label=base+(model.metadata[1]?' · '+model.metadata[1][1]:'');snapshots[index].label=label;onProgress({phase:'render',completed:null,total:null});return {model,label};
  }};
 }

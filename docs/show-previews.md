@@ -160,7 +160,17 @@ entpackt; Mixing-, EQ- und Dynamikdaten werden nicht ausgewertet. Fehlende,
 unlesbare oder über dem Metadatenbudget liegende Namen behalten eine neutrale
 Szenenbezeichnung. Eine beschädigte optionale Namensangabe blockiert die Startansicht nicht. Ein Fehler einer ungewählten Szene verhindert die aktuelle Ansicht
 nicht. Wechsel während des Ladens übernehmen keine verspäteten Ergebnisse;
-Schließen beendet den Worker und entfernt den Zwischenspeicher. Beim Öffnen erscheint ein Bootstrap-Fortschrittsbalken: Empfangene Bytes werden bei bekannter Dateilänge gemessen; sonst bleibt die Ladephase unbestimmt. Danach zeigt der Balken die Auswertung des ausgewählten Speicherstands. Auch beim Nachladen einer Szene erscheint eine Ladeanzeige. Nach dem Aufbau der Vorschau verschwindet der Balken; Ladefehler ersetzen ihn durch einen In-App-Hinweis.
+DM7-Originalnummern werden aus `SceneList/Bank/Info` anhand des exakten Dateinamens
+und der Bank UserA/UserB zugeordnet. Die gespeicherte Schreibweise einschließlich
+Unterszenen (z. B. `14.50`) bleibt erhalten; die Auswahl wird je Bank numerisch
+sortiert. Bei QL liefert der validierte Szenenindex die Originalnummer, auch bei
+Nummernlücken. Ohne eindeutige Zuordnung steht ausdrücklich „Nummer unbekannt“;
+eine laufende Position wird nicht als Szenennummer ausgegeben.
+Schließen beendet den Worker und entfernt den Zwischenspeicher. Beim Öffnen erscheint ein Bootstrap-Fortschrittsbalken: Empfangene Bytes werden bei bekannter Dateilänge gemessen; sonst bleibt die Ladephase unbestimmt. Download-Prozentwerte beziehen sich nur auf den Download. Szenenliste/Metadaten,
+Vorbereitung und Aufbau der Ansicht haben einen laufenden Balken ohne erfundene
+Prozentwerte. Die Kanalauswertung meldet tatsächlich verarbeitete Kanäle als
+`x von y` und Prozentwert dieser Phase. So erscheint 100 % nicht als vermeintlich
+fertige Gesamtvorschau, während noch die Darstellung aufgebaut wird. Auch beim Nachladen einer Szene erscheint eine Ladeanzeige. Nach dem Aufbau der Vorschau verschwindet der Balken; Ladefehler ersetzen ihn durch einen In-App-Hinweis.
 
 ### Verlässlich dargestellter Umfang
 
@@ -172,8 +182,9 @@ Schließen beendet den Worker und entfernt den Zwischenspeicher. Beim Öffnen er
   Dateischema deklarierten Arrays. Das ist der gespeicherte Parameterspeicher,
   keine automatische Bestimmung des physischen Pultmodells oder der Belegung.
 - DM7: Aktueller Stand und eingebettete `.dm7s`-Szenen sind getrennt auswählbar.
-  Szenentitel stammen aus `SceneInfo/Info/Title`. Die Auswahl zählt Szenen in
-  Dateireihenfolge; sie behauptet keine ursprüngliche Szenennummer. Journaldateien
+  Szenentitel stammen aus `SceneInfo/Info/Title`. Die Auswahl verwendet die
+  Originalnummern der Szenenliste einschließlich Bank und Unterszenen; fehlt eine
+  eindeutige Zuordnung, wird die Nummer ausdrücklich als unbekannt bezeichnet. Journaldateien
   mit `.old` werden nicht als aktueller Stand interpretiert.
 - CL/QL: Namen und Eingangsquellcodes aus dem bestätigten MEMAPI-Profil. Sichere
   Codebereiche werden als Dante oder Local bezeichnet; andere Codes bleiben

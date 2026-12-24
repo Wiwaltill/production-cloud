@@ -6,7 +6,7 @@ export function readYamahaAsync(bytes,format,signal,{thumbnail=false,onProgress=
   const finish=(error,model)=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);worker?.terminate();error?reject(error):resolve(model);};
   const abort=()=>finish(new DOMException('Abgebrochen','AbortError'));
   try{
-   worker=new Worker(new URL('./yamaha-worker.mjs?v=c062bc797a32',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./yamaha-worker.mjs?v=2cae8fe1dbb7',import.meta.url),{type:'module'});
    signal?.addEventListener('abort',abort,{once:true});
    timer=setTimeout(()=>finish(new Error('Die Yamaha-Vorschau benötigt zu lange. Bitte die Originaldatei herunterladen.')),thumbnail?15000:60000);
    worker.onerror=()=>finish(new Error('Die Yamaha-Vorschau konnte nicht geladen werden.'));
@@ -20,7 +20,7 @@ export function readYamahaAsync(bytes,format,signal,{thumbnail=false,onProgress=
 // One worker owns the bytes until the viewer closes; scene models are cached by the view.
 export async function openYamahaAsync(bytes,format,signal,{onProgress=()=>{}}={}){
  if(signal?.aborted)throw new DOMException('Abgebrochen','AbortError');
- const worker=new Worker(new URL('./yamaha-worker.mjs?v=c062bc797a32',import.meta.url),{type:'module'}),pending=new Map();let sequence=0,closed=false;
+ const worker=new Worker(new URL('./yamaha-worker.mjs?v=2cae8fe1dbb7',import.meta.url),{type:'module'}),pending=new Map();let sequence=0,closed=false;
  const aborted=()=>new DOMException('Abgebrochen','AbortError');
  const finish=(id,error,result)=>{const job=pending.get(id);if(!job)return;pending.delete(id);clearTimeout(job.timer);job.signal?.removeEventListener('abort',job.abort);error?job.reject(error):job.resolve(result);};
  const dispose=(error=aborted())=>{if(closed)return;closed=true;signal?.removeEventListener('abort',close);worker.terminate();for(const id of [...pending.keys()])finish(id,error);};

@@ -31,11 +31,14 @@ function padded(b){return Buffer.concat([b,Buffer.alloc((4-b.length%4)%4)]);}
 function container(kind,parts){const h=Buffer.alloc(72),end=Buffer.alloc(36);text(h,0,'#YAMAHA MBDF'+kind,24);h.writeUInt32BE(36,24);text(h,36,'DM7',16);text(end,0,'#END',12);return Buffer.concat([h,...parts,end]);}
 function sceneTitle(title){const values=Buffer.alloc(32);text(values,0,title,32);return mms(collection('SceneInfo',0,32,1,[],[collection('Info',0,32,1,[parameter('Title',32,1,0)])]),values,'SceneInfo');}
 function embedded(slot,filename,payload){const name=Buffer.from(filename),h=Buffer.alloc(36),extra=Buffer.alloc(8+name.length),compressed=deflateSync(payload);text(h,0,'#FILE',12);text(h,12,slot,12);h.writeUInt32BE(extra.length,24);h.writeUInt32BE(compressed.length,28);extra.writeUInt16BE(name.length,0);name.copy(extra,8);return padded(Buffer.concat([padded(Buffer.concat([h,extra])),compressed]));}
-export function yamahaDm7Fixture({badSceneMixing=false,missingSceneTitle=false}={}){
+export function yamahaDm7Fixture({badSceneMixing=false,missingSceneTitle=false,sceneNumber=null,sceneBank='UserA'}={}){
  const current=container('Backup',[field('Mixing',yamahaMixingFixture()),field('Scene',sceneTitle('Current rehearsal'))]);
  const scene=container('Scene',[...(missingSceneTitle?[]:[field('Scene',sceneTitle('Evening show'))]),field('Mixing',badSceneMixing?Buffer.from('Invalid mixing schema'):yamahaMixingFixture('Evening Vocal'))]);
  const setupValues=Buffer.from([0,1]),setup=container('Backup',[field('Setup',mms(collection('Setup',0,2,1,[],[collection('InputChannel',0,1,2,[],[collection('ActorMode',0,1,1,[parameter('On',0)])])]),setupValues,'Setup'))]);
- return container('ProjectFile',[embedded('Setup','SetupBackupFile.bup',setup),embedded('Current','CurrentBackupFile.bup',current),embedded('Current','CurrentBackupFile.bup.old',Buffer.from('ignored old copy')),embedded('Scn/UserA','synthetic.dm7s',scene)]);
+ const numberData=Buffer.alloc(192),numberSchema=collection('SceneList',0,192,1,[],[collection('Bank',0,96,2,[],[collection('Info',0,48,2,[parameter('FileName',40,1,0),parameter('SceneNumber',8,1,0)])])]);
+ if(sceneNumber!==null){const at=sceneBank==='UserB'?96:0;text(numberData,at,'synthetic.dm7s',40);text(numberData,at+40,sceneNumber,8);}
+ const sceneList=container('Backup',[field('SceneList',mms(numberSchema,numberData,'SceneList'))]);
+ return container('ProjectFile',[embedded('Setup','SetupBackupFile.bup',setup),embedded('Current','CurrentBackupFile.bup',current),embedded('Current','CurrentBackupFile.bup.old',Buffer.from('ignored old copy')),...(sceneNumber===null?[]:[embedded('SceneList','SceneListBackupFile.bup',sceneList)]),embedded('Scn/'+sceneBank,'synthetic.dm7s',scene)]);
 }
 export function yamahaClfFixture(){
  const header=Buffer.alloc(40);header.writeUInt32LE(1);header.writeUInt32BE(40,4);
@@ -60,12 +63,12 @@ export function yamahaClfFixture(){
 
 export function yamahaOversizedFixture(){return container('ProjectFile',[embedded('Current','CurrentBackupFile.bup',Buffer.alloc(4*1024*1024+1))]);}
 
-export function yamahaClfIndexedFixture(){
+export function yamahaClfIndexedFixture(sceneNumber=1){
  const flat=yamahaClfFixture(),size=20+0x9a1c,record=(type,body)=>{const head=Buffer.alloc(8);head.writeUInt16BE(type);head.writeUInt32BE(body.length,4);return Buffer.concat([head,body]);};
  const root=Buffer.alloc(40);root.writeUInt16BE(0x170);root.writeUInt16BE(0x5c0,2);root.writeUInt16BE(1,4);
  const rootIndex=Buffer.alloc(8);rootIndex.writeUInt16BE(0x10);rootIndex.writeUInt32BE(64,4);
  const scene=Buffer.alloc(8);scene.writeUInt16BE(0x170);scene.writeUInt16BE(2,4);
- const indices=Buffer.alloc(16);indices.writeUInt16BE(1);indices.writeUInt32BE(104,4);indices.writeUInt16BE(0xfffe,8);indices.writeUInt32BE(104+8+size,12);
+ const indices=Buffer.alloc(16);indices.writeUInt16BE(sceneNumber);indices.writeUInt32BE(104,4);indices.writeUInt16BE(0xfffe,8);indices.writeUInt32BE(104+8+size,12);
  return Buffer.concat([record(0x100,root),record(0x200,rootIndex),record(0x100,scene),record(0x200,indices),record(0x300,flat.subarray(40,40+size)),record(0x300,flat.subarray(40+size))]);
 }
 

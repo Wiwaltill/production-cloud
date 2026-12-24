@@ -1,6 +1,7 @@
+import {previewPhase} from './preview-phase.mjs?v=46dc0e9ca95d';
 import {highCutView} from './high-cut.mjs?v=26e233b665d0';
 import {yamahaEqButton} from './yamaha-eq.mjs?v=cec23cd183c8';
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=09acd720fa67';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=9328e194f39e';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
@@ -250,7 +251,7 @@ export function showOverview(model,stage,controls,signal,{loadSnapshot}={}){
     if(!snapshot.model){
      const box=element('div','card border-0 shadow-sm mx-auto my-4 p-3'),text=element('p','small mb-2','Speicherstand wird geladen …'),progress=element('div','progress'),bar=element('div','progress-bar progress-bar-striped progress-bar-animated');box.dataset.snapshotLoading='';progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Speicherstand laden');progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');bar.style.width='100%';progress.append(bar);box.append(text,progress);stage.replaceChildren(label,box);
      if(!loadSnapshot)throw new Error('Dieser Speicherstand kann nicht nachgeladen werden.');
-     const result=await loadSnapshot(index,current.signal,({completed,total})=>{if(current.signal.aborted)return;text.textContent='Speicherstand wird ausgewertet …';if(total>0){const value=Math.round(completed/total*100);progress.setAttribute('aria-valuenow',String(value));bar.style.width=value+'%';}});
+     const result=await loadSnapshot(index,current.signal,event=>{if(current.signal.aborted)return;const phase=previewPhase(event);text.textContent=phase.label;if(phase.total>0){const value=Math.round(phase.completed/phase.total*100);progress.setAttribute('aria-valuenow',String(value));bar.style.width=value+'%';bar.textContent=value+' %';}else{progress.removeAttribute('aria-valuenow');bar.style.width='100%';bar.textContent='';}});
      if(current.signal.aborted||signal.aborted)return;snapshot.model=result.model;snapshot.label=result.label;picker.options[index].textContent=result.label;
     }
     if(current.signal.aborted||signal.aborted)return;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);stage.scrollTo(0,0);

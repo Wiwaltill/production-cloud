@@ -1,4 +1,4 @@
-import {parseDm7,parseClf,openDm7,openClf} from './yamaha-scenes.mjs?v=09acd720fa67';
+import {parseDm7,parseClf,openDm7,openClf} from './yamaha-scenes.mjs?v=9328e194f39e';
 let session;
 self.onmessage=async event=>{
  const {id,format,data,thumbnail=false,type,index=0}=event.data;
@@ -6,7 +6,7 @@ self.onmessage=async event=>{
  try{
   if(type==='open'){
    if(!['dm7','clf'].includes(format))throw new Error('Unbekanntes Yamaha-Format.');
-   session=await (format==='dm7'?openDm7(data):openClf(data));const {model,label}=await session.read(0,onProgress);
+   session=await (format==='dm7'?openDm7(data,{onProgress}):openClf(data,{onProgress}));const {model,label}=await session.read(0,onProgress);
    self.postMessage({id,ok:true,model:{...model,snapshots:session.snapshots.map((snapshot,i)=>({...snapshot,model:i===0?model:null})),initialSnapshot:0},label});return;
   }
   if(type==='snapshot'){

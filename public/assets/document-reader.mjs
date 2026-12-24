@@ -1,4 +1,5 @@
-import {openYamahaAsync} from './yamaha-loader.mjs?v=1c4808b5fd7d';
+import {previewPhase} from './preview-phase.mjs?v=46dc0e9ca95d';
+import {openYamahaAsync} from './yamaha-loader.mjs?v=202990f2b0b5';
 import {observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {openPdf} from './pdf-source.mjs?v=bae7d5972957';
 import {fetchPreview} from './office-files.mjs?v=4eea045ed06a';
@@ -84,12 +85,12 @@ async function openReader(link){
  el('[data-reader-pdf]').hidden=true;el('[data-reader-sheet]').hidden=true;el('[data-reader-info]').textContent='';el('[data-reader-stage]').replaceChildren();el('.modal-title').textContent=link.dataset.readTitle||'Lesevorschau';el('[data-reader-download]').href=link.href;
  bootstrap.Modal.getOrCreateInstance(modal).show();status('Dokument wird geladen …');loading('Datei wird geladen …');
  try{
-  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined,({loaded,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Datei wird geladen …',loaded,total);});if(active!==session)return;loading('Vorschau wird vorbereitet …');
+  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined,({loaded,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Datei laden (Download)',loaded,total);});if(active!==session)return;loading('Vorschau wird vorbereitet …');
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
   else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=b4c5001883c5');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
   else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=7ee1b3348906');if(active!==session)return;
-   const yamaha=['dm7','clf'].includes(link.dataset.readPreview),opened=yamaha?await openYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{onProgress:({completed,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Aktueller Stand wird ausgewertet …',completed,total);}}):null;
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=53863c7bf4ae');if(active!==session)return;
+   const yamaha=['dm7','clf'].includes(link.dataset.readPreview),opened=yamaha?await openYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{onProgress:progress=>{if(active===session&&!session.abort.signal.aborted){const phase=previewPhase(progress);loading(phase.label,phase.completed,phase.total);}}}):null;
    const model=yamaha?opened.model:await parseShow(bytes,link.dataset.readPreview);if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
    showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal,{loadSnapshot:opened?.loadSnapshot});
    status(model.warnings.join(' '),model.warnings.length>0);

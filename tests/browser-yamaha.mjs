@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {yamahaDm7Fixture,yamahaClfFixture} from './helpers/yamaha-fixture.mjs';
-const files=[{format:'dm7',bytes:yamahaDm7Fixture()},{format:'clf',bytes:yamahaClfFixture()}];
+const files=[{format:'dm7',bytes:yamahaDm7Fixture({sceneNumber:'13.50'})},{format:'clf',bytes:yamahaClfFixture()}];
 if(process.env.YAMAHA_FILE_DIR)for(const name of await readdir(process.env.YAMAHA_FILE_DIR)){if(/\.(dm7f|clf)$/i.test(name))files.push({format:/\.clf$/i.test(name)?'clf':'dm7',bytes:await readFile(join(process.env.YAMAHA_FILE_DIR,name)),local:true});}
 for(const path of JSON.parse(process.env.YAMAHA_EXTRA_FILES||'[]'))files.push({format:/\.clf$/i.test(path)?'clf':'dm7',bytes:await readFile(path),local:true});
 const server=createServer(async(req,res)=>{try{
@@ -111,7 +111,7 @@ try{
     }
    }
    const snapshotCount=await evaluate(`document.querySelector('[data-yamaha-snapshot]')?.options.length||1`);
-   if(i===0)assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot]').options[1].textContent.includes('Evening show')`),'DM7 menu shows scene names before the scene is loaded');
+   if(i===0)assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot]').options[1].textContent.includes('Szene A 13.50 · Evening show')`),'DM7 menu shows scene names before the scene is loaded');
    if(i===1)assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot]').options[1].textContent.includes('Synthetic 2')`),'QL menu shows scene names before the scene is loaded');
    if(snapshotCount>1){
     if(i===0&&width===1280){
@@ -131,10 +131,10 @@ try{
    await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0);
   }
  }
- await evaluate(`window.loadingPhases=[];window.loadingObserver=new MutationObserver(()=>{const label=document.querySelector('[data-loading-label]');if(label)window.loadingPhases.push(label.textContent);});window.loadingObserver.observe(document.body,{subtree:true,childList:true,characterData:true});document.querySelector('#slow').click()`);await wait(`Boolean(document.querySelector('[data-reader-loading] [role=progressbar][aria-valuenow="50"]'))`);
- assert.ok(await evaluate(`document.querySelector('[data-reader-loading]').textContent.includes('Datei wird geladen')`),'Loading is visible instead of a blank viewer');
+ await evaluate(`window.loadingPhases=[];window.renderProgress=[];window.loadingObserver=new MutationObserver(()=>{const label=document.querySelector('[data-loading-label]');if(label){window.loadingPhases.push(label.textContent);if(label.textContent.includes('Ansicht wird aufgebaut'))window.renderProgress.push(document.querySelector('[data-reader-loading] [role=progressbar]').getAttribute('aria-valuenow'));}});window.loadingObserver.observe(document.body,{subtree:true,childList:true,characterData:true});document.querySelector('#slow').click()`);await wait(`Boolean(document.querySelector('[data-reader-loading] [role=progressbar][aria-valuenow="50"]'))`);
+ assert.ok(await evaluate(`document.querySelector('[data-reader-loading]').textContent.includes('Datei laden (Download)')`),'Loading is visible instead of a blank viewer');
  await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);assert.equal(await evaluate(`document.querySelector('[data-reader-loading]')`),null,'Loading bar is removed after rendering');
- assert.ok(await evaluate(`window.loadingPhases.some(text=>text.includes('Aktueller Stand'))`),'Initial loading reports only the current stand instead of every scene');await evaluate(`window.loadingObserver.disconnect()`);
+ assert.ok(await evaluate(`window.loadingPhases.some(text=>text.includes('Kanäle werden ausgewertet'))`),'Initial loading reports only the current stand instead of every scene');assert.ok(await evaluate(`window.renderProgress.length>0&&window.renderProgress.every(value=>value===null)`),'Rendering does not falsely claim 100 percent completion');await evaluate(`window.loadingObserver.disconnect()`);
  await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);
  assert.equal(await evaluate(`(async()=>{const {readYamahaAsync}=await import('/assets/yamaha-loader.mjs');const controller=new AbortController();const data=new Uint8Array(await(await fetch('/file/0')).arrayBuffer());const pending=readYamahaAsync(data,'dm7',controller.signal);controller.abort();try{await pending;return 'unexpected';}catch(error){return error.name;}})()`),'AbortError','Pending Yamaha workers can be cancelled without blocking the page');
  await evaluate(`document.querySelector('#bad').click()`);await wait(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`);assert.equal(await evaluate(`document.querySelector('[data-reader-loading]')`),null,'Errors remove the loading state');
