@@ -110,6 +110,17 @@ try{
      await evaluate(`document.querySelector('.dynamics-detail .btn-close').click()`);
     }
    }
+   if(i===0&&width===1280){
+    const before=await evaluate(`window.yamahaRequests.filter(item=>item.type==='snapshot').length`);
+    await evaluate(`(()=>{const s=document.querySelector('[data-yamaha-snapshot-search]');s.value='013,50 evening';s.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    assert.deepEqual(await evaluate(`Array.from(document.querySelector('[data-yamaha-snapshot]').options).filter(option=>option.value!=='').map(option=>option.value)`),['1'],'Search combines original number and scene title');
+    await evaluate(`(()=>{const s=document.querySelector('[data-yamaha-snapshot-search]');s.value='no matching scene';s.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    assert.equal(await evaluate(`document.querySelector('[data-yamaha-snapshot]').disabled`),true);assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot-results]').textContent.includes('Keine passende Szene')`));
+    assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>','Filtering never changes the loaded view');
+    assert.equal(await evaluate(`window.yamahaRequests.filter(item=>item.type==='snapshot').length`),before,'Typing does not trigger scene decoding');
+    await evaluate(`document.querySelector('[data-yamaha-snapshot-search]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);
+    assert.equal(await evaluate(`document.querySelector('[data-yamaha-snapshot-search]').value`),'');assert.ok(await evaluate(`document.querySelector('.document-reader.show')!==null`),'Escape clears the query before closing the viewer');
+   }
    const snapshotCount=await evaluate(`document.querySelector('[data-yamaha-snapshot]')?.options.length||1`);
    if(i===0)assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot]').options[1].textContent.includes('Szene A 13.50 · Evening show')`),'DM7 menu shows scene names before the scene is loaded');
    if(i===1)assert.ok(await evaluate(`document.querySelector('[data-yamaha-snapshot]').options[1].textContent.includes('Synthetic 2')`),'QL menu shows scene names before the scene is loaded');
@@ -119,11 +130,22 @@ try{
      assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>','Late scene results cannot overwrite a newer selection');
     }
     const sceneLoads=await evaluate(`window.yamahaRequests.filter(item=>item.type==='snapshot').length`);
-    for(const choice of [1,0,1]){await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='${choice}';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait(`!document.querySelector('[data-snapshot-loading]')&&Boolean(document.querySelector('.channel-strip'))`);}
+    let entered=false;
+    for(const choice of [1,0,1]){
+     if(i===0&&width===1280&&choice===1&&!entered){entered=true;await evaluate(`(()=>{const s=document.querySelector('[data-yamaha-snapshot-search]');s.value='13,50';s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));})()`);}else await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='${choice}';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+     await wait(`!document.querySelector('[data-snapshot-loading]')&&Boolean(document.querySelector('.channel-strip'))`);
+     await evaluate(`(()=>{const s=document.querySelector('[data-yamaha-snapshot-search]');s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    }
     assert.equal(await evaluate(`window.yamahaRequests.filter(item=>item.type==='snapshot').length`),sceneLoads+1,'Only a newly selected scene is read; revisits use the cached model');
+    if(files[i].local&&snapshotCount>2){
+     const target=String(snapshotCount-1);await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]'),search=document.querySelector('[data-yamaha-snapshot-search]');search.value=picker.options[picker.options.length-1].textContent;search.dispatchEvent(new Event('input',{bubbles:true}));search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));})()`);
+     await wait(`!document.querySelector('[data-snapshot-loading]')&&Boolean(document.querySelector('.channel-strip'))`);assert.equal(await evaluate(`document.querySelector('[data-yamaha-snapshot]').value`),target,'Filtered results preserve original indices beyond the first scene');
+     await evaluate(`(()=>{const s=document.querySelector('[data-yamaha-snapshot-search]');s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    }
     if(i===0)assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening Vocal');
     if(i===1)assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening');
     assert.equal(await evaluate(`document.querySelectorAll('[data-yamaha-snapshot]').length`),1,'Snapshot changes replace the content and retain a single selector');
+    assert.ok(await evaluate(`(()=>{const r=document.querySelector('[data-yamaha-snapshot-search]').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})()`),'Scene search fits mobile and desktop');
    }
    await evaluate(`document.querySelector('[data-overview-mode=table]').click()`);assert.ok(await evaluate(`document.querySelectorAll('.show-overview tbody tr').length>0`));await evaluate(`document.querySelector('[data-overview-mode=strips]').click()`);
    assert.ok(await evaluate(`(()=>{const dock=document.querySelector('.reading-dock').getBoundingClientRect();return dock.left>=0&&dock.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;})()`),'Floating controls fit mobile and desktop');

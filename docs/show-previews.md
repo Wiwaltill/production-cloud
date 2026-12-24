@@ -160,6 +160,12 @@ entpackt; Mixing-, EQ- und Dynamikdaten werden nicht ausgewertet. Fehlende,
 unlesbare oder über dem Metadatenbudget liegende Namen behalten eine neutrale
 Szenenbezeichnung. Eine beschädigte optionale Namensangabe blockiert die Startansicht nicht. Ein Fehler einer ungewählten Szene verhindert die aktuelle Ansicht
 nicht. Wechsel während des Ladens übernehmen keine verspäteten Ergebnisse;
+Die Szenenauswahl hat ein Suchfeld für Nummer und Name. Mehrere Wörter werden
+kombiniert; Groß-/Kleinschreibung und Akzente werden ignoriert. Nummern lassen
+sich auch mit Dezimalkomma oder führenden Nullen suchen. Tippen filtert nur die
+Auswahl und lädt keine Szenendaten. Enter öffnet den ersten Treffer, Escape
+löscht zunächst die Suche. Ohne Treffer bleibt die aktuelle Vorschau erhalten;
+die native Auswahl bleibt auch auf dem Handy nutzbar.
 DM7-Originalnummern werden aus `SceneList/Bank/Info` anhand des exakten Dateinamens
 und der Bank UserA/UserB zugeordnet. Die gespeicherte Schreibweise einschließlich
 Unterszenen (z. B. `14.50`) bleibt erhalten; die Auswahl wird je Bank numerisch

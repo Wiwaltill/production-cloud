@@ -1,3 +1,4 @@
+import {sceneMatches} from './scene-search.mjs?v=3d04699d4196';
 import {previewPhase} from './preview-phase.mjs?v=46dc0e9ca95d';
 import {highCutView} from './high-cut.mjs?v=26e233b665d0';
 import {yamahaEqButton} from './yamaha-eq.mjs?v=cec23cd183c8';
@@ -242,21 +243,35 @@ export function overviewStrips(section,rows,signal){
 }
 export function showOverview(model,stage,controls,signal,{loadSnapshot}={}){
  if(model.snapshots?.length>1){
-  const label=element('label','d-block small mb-3 pe-5','Gespeicherter Stand'),picker=document.createElement('select');picker.className='form-select form-select-sm mt-1';picker.dataset.yamahaSnapshot='';
-  model.snapshots.forEach((snapshot,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=snapshot.label;picker.append(option);});label.append(picker);
-  picker.value=String(model.initialSnapshot??0);
+  const label=element('div','mb-3 pe-5'),searchLabel=element('label','d-block small mb-2','Szenen suchen'),search=document.createElement('input'),pickerLabel=element('label','d-block small','Gespeicherter Stand'),picker=document.createElement('select'),result=element('p','small text-body-secondary mt-1 mb-0');
+  search.type='search';search.className='form-control form-control-sm mt-1';search.placeholder='Szenennummer oder Szenenname …';search.maxLength=200;search.dataset.yamahaSnapshotSearch='';search.autocomplete='off';searchLabel.append(search);
+  picker.className='form-select form-select-sm mt-1';picker.dataset.yamahaSnapshot='';pickerLabel.append(picker);result.dataset.yamahaSnapshotResults='';result.setAttribute('role','status');result.setAttribute('aria-live','polite');label.append(searchLabel,pickerLabel,result);
+  let selected=model.initialSnapshot??0,matches=[];
+  const filter=()=>{
+   matches=model.snapshots.map((snapshot,index)=>({snapshot,index})).filter(({snapshot})=>sceneMatches(snapshot.label,search.value));picker.replaceChildren();
+   if(!matches.some(({index})=>index===selected)){const placeholder=element('option','',matches.length?'Treffer auswählen …':'Keine passende Szene');placeholder.value='';placeholder.disabled=true;placeholder.selected=true;picker.append(placeholder);}
+   for(const {snapshot,index} of matches){const option=element('option','',snapshot.label);option.value=String(index);option.selected=index===selected;picker.append(option);}
+   picker.disabled=matches.length===0;result.hidden=!search.value.trim();result.textContent=matches.length?matches.length+' von '+model.snapshots.length+' Speicherständen':'Keine passende Szene gefunden.';
+  };
+  filter();
   let child;const activate=async()=>{
-   child?.abort();child=new AbortController();const current=child,index=Number(picker.value),snapshot=model.snapshots[index];
+   if(picker.value==='')return;const index=Number(picker.value);if(!Number.isInteger(index)||!model.snapshots[index])return;selected=index;
+   child?.abort();child=new AbortController();const current=child,snapshot=model.snapshots[index];
    try{
     if(!snapshot.model){
      const box=element('div','card border-0 shadow-sm mx-auto my-4 p-3'),text=element('p','small mb-2','Speicherstand wird geladen …'),progress=element('div','progress'),bar=element('div','progress-bar progress-bar-striped progress-bar-animated');box.dataset.snapshotLoading='';progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Speicherstand laden');progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');bar.style.width='100%';progress.append(bar);box.append(text,progress);stage.replaceChildren(label,box);
      if(!loadSnapshot)throw new Error('Dieser Speicherstand kann nicht nachgeladen werden.');
      const result=await loadSnapshot(index,current.signal,event=>{if(current.signal.aborted)return;const phase=previewPhase(event);text.textContent=phase.label;if(phase.total>0){const value=Math.round(phase.completed/phase.total*100);progress.setAttribute('aria-valuenow',String(value));bar.style.width=value+'%';bar.textContent=value+' %';}else{progress.removeAttribute('aria-valuenow');bar.style.width='100%';bar.textContent='';}});
-     if(current.signal.aborted||signal.aborted)return;snapshot.model=result.model;snapshot.label=result.label;picker.options[index].textContent=result.label;
+     if(current.signal.aborted||signal.aborted)return;snapshot.model=result.model;snapshot.label=result.label;filter();
     }
-    if(current.signal.aborted||signal.aborted)return;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);stage.scrollTo(0,0);
+    if(current.signal.aborted||signal.aborted)return;const focused=label.contains(document.activeElement)?document.activeElement:null;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);focused?.focus({preventScroll:true});stage.scrollTo(0,0);
    }catch(error){if(!current.signal.aborted&&!signal.aborted){const alert=element('div','alert alert-danger',error.message||'Speicherstand konnte nicht geladen werden.');alert.setAttribute('role','alert');stage.replaceChildren(label,alert);}}
   };
+  search.addEventListener('input',filter,{signal});search.addEventListener('keydown',event=>{
+   if(event.key==='Enter'){event.preventDefault();if(matches.length){picker.value=String(matches[0].index);activate();}}
+   else if(event.key==='ArrowDown'&&matches.length){event.preventDefault();picker.focus();}
+   else if(event.key==='Escape'&&search.value){event.preventDefault();event.stopPropagation();search.value='';filter();}
+  },{signal});
   signal.addEventListener('abort',()=>child?.abort(),{once:true});picker.addEventListener('change',activate,{signal});activate();return;
  }
  const shell=element('div','show-overview mx-auto');

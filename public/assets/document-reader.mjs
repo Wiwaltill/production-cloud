@@ -89,7 +89,7 @@ async function openReader(link){
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
   else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=b4c5001883c5');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
   else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=53863c7bf4ae');if(active!==session)return;
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=bcfcc0ea4772');if(active!==session)return;
    const yamaha=['dm7','clf'].includes(link.dataset.readPreview),opened=yamaha?await openYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{onProgress:progress=>{if(active===session&&!session.abort.signal.aborted){const phase=previewPhase(progress);loading(phase.label,phase.completed,phase.total);}}}):null;
    const model=yamaha?opened.model:await parseShow(bytes,link.dataset.readPreview);if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
    showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal,{loadSnapshot:opened?.loadSnapshot});
