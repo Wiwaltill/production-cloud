@@ -1,0 +1,59 @@
+// Real reader UI with synthetic shows; optional local operator files stay local.
+import {createServer} from 'node:http';
+import {readFile,readdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import {yamahaDm7Fixture,yamahaClfFixture} from './helpers/yamaha-fixture.mjs';
+const files=[{format:'dm7',bytes:yamahaDm7Fixture()},{format:'clf',bytes:yamahaClfFixture()}];
+if(process.env.YAMAHA_FILE_DIR)for(const name of await readdir(process.env.YAMAHA_FILE_DIR)){if(/\.(dm7f|clf)$/i.test(name))files.push({format:/\.clf$/i.test(name)?'clf':'dm7',bytes:await readFile(join(process.env.YAMAHA_FILE_DIR,name)),local:true});}
+const server=createServer(async(req,res)=>{try{
+ const url=new URL(req.url,'http://localhost');
+ if(url.pathname.startsWith('/assets/')&&!url.pathname.includes('..')){res.setHeader('Content-Type',/\.(mjs|js)$/.test(url.pathname)?'text/javascript':url.pathname.endsWith('.css')?'text/css':'image/svg+xml');res.end(await readFile(new URL('../public'+url.pathname,import.meta.url)));return;}
+ if(url.pathname.startsWith('/file/')){res.end(files[Number(url.pathname.slice(6))]?.bytes||'invalid');return;}
+ res.setHeader('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self';connect-src 'self';img-src 'self' data:;object-src 'none';base-uri 'none'");
+ const links=files.map((file,i)=>`<div class="col-6"><a id="file-${i}" class="document-preview-thumbnail ratio ratio-16x9" data-document-thumb data-document-size="${file.bytes.length}" data-read-preview="${file.format}" href="/file/${i}"><div data-document-thumb-content></div><span data-document-thumb-fallback>Yamaha</span></a></div>`).join('');
+ res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script><script type="module" src="/assets/document-reader.mjs"></script><script type="module" src="/assets/document-thumbnails.mjs"></script><main class="container"><div class="row">'+links+'</div><a id="bad" data-read-preview="dm7" href="/file/999">Invalid Yamaha</a></main>');
+ }catch(error){res.statusCode=500;res.end(error.message);}});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const profile=await mkdtemp(join(tmpdir(),'pc-yamaha-browser-')),chrome=process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
+const child=spawn(chrome,['--headless','--disable-gpu','--disable-background-networking','--no-first-run','--disable-sync','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});let ws;const timer=setTimeout(()=>child.kill('SIGKILL'),90000);
+try{
+ let port;for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(/^\d+$/.test(port))break;}catch{}await delay(100);}assert.ok(port);
+ const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(targets.find(target=>target.type==='page').webSocketDebuggerUrl);await new Promise(resolve=>ws.addEventListener('open',resolve,{once:true}));
+ let id=0;const pending=new Map(),errors=[],network=[];
+ ws.addEventListener('message',event=>{const message=JSON.parse(event.data);if(message.id){const waiter=pending.get(message.id);pending.delete(message.id);message.error?waiter.reject(message.error):waiter.resolve(message.result);}if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.text);if(message.method==='Network.requestWillBeSent')network.push(message.params.request.url);});
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const index=++id;pending.set(index,{resolve,reject});ws.send(JSON.stringify({id:index,method,params}));});
+ const evaluate=async expression=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
+ const wait=async expression=>{for(let i=0;i<200;i++){if(await evaluate(expression))return;await delay(30);}assert.fail('Timed out: '+expression);};
+ const origin='http://127.0.0.1:'+server.address().port;
+ await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Page.navigate',{url:origin});await wait(`document.querySelectorAll('[data-thumb-ready=true]').length>=2`);
+ assert.ok(await evaluate(`document.querySelector('#file-0').textContent.includes('Lead <Voice>')`),'DM7 thumbnail escapes native channel names');
+ for(const width of [1280,390,320]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<500});await evaluate(`document.documentElement.dataset.bsTheme='${width===320?'dark':'light'}'`);
+  for(let i=0;i<files.length;i++){
+   if(files[i].local&&width!==390)continue;
+   await evaluate(`document.querySelector('#file-${i}').click()`);await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);await delay(350);
+   assert.ok(await evaluate(`document.querySelector('[data-reader-stage]').textContent.includes('Yamaha')`));
+   assert.equal(await evaluate(`document.querySelectorAll('.channel-strip .channel-fader,.channel-strip [data-channel-pan],.channel-strip [data-eq-preview],.channel-strip [data-input-flag=phantom]').length`),0,'Unsupported DSP and headamp values stay absent');
+   if(i===0){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>');assert.equal(await evaluate(`document.querySelector('.channel-strip [data-input-flag=polarity]').dataset.state`),'an');}
+   if(i===1){assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead Mic');assert.equal(await evaluate(`document.querySelectorAll('.channel-strip .badge').length`),0,'CLF gets no invented ON, mute or polarity badge');}
+   const snapshotCount=await evaluate(`document.querySelector('[data-yamaha-snapshot]')?.options.length||1`);
+   if(snapshotCount>1){
+    for(const choice of [1,0,1]){await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='${choice}';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);}
+    if(i===0)assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening Vocal');
+    if(i===1)assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening');
+    assert.equal(await evaluate(`document.querySelectorAll('[data-yamaha-snapshot]').length`),1,'Snapshot changes replace the content and retain a single selector');
+   }
+   await evaluate(`document.querySelector('[data-overview-mode=table]').click()`);assert.ok(await evaluate(`document.querySelectorAll('.show-overview tbody tr').length>0`));await evaluate(`document.querySelector('[data-overview-mode=strips]').click()`);
+   assert.ok(await evaluate(`(()=>{const dock=document.querySelector('.reading-dock').getBoundingClientRect();return dock.left>=0&&dock.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;})()`),'Floating controls fit mobile and desktop');
+   if(process.env.YAMAHA_SCREENSHOT&&i===0&&width===390){const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(process.env.YAMAHA_SCREENSHOT,Buffer.from(shot.data,'base64'));}
+   await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);assert.equal(await evaluate(`document.querySelector('[data-reader-stage]').children.length`),0);
+  }
+ }
+ await evaluate(`document.querySelector('#bad').click()`);await wait(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`);
+ assert.deepEqual(errors,[]);assert.ok(network.filter(url=>/^https?:/.test(url)).every(url=>new URL(url).origin===origin),'No files leave the local instance');
+ console.log('PASS Yamaha: protected reader, thumbnails, channel strips, snapshots, known-only values, table mode, mobile, dark mode and bounded errors ('+files.length+' files).');
+}finally{clearTimeout(timer);ws?.close();child.kill();await new Promise(resolve=>server.close(resolve));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}

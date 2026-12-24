@@ -1,3 +1,4 @@
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=5570e03b5b40';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=f43cd984c955';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=a3dedb834d15';
@@ -150,7 +151,7 @@ export function parseWorkbench(bytes){
  if(!sections.length)throw new Error('Die WWB-Datei enthält kein lesbares Geräteinventar und keine unterstützte Frequenzliste.');
  return {title:'Shure Wireless Workbench',metadata:[['Softwareversion',text(root.getAttribute('appl_version'))],['Dateiversion',text(root.getAttribute('version'))]].filter(([,v])=>v),sections,warnings};
 }
-export function parseShow(bytes,format){if(format==='m32')return parseM32(bytes);if(format==='wing')return parseWing(bytes);if(format==='wwb')return parseWorkbench(bytes);throw new Error('Unbekanntes Showformat.');}
+export function parseShow(bytes,format){if(format==='dm7')return parseDm7(bytes);if(format==='clf')return parseClf(bytes);if(format==='m32')return parseM32(bytes);if(format==='wing')return parseWing(bytes);if(format==='wwb')return parseWorkbench(bytes);throw new Error('Unbekanntes Showformat.');}
 export function overviewTable(section,rows=section.rows){
  const table=document.createElement('table');table.className='table table-sm table-striped align-middle mb-0 show-overview-table';
  const head=table.createTHead().insertRow();for(const name of section.columns){const cell=document.createElement('th');cell.scope='col';cell.textContent=name;head.append(cell);}
@@ -216,13 +217,15 @@ export function overviewStrips(section,rows,signal){
   header.append(element('span','small text-body-secondary','#'+value('Nr.')),Object.assign(element('h3','channel-strip-name mb-1 text-body-emphasis',name),{title:name}));
   const source=element('div','channel-strip-source small text-body-secondary',[value('Eingangsquelle'),value('Quellenname')].filter(v=>v&&v!=='–').join(' · ')||'–');source.title=[value('Eingangsquelle'),value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');header.append(source);strip.append(header);
   const body=element('div','p-2');
-  const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(data.inactiveReason?'text-bg-secondary':mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),data.inactiveReason||(mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –'));body.append(state);
-  const inputGain=inputGainView(data.headamp,data.trim);if(inputGain)body.append(inputGain);const inputStatus=inputStatusView(data.headamp,data.polarity,data.sourcePolarity);if(inputStatus)body.append(inputStatus);body.append(panGraphic(data.pan));const lowCut=lowCutView(data.lowCut);if(lowCut)body.append(lowCut);
+  const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(data.inactiveReason?'text-bg-secondary':mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),data.inactiveReason||(mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –'));if(!data.knownOnly||mute==='Ja'||mute==='Nein')body.append(state);
+  const inputGain=inputGainView(data.headamp,data.trim);if(inputGain)body.append(inputGain);const inputStatus=data.knownOnly&&typeof data.polarity!=='boolean'?null:inputStatusView(data.headamp,data.polarity,data.sourcePolarity);if(inputStatus)body.append(inputStatus);if(!data.knownOnly||Number.isFinite(data.pan))body.append(panGraphic(data.pan));const lowCut=lowCutView(data.lowCut);if(lowCut)body.append(lowCut);
+  if(!data.knownOnly||data.fader!==undefined){
   const fader=element('div','channel-fader');fader.setAttribute('role','img');fader.setAttribute('aria-label','Gespeicherter Fader: '+value('Fader (dB)')+' dB');
   const rail=element('div','channel-fader-rail');rail.setAttribute('aria-hidden','true');fader.append(rail);
   for(const [label,position] of [['+10',100],['0',80],['−10',60],['−30',35],['−60',15],['−∞',0]]){const tick=element('span','channel-fader-tick',label);tick.style.bottom=position+'%';tick.setAttribute('aria-hidden','true');fader.append(tick);}
   const position=faderPosition(data.fader);if(position!==null){const knob=element('span','channel-fader-knob');knob.style.bottom=position+'%';knob.setAttribute('aria-hidden','true');rail.append(knob);}else fader.append(element('span','channel-fader-unknown small text-body-secondary','–'));
   body.append(fader,element('strong','d-block text-center small channel-level',value('Fader (dB)')==='–'?'–':value('Fader (dB)')+' dB'));
+  }
   const processors=element('div','d-flex flex-wrap justify-content-center gap-1 mt-2');
   for(const [label,key] of [['EQ','eq']])if(data[key]!==undefined)processors.append(element('span','badge '+(yes(data[key])?'text-bg-primary':'text-bg-secondary'),label));body.append(processors);
   const curve=eqGraphic(data.eqCurve,yes(data.eq),false,data.lowCut);if(curve){if(curve.querySelector('svg')){const button=element('button','btn p-0 border-0 w-100 text-body');button.type='button';button.setAttribute('aria-label','EQ vergrößern: '+name);button.setAttribute('aria-haspopup','dialog');button.dataset.eqPreview='';button.append(curve.querySelector('svg'));curve.prepend(button);button.addEventListener('click',()=>eqDetail(data.eqCurve,yes(data.eq),name,button,signal,data.lowCut));}body.append(curve);}
@@ -234,6 +237,12 @@ export function overviewStrips(section,rows,signal){
  return bank;
 }
 export function showOverview(model,stage,controls,signal){
+ if(model.snapshots?.length>1){
+  const label=element('label','d-block small mb-3 pe-5','Gespeicherter Stand'),picker=document.createElement('select');picker.className='form-select form-select-sm mt-1';picker.dataset.yamahaSnapshot='';
+  model.snapshots.forEach((snapshot,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=snapshot.label;picker.append(option);});label.append(picker);
+  let child;const activate=()=>{child?.abort();child=new AbortController();showOverview(model.snapshots[Number(picker.value)].model,stage,controls,child.signal);stage.prepend(label);stage.scrollTo(0,0);};
+  signal.addEventListener('abort',()=>child?.abort(),{once:true});picker.addEventListener('change',activate,{signal});activate();return;
+ }
  const shell=element('div','show-overview mx-auto');
  const title=element('h1','h4',model.title);
  const meta=element('p','small text-body-secondary',['Gespeicherter Dateistand',...model.metadata.map(([label,value])=>`${label}: ${value}`)].join(' · '));

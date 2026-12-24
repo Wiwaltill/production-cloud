@@ -10,5 +10,7 @@
   ["rider-scan.png", "image/png", "photo"],
   ["Unbekannt.pdf", "application/pdf", "other"],
   ["Festival.cws", "application/xml", "wireless"],
-  ["Monitor.snip", "application/json", "console"]
+  ["Monitor.snip", "application/json", "console"],
+  ["show.dm7f", "application/octet-stream", "console"],
+  ["show.CLF", "application/octet-stream", "console"]
 ]

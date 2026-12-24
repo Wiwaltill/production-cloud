@@ -136,3 +136,73 @@ Ein gespeicherter Low-Cut erhält eine kompakte Status-/Frequenzzeile (`LC an/au
 Die Gesamtlinie addiert die Filterwirkung eines aktiven Low-Cuts zur aktiven EQ-Kurve in dB. Bei ausgeschaltetem EQ und aktivem Low-Cut bleibt der Hochpass als aktive, durchgezogene Kurve sichtbar; die gespeicherte EQ-Einstellung ist dann nur eine gestrichelte Referenz. Ein ausgeschalteter Low-Cut verändert die aktive Gesamtlinie nicht. Seine gespeicherten Werte und die gestrichelte Einzelkurve bleiben in der Großansicht verfügbar. Ohne gespeicherte EQ-Bänder kann der Low-Cut allein dargestellt und geöffnet werden. Fehlende/ungültige Frequenz oder Flanke bei eingeschaltetem Low-Cut erzeugen einen Hinweis statt einer erfundenen Gesamtlinie; unbekannte Schaltzustände werden ausdrücklich gekennzeichnet.
 
 Der Hochpass wird als Butterworth-Näherung bei 48 kHz aus Frequenz und Flankensteilheit berechnet. Das ist keine verifizierte Emulation des Hersteller-DSP. Der sichtbare Plotbereich bleibt ±18 dB; außerhalb verlaufende Kurven werden sauber abgeschnitten statt zu einer scheinbaren flachen Untergrenze verbogen. Formatreferenzen: [WING Low-Cut-Felder](https://cdn.mediavalet.com/aunsw/musictribe/M7u1XZvRGkWxJAVwCKE5BA/7qQ-l43rn0SEnqyb5ZcETg/Original/WING%20Remote%20Protocols_V3.0.6-30.pdf#page=47), [M32-Preamp-Feldfolge](https://github.com/phierceweb/x32scene/blob/main/docs/format.md#preamp-digital--not-the-head-amp).
+
+## Yamaha DM7 und CL/QL
+
+Die Endungen `.dm7f` und `.clf` werden als Pultfiles kategorisiert. Sie öffnen
+sich über dieselbe geschützte Downloadroute und im selben Vorschaufenster wie
+WING und M32, einschließlich lokaler Miniaturvorschau, Suche, Tabellenansicht
+und Channel-Strips. Es werden keine Dateien an Konvertierungsdienste gesendet.
+
+### Verlässlich dargestellter Umfang
+
+- DM7: Kanalnummern, Namen, gespeicherte Farben, Kanal-On/Mute und
+  Kanalpolarität, soweit die entsprechenden Felder vorhanden sind. Die
+  ausgewählte Eingangs-Patchbank wird gelesen; ihre Quellkennung wird ausdrücklich
+  als **Patch-Code** in Hexadezimalform dargestellt. Eine Umrechnung in physische
+  Ports ist noch nicht bestätigt.
+- DM7: Eingänge, Mix-Busse, Matrizen, Stereo und DCAs entsprechend den im
+  Dateischema deklarierten Arrays. Das ist der gespeicherte Parameterspeicher,
+  keine automatische Bestimmung des physischen Pultmodells oder der Belegung.
+- DM7: Aktueller Stand und eingebettete `.dm7s`-Szenen sind getrennt auswählbar.
+  Szenentitel stammen aus `SceneInfo/Info/Title`. Die Auswahl zählt Szenen in
+  Dateireihenfolge; sie behauptet keine ursprüngliche Szenennummer. Journaldateien
+  mit `.old` werden nicht als aktueller Stand interpretiert.
+- CL/QL: Namen und Eingangsquellcodes aus dem bestätigten MEMAPI-Profil. Sichere
+  Codebereiche werden als Dante oder Local bezeichnet; andere Codes bleiben
+  sichtbar als **Quellcode**, ohne erfundene Portzuordnung. Jeder gefundene
+  Kanalspeicherblock ist separat auswählbar. Seine gespeicherte Bezeichnung ist
+  sichtbar, eine unbestätigte Zuordnung zu aktuellem Stand/Szenennummern erfolgt
+  nicht.
+- CL/QL: 72 gespeicherte Mono- und 16 Stereo-Kanalslots. Diese gemeinsame
+  Speicherstruktur ist nicht mit der physisch nutzbaren Kanalzahl eines QL1
+  gleichzusetzen. Das konkrete Modell wird aus diesem Profil nicht sicher erkannt.
+
+Pegel, Gain/Trim, 48V, Pan, EQ-Kurven, Low-Cut und Dynamikwerte werden noch nicht
+angezeigt. Bei DM7 erfordern insbesondere die Verarbeitungsbänke und numerischen
+Skalierungen eine gesonderte Verifikation. Bei CL/QL ist deren Speicherzuordnung
+noch nicht bestätigt. Die begrenzten Yamaha-Strips lassen unbekannte Anzeigen
+vollständig weg; sie erzeugen keine 0-dB-Fader, ON-Badges oder neutralen Kurven.
+Auch aus Standardnamen wird kein Belegungsstatus abgeleitet.
+
+### Format und Grenzen
+
+`yamaha-scenes.mjs` enthält ausschließlich lesende Parser. MBDF-Dateien müssen
+als DM7 gekennzeichnet sein. Die ProjectFile-Einträge enthalten komprimierte
+Backup-/Scene-Container; die Dekomprimierung erfolgt mit `DecompressionStream` im
+Browser. MMSXLIT führt seine Feldbeschreibung mit: COL0 enthält ab Byte 28 die
+Längen der direkten PR-Beschreibungen und der untergeordneten COL-Beschreibungen,
+anschließend Wertoffset, Elementgröße und Anzahl. PR-Felder mit Breite 0 sind
+gepackte Bits; mehrbyteige Felder beginnen an Bytegrenzen. Die Beschreibungslängen,
+Arraygrenzen, Datengrößen und eindeutigen Feldnamen werden geprüft.
+
+Das unterstützte CLF-Profil hat den Headerwert 1 (LE), eine Headergröße von 40
+(BE) und gerahmte MEMAPI-Blöcke mit 20 Headerbytes und exakt `0x9a1c` Datenbytes.
+Die Namen liegen relativ zum Block bei `0x7238`, vier Bytes je Slot plus vier
+weitere Bytes im zweiten Streifen 384 Bytes später. Die Quellcodes beginnen bei
+`0x712b`. Es werden keine absoluten Dateioffsets verwendet. Abweichende Profile
+werden abgewiesen, statt an vermuteten Positionen Werte zu lesen.
+
+Grenzen: 8 MB Ausgangsdatei, 4 MB je entpacktem Block, 32 MB insgesamt,
+128 Speicherstände, 10.000 Schemaknoten und 32 Verschachtelungsebenen. Fehlerhafte
+oder nicht unterstützte Varianten zeigen einen Hinweis mit weiterhin verfügbarem
+Originaldownload. Die Originaldatei wird nie verändert. Tests verwenden selbst
+konstruierte Daten; private Pultdateien werden nicht veröffentlicht. Für einen
+zusätzlichen lokalen Browsertest kann `YAMAHA_FILE_DIR` auf einen privaten Ordner
+mit `.dm7f`-/`.clf`-Dateien gesetzt werden.
+
+Formatvergleich: [dm3-tools MBDF-Beschreibung](https://github.com/nospi/dm3-tools/blob/main/src/dm3tools/mbdf.py)
+und [Songbook CL/QL-Beobachtungen](https://github.com/stoatworks-labs/songbook/blob/main/src-tauri/crates/songbook-yamaha/src/clf.rs).
+Die hier verwendeten DM7-Schemalängen und die relativen CLF-Blockpositionen wurden
+an den lokal bereitgestellten Beispielen geprüft; ein DM3-Parser oder absolute
+Offsets einer anderen CLF-Version werden nicht ungeprüft übernommen.

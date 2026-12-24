@@ -1,6 +1,6 @@
 import {observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {openPdf} from './pdf-source.mjs?v=bae7d5972957';
-import {fetchPreview} from './office-files.mjs?v=d2d98a2d6158';
+import {fetchPreview} from './office-files.mjs?v=4159aa73af8a';
 let modal,active;
 function makeModal(){
  if(modal)return modal;
@@ -70,19 +70,19 @@ async function readSpreadsheet(bytes,session){
 async function openReader(link){
  makeModal();active?.abort.abort();active?.cleanup.forEach(fn=>fn());
  const session={abort:new AbortController(),cleanup:[]};active=session;
- modal.classList.toggle('show-reading-overview',['wing','wwb','m32'].includes(link.dataset.readPreview));
+ modal.classList.toggle('show-reading-overview',['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview));
  el('[data-sheet-prev]').hidden=false;el('[data-sheet-next]').hidden=false;
  el('[data-pdf-search]').hidden=true;el('[data-reader-search-toggle]').setAttribute('aria-expanded','false');
  el('[data-sheet-select]').setAttribute('aria-label','Tabellenblatt');
  el('[data-reader-pdf]').hidden=true;el('[data-reader-sheet]').hidden=true;el('[data-reader-info]').textContent='';el('[data-reader-stage]').replaceChildren();el('.modal-title').textContent=link.dataset.readTitle||'Lesevorschau';el('[data-reader-download]').href=link.href;
  bootstrap.Modal.getOrCreateInstance(modal).show();status('Dokument wird geladen …');
  try{
-  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32'].includes(link.dataset.readPreview)?8*1024*1024:undefined);if(active!==session)return;
+  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined);if(active!==session)return;
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
   else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=319505045d73');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
-  else if(['wing','wwb','m32'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=423e0405eaca');if(active!==session)return;
-   const model=parseShow(bytes,link.dataset.readPreview);el('[data-reader-sheet]').hidden=false;
+  else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=673bf359cf85');if(active!==session)return;
+   const model=await parseShow(bytes,link.dataset.readPreview);if(active!==session)return;el('[data-reader-sheet]').hidden=false;
    showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal);
    status(model.warnings.join(' '),model.warnings.length>0);
   }

@@ -53,6 +53,8 @@ jobs:
         run: node tests/browser-documents.mjs
       - name: WING and Wireless Workbench show overviews
         run: node tests/browser-shows.mjs
+      - name: Yamaha DM7 and CL/QL read-only channel previews
+        run: node tests/browser-yamaha.mjs
       - name: Integrated GLB and MVR viewer with touch gestures
         run: node tests/browser-model.mjs
       - name: Extensionless portal callback on real Apache

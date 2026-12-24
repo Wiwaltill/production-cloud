@@ -8,7 +8,7 @@ if(is_file($updaterConfigFile)) { $updaterConfig=require $updaterConfigFile; $up
 
 const STATUSES = ['planning' => 'In Planung', 'confirmed' => 'Bestätigt', 'running' => 'In Durchführung', 'completed' => 'Abgeschlossen', 'archived' => 'Archiviert'];
 const DISCIPLINES = ['general' => 'Allgemein', 'roof' => 'Dach & Rigging', 'audio' => 'Beschallung', 'lighting' => 'Licht', 'video' => 'Video', 'wireless' => 'Funk & Frequenzen'];
-const CATEGORIES = ['photo' => 'Fotos', 'material' => 'Materiallisten', 'drawing' => 'Zeichnungen / Vectorworks', 'rider' => 'Technical Rider', 'console' => 'Pultfiles · grandMA / WING', 'wireless' => 'Shure Wireless Workbench', 'frequency' => 'Frequenzkoordination', 'other' => 'Weitere Dokumente'];
+const CATEGORIES = ['photo' => 'Fotos', 'material' => 'Materiallisten', 'drawing' => 'Zeichnungen / Vectorworks', 'rider' => 'Technical Rider', 'console' => 'Pultfiles · grandMA / WING / M32 / Yamaha', 'wireless' => 'Shure Wireless Workbench', 'frequency' => 'Frequenzkoordination', 'other' => 'Weitere Dokumente'];
 const ROLES = ['admin' => 'Administrator', 'member' => 'Mitarbeiter', 'freelancer' => 'Freelancer'];
 
 function config(): array {
