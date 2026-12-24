@@ -67,7 +67,7 @@ Formatreferenz für WING-DCA-Tags: [WING Remote Protocols](https://mediadl.music
 
 WING-Standard-EQs und die parametrischen M32-/X32-EQs erscheinen als kompakte SVG-Kurve direkt im Strip. Die Frequenzachse reicht logarithmisch von 20 Hz bis 20 kHz; der sichtbare Pegelbereich beträgt ±18 dB. Bei ausgeschaltetem EQ zeigt eine gestrichelte graue Linie die gespeicherten Einstellungen. Die Bandwerte stehen zusätzlich im SVG-Titel. Fehlende Banddaten erzeugen keine erfundene Kurve; unbekannte Modelle, Bandtypen, WING-Tilt und abweichender paralleler EQ-Mix werden als nicht darstellbar gekennzeichnet.
 
-Die Darstellung ist eine Näherung aus den gespeicherten Frequenz-, Gain- und Q-Werten mit üblichen Biquad-Filtern bei 48 kHz. Sie ist keine exakte Emulation der herstellerspezifischen DSP-Algorithmen. Der separate Eingangs-Low-Cut wird wie unten beschrieben ergänzt. High-Cut außerhalb des EQ-Blocks, grafische EQs und dynamische EQ-Anteile sind nicht Bestandteil dieser Kurve. M32-EQ-Bandtypen PEQ, LShv, HShv, LCut und HCut werden unterstützt. Die Originaldatei bleibt unverändert und auf der eigenen Instanz.
+Die Darstellung ist eine Näherung aus den gespeicherten Frequenz-, Gain- und Q-Werten mit üblichen Biquad-Filtern bei 48 kHz. Sie ist keine exakte Emulation der herstellerspezifischen DSP-Algorithmen. Der separate Eingangs-Low-Cut wird wie unten beschrieben ergänzt. Bei WING/M32 sind High-Cut außerhalb des EQ-Blocks, grafische EQs und dynamische EQ-Anteile nicht Bestandteil dieser Kurve. M32-EQ-Bandtypen PEQ, LShv, HShv, LCut und HCut werden unterstützt. Die Originaldatei bleibt unverändert und auf der eigenen Instanz.
 
 Ein Klick oder Antippen auf die kleine Kurve öffnet eine vergrößerte Ansicht innerhalb der App. Farbige Einzelbandkurven und Frequenzmarkierungen ergänzen die Gesamtkurve. Darunter stehen Bandkennung (einschließlich LF/HF bei WING), Filtertyp, Frequenz in Hz, Gain in dB und Q. Auch ausgeschaltete EQs lassen sich prüfen. Bei Cut-Filtern ist Gain nicht anwendbar und erscheint als „–“. Das Schließen per Kreuz oder Escape führt zur bestehenden Showvorschau zurück; die Ansicht ist rein lesend. Die Detailansicht unterstützt Tastaturfokus und kleine Mobilbildschirme.
 
@@ -184,7 +184,7 @@ bestimmt, ob `PEQ/Select` (A/B) oder `ActorSelect` gilt. Ohne bestätigten Modus
 wird keine wirksame Eingangsbank behauptet. Die Bankauswahl im Detailfenster
 ändert ausschließlich die Leseansicht. Die Kurve für vollständige PRECISE-/LEGACY-
 Bänke ist ausdrücklich eine allgemeine PEQ-Näherung bei 48 kHz, kein Yamaha-DSP-
-Nachbau. ATT und LPF sind darin nicht enthalten; andere EQ-Modelle zeigen
+Nachbau. ATT ist darin nicht enthalten; andere EQ-Modelle zeigen
 nur ihre Parameter. Schema-Typen, Breiten und Wertebereiche werden vor jeder
 Umrechnung geprüft. Unbekannte oder ungültige Werte bleiben leer.
 
@@ -198,7 +198,14 @@ Ein ausgeschalteter Low-Cut verändert den aktiven Gesamtverlauf nicht und bleib
 in der Detailansicht als gespeicherte Referenz sichtbar. Fehlende oder ungültige
 Filterdaten werden nicht durch Standardwerte ersetzt. Bei unbekannter aktiver
 Bank bleiben die Filterwerte nur in der gespeicherten Bankansicht verfügbar.
-Port-HPF und LPF werden damit nicht zusätzlich simuliert.
+Der kanalbezogene High-Cut wird analog aus `LPF[Bank]` gelesen (0,1 Hz,
+20–20000 Hz; 6 oder 12 dB/Okt). Status und Frequenz stehen als `HC` im Strip,
+die Flanke zusätzlich in der EQ-Großansicht. Aktive Low- und High-Cuts werden
+in dB zum Gesamtverlauf addiert, auch bei ausgeschaltetem EQ. Der High-Cut
+verwendet eine Butterworth-Tiefpassnäherung bei 48 kHz; ausgeschaltet bleibt er
+als gestrichelte Referenz mit Frequenzmarkierung in der Großansicht sichtbar.
+Unbekannte oder ungültige Filterwerte erzeugen keine erfundene aktive Kurve.
+Port-HPF wird damit nicht zusätzlich simuliert.
 
 DM7-Dynamik liest die gespeicherten DYN-Slots mit allen Bänken, Status, Modell,
 Mix und Sidechain-Feldern. A/B- oder Actor-Auswahl folgt dem gespeicherten Setup;

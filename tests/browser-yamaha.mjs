@@ -47,15 +47,21 @@ try{
     assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-pan]').textContent.includes('Pan L31')`));
     assert.ok(await evaluate(`document.querySelector('.channel-strip [data-low-cut]').textContent.includes('125 Hz')`));
     assert.equal(await evaluate(`document.querySelector('.channel-strip [data-yamaha-eq] svg').dataset.lowCutActive`),'true');
+    assert.ok(await evaluate(`document.querySelector('.channel-strip [data-high-cut]').textContent.includes('10.000 Hz')`));
+    assert.equal(await evaluate(`document.querySelector('.channel-strip [data-yamaha-eq] svg').dataset.highCutActive`),'true');
     assert.equal(await evaluate(`document.querySelector('.channel-strip [data-eq-preview]')`),null,'No duplicate generic EQ for Yamaha');
     assert.ok(await evaluate(`document.querySelector('.channel-strip [data-channel-gain]').textContent.includes('D. Gain')`));
     await evaluate(`document.querySelector('[data-yamaha-eq]').click()`);await wait(`Boolean(document.querySelector('.eq-detail[open] [data-yamaha-bank]'))`);await delay(350);
     assert.ok(await evaluate(`document.querySelector('.eq-detail').textContent.includes('-6,5')`),'EQ gain and frequency table uses native bank values');
     assert.ok(await evaluate(`document.querySelector('.eq-detail [data-low-cut-marker]')!==null`));
+    assert.ok(await evaluate(`document.querySelector('.eq-detail [data-high-cut-marker]')!==null&&document.querySelector('.eq-detail [data-high-cut-curve]')!==null`));
+    assert.ok(await evaluate(`document.querySelector('.eq-detail').textContent.includes('High-Cut-Flanke: 12 dB/Okt')`));
     assert.equal(await evaluate(`document.querySelector('.eq-detail svg').dataset.lowCutActive`),'true');
     await evaluate(`(()=>{const s=document.querySelector('[data-yamaha-bank]');s.value='0';s.dispatchEvent(new Event('change'));})()`);
     assert.ok(await evaluate(`document.querySelector('.eq-detail svg')!==null`),'Confirmed complete EQ has a larger approximation');
     assert.equal(await evaluate(`document.querySelector('.eq-detail svg').dataset.lowCutActive`),'false');
+    assert.equal(await evaluate(`document.querySelector('.eq-detail svg').dataset.highCutActive`),'false');
+    assert.ok(await evaluate(`!Array.from(document.querySelectorAll('.eq-detail svg path')).some(p=>/NaN|Infinity/.test(p.getAttribute('d')))`));
     await evaluate(`document.querySelector('.eq-detail .btn-close').click()`);await delay(350);
    }
    if(i===0){for(const kind of ['gate','dyn']){

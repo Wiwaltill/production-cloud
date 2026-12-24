@@ -1,10 +1,11 @@
-import {yamahaEqButton} from './yamaha-eq.mjs?v=de73158d058f';
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=234854ccb0b2';
+import {highCutView} from './high-cut.mjs?v=26e233b665d0';
+import {yamahaEqButton} from './yamaha-eq.mjs?v=1588f7be9bcf';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=629591c84f33';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
-import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=de200813f4b0';
-import {parseM32} from './m32-scene.mjs?v=5993a0797540';
+import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=5571f1fbe66e';
+import {parseM32} from './m32-scene.mjs?v=639863a8ac05';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -219,7 +220,7 @@ export function overviewStrips(section,rows,signal){
   const source=element('div','channel-strip-source small text-body-secondary',[value('Eingangsquelle'),value('Quellenname')].filter(v=>v&&v!=='–').join(' · ')||'–');source.title=[value('Eingangsquelle'),value('Quellenname'),value('Modus')].filter(v=>v&&v!=='–').join(' · ');header.append(source);strip.append(header);
   const body=element('div','p-2');
   const mute=value('Mute'),state=element('span','d-block text-center badge mb-2 '+(data.inactiveReason?'text-bg-secondary':mute==='Ja'?'text-bg-danger':mute==='Nein'?'text-bg-success':'text-bg-secondary'),data.inactiveReason||(mute==='Ja'?'MUTE':mute==='Nein'?'ON':'Status –'));if(!data.knownOnly||mute==='Ja'||mute==='Nein')body.append(state);
-  const inputGain=inputGainView(data.headamp,data.trim,data.trimLabel);if(inputGain)body.append(inputGain);const inputStatus=data.knownOnly&&!data.headamp&&typeof data.polarity!=='boolean'?null:inputStatusView(data.headamp,data.polarity,data.sourcePolarity,data.knownOnly);if(inputStatus)body.append(inputStatus);if(!data.knownOnly||Number.isFinite(data.pan))body.append(panGraphic(data.pan,data.panLabel));const lowCut=lowCutView(data.lowCut);if(lowCut)body.append(lowCut);
+  const inputGain=inputGainView(data.headamp,data.trim,data.trimLabel);if(inputGain)body.append(inputGain);const inputStatus=data.knownOnly&&!data.headamp&&typeof data.polarity!=='boolean'?null:inputStatusView(data.headamp,data.polarity,data.sourcePolarity,data.knownOnly);if(inputStatus)body.append(inputStatus);if(!data.knownOnly||Number.isFinite(data.pan))body.append(panGraphic(data.pan,data.panLabel));const lowCut=lowCutView(data.lowCut);if(lowCut)body.append(lowCut);const highCut=highCutView(data.highCut);if(highCut)body.append(highCut);
   if(!data.knownOnly||data.fader!==undefined){
   const fader=element('div','channel-fader');fader.setAttribute('role','img');fader.setAttribute('aria-label','Gespeicherter Fader: '+value('Fader (dB)')+' dB');
   const rail=element('div','channel-fader-rail');rail.setAttribute('aria-hidden','true');fader.append(rail);

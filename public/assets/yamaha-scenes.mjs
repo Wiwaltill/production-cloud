@@ -1,6 +1,6 @@
 import {dm7InputSource} from './dm7-source.mjs?v=391cb452bdfd';
 import {qlDsp} from './ql-dsp.mjs?v=d2c06c2d7ebe';
-import {dm7Dsp} from './yamaha-dsp.mjs?v=dc30ed0e90b1';
+import {dm7Dsp} from './yamaha-dsp.mjs?v=8c41f6a0dd14';
 // Read-only Yamaha MBDF/MMSXLIT and bounded CL/QL MEMAPI profiles.
 // Format observations, limits and intentionally omitted values: docs/show-previews.md.
 const MAX_FILE=8*1024*1024,MAX_BLOCK=4*1024*1024,MAX_TOTAL=32*1024*1024;
