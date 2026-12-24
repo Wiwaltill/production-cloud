@@ -150,7 +150,13 @@ und vollständige Lesevorschau laufen in einem lokalen Modul-Web-Worker, damit
 Dateiklicks und die Seite während des Ladens bedienbar bleiben. Schließen oder
 Entfernen einer Datei beendet den zugehörigen Worker; automatische Kacheln haben
 15 Sekunden, geöffnete Vorschauen 60 Sekunden Zeitlimit. Dateien verlassen die
-Instanz dabei nicht. Die vollständige Vorschau behält alle Szenen und DSP-Werte. Beim Öffnen erscheint ein Bootstrap-Fortschrittsbalken: Empfangene Bytes werden bei bekannter Dateilänge gemessen; sonst bleibt die Ladephase unbestimmt. Danach meldet der Worker tatsächlich ausgewertete Speicherstände und deren Gesamtzahl. Nach dem Aufbau der Vorschau verschwindet der Balken; Ladefehler ersetzen ihn durch einen In-App-Hinweis.
+Instanz dabei nicht. Beim Öffnen wird ausschließlich der aktuelle Stand vollständig ausgewertet; die
+Szenenliste wird aus dem Containerindex aufgebaut. Weitere Szenen werden erst bei
+Auswahl im selben Worker gelesen. Bereits geladene Szenen bleiben während der
+geöffneten Vorschau im Speicher. Szenentitel werden ergänzt, sobald deren Szene
+gelesen wurde. Ein Fehler einer ungewählten Szene verhindert die aktuelle Ansicht
+nicht. Wechsel während des Ladens übernehmen keine verspäteten Ergebnisse;
+Schließen beendet den Worker und entfernt den Zwischenspeicher. Beim Öffnen erscheint ein Bootstrap-Fortschrittsbalken: Empfangene Bytes werden bei bekannter Dateilänge gemessen; sonst bleibt die Ladephase unbestimmt. Danach zeigt der Balken die Auswertung des ausgewählten Speicherstands. Auch beim Nachladen einer Szene erscheint eine Ladeanzeige. Nach dem Aufbau der Vorschau verschwindet der Balken; Ladefehler ersetzen ihn durch einen In-App-Hinweis.
 
 ### Verlässlich dargestellter Umfang
 

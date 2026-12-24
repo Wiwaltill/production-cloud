@@ -1,6 +1,6 @@
 import {highCutView} from './high-cut.mjs?v=26e233b665d0';
 import {yamahaEqButton} from './yamaha-eq.mjs?v=cec23cd183c8';
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=804227901ddf';
+import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=5a7d18fbbd8f';
 import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
@@ -239,11 +239,23 @@ export function overviewStrips(section,rows,signal){
  }
  return bank;
 }
-export function showOverview(model,stage,controls,signal){
+export function showOverview(model,stage,controls,signal,{loadSnapshot}={}){
  if(model.snapshots?.length>1){
   const label=element('label','d-block small mb-3 pe-5','Gespeicherter Stand'),picker=document.createElement('select');picker.className='form-select form-select-sm mt-1';picker.dataset.yamahaSnapshot='';
   model.snapshots.forEach((snapshot,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=snapshot.label;picker.append(option);});label.append(picker);
-  let child;const activate=()=>{child?.abort();child=new AbortController();showOverview(model.snapshots[Number(picker.value)].model,stage,controls,child.signal);stage.prepend(label);stage.scrollTo(0,0);};
+  picker.value=String(model.initialSnapshot??0);
+  let child;const activate=async()=>{
+   child?.abort();child=new AbortController();const current=child,index=Number(picker.value),snapshot=model.snapshots[index];
+   try{
+    if(!snapshot.model){
+     const box=element('div','card border-0 shadow-sm mx-auto my-4 p-3'),text=element('p','small mb-2','Speicherstand wird geladen …'),progress=element('div','progress'),bar=element('div','progress-bar progress-bar-striped progress-bar-animated');box.dataset.snapshotLoading='';progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Speicherstand laden');progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');bar.style.width='100%';progress.append(bar);box.append(text,progress);stage.replaceChildren(label,box);
+     if(!loadSnapshot)throw new Error('Dieser Speicherstand kann nicht nachgeladen werden.');
+     const result=await loadSnapshot(index,current.signal,({completed,total})=>{if(current.signal.aborted)return;text.textContent='Speicherstand wird ausgewertet …';if(total>0){const value=Math.round(completed/total*100);progress.setAttribute('aria-valuenow',String(value));bar.style.width=value+'%';}});
+     if(current.signal.aborted||signal.aborted)return;snapshot.model=result.model;snapshot.label=result.label;picker.options[index].textContent=result.label;
+    }
+    if(current.signal.aborted||signal.aborted)return;showOverview(snapshot.model,stage,controls,current.signal);stage.prepend(label);stage.scrollTo(0,0);
+   }catch(error){if(!current.signal.aborted&&!signal.aborted){const alert=element('div','alert alert-danger',error.message||'Speicherstand konnte nicht geladen werden.');alert.setAttribute('role','alert');stage.replaceChildren(label,alert);}}
+  };
   signal.addEventListener('abort',()=>child?.abort(),{once:true});picker.addEventListener('change',activate,{signal});activate();return;
  }
  const shell=element('div','show-overview mx-auto');

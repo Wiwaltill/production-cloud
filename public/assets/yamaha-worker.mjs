@@ -1,11 +1,19 @@
-import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=804227901ddf';
+import {parseDm7,parseClf,openDm7,openClf} from './yamaha-scenes.mjs?v=5a7d18fbbd8f';
+let session;
 self.onmessage=async event=>{
+ const {id,format,data,thumbnail=false,type,index=0}=event.data;
+ const onProgress=progress=>self.postMessage({id,type:'progress',...progress});
  try{
-  const {format,data,thumbnail=false}=event.data;
+  if(type==='open'){
+   if(!['dm7','clf'].includes(format))throw new Error('Unbekanntes Yamaha-Format.');
+   session=await (format==='dm7'?openDm7(data):openClf(data));const {model,label}=await session.read(0,onProgress);
+   self.postMessage({id,ok:true,model:{...model,snapshots:session.snapshots.map((snapshot,i)=>({...snapshot,model:i===0?model:null})),initialSnapshot:0},label});return;
+  }
+  if(type==='snapshot'){
+   if(!session)throw new Error('Keine Yamaha-Datei geladen.');const result=await session.read(index,onProgress);self.postMessage({id,ok:true,...result});return;
+  }
   if(!['dm7','clf'].includes(format))throw new Error('Unbekanntes Yamaha-Format.');
-  const onProgress=progress=>self.postMessage({type:'progress',...progress});
   const model=await (format==='dm7'?parseDm7(data,{thumbnail,onProgress}):parseClf(data,{thumbnail,onProgress}));
-  // Thumbnails do not need duplicate snapshots or any DSP state on the UI thread.
   self.postMessage({ok:true,model:thumbnail?{title:model.title,sections:model.sections.map(({title,columns,rows})=>({title,columns,rows}))}:model});
- }catch(error){self.postMessage({ok:false,message:error.message||'Die Yamaha-Vorschau konnte nicht gelesen werden.'});}
+ }catch(error){self.postMessage({id,ok:false,message:error.message||'Die Yamaha-Vorschau konnte nicht gelesen werden.'});}
 };

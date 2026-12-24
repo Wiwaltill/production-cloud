@@ -31,7 +31,7 @@ try{
  const evaluate=async expression=>{const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
  const wait=async expression=>{for(let i=0;i<200;i++){if(await evaluate(expression))return;await delay(30);}assert.fail('Timed out: '+expression);};
  const origin='http://127.0.0.1:'+server.address().port;
- await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.yamahaMaxGap=0;let previous=performance.now();setInterval(()=>{const now=performance.now();window.yamahaMaxGap=Math.max(window.yamahaMaxGap,now-previous);previous=now;},20);`});await send('Page.navigate',{url:origin});await wait(`document.querySelectorAll('[data-thumb-ready=true]').length>=2`);
+ await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.yamahaRequests=[];const nativePost=Worker.prototype.postMessage;Worker.prototype.postMessage=function(message,...rest){window.yamahaRequests.push({type:message.type,index:message.index});return nativePost.call(this,message,...rest);};window.yamahaMaxGap=0;let previous=performance.now();setInterval(()=>{const now=performance.now();window.yamahaMaxGap=Math.max(window.yamahaMaxGap,now-previous);previous=now;},20);`});await send('Page.navigate',{url:origin});await wait(`document.querySelectorAll('[data-thumb-ready=true]').length>=2`);
  assert.ok(await evaluate(`document.querySelector('#file-0').textContent.includes('Lead <Voice>')`),'DM7 thumbnail escapes native channel names');
  if(files.some(file=>file.local)){await wait(`document.querySelectorAll('[data-thumb-ready=true]').length===${files.length}`);assert.ok(await evaluate(`window.yamahaMaxGap<1000`),'Automatic Yamaha thumbnails leave the main thread responsive');}
  for(const width of [1280,390,320]){
@@ -112,7 +112,13 @@ try{
    }
    const snapshotCount=await evaluate(`document.querySelector('[data-yamaha-snapshot]')?.options.length||1`);
    if(snapshotCount>1){
-    for(const choice of [1,0,1]){await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='${choice}';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);}
+    if(i===0&&width===1280){
+     await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='1';picker.dispatchEvent(new Event('change',{bubbles:true}));picker.value='0';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);await delay(400);
+     assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Lead <Voice>','Late scene results cannot overwrite a newer selection');
+    }
+    const sceneLoads=await evaluate(`window.yamahaRequests.filter(item=>item.type==='snapshot').length`);
+    for(const choice of [1,0,1]){await evaluate(`(()=>{const picker=document.querySelector('[data-yamaha-snapshot]');picker.value='${choice}';picker.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait(`!document.querySelector('[data-snapshot-loading]')&&Boolean(document.querySelector('.channel-strip'))`);}
+    assert.equal(await evaluate(`window.yamahaRequests.filter(item=>item.type==='snapshot').length`),sceneLoads+1,'Only a newly selected scene is read; revisits use the cached model');
     if(i===0)assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening Vocal');
     if(i===1)assert.equal(await evaluate(`document.querySelector('.channel-strip-name').textContent`),'Evening');
     assert.equal(await evaluate(`document.querySelectorAll('[data-yamaha-snapshot]').length`),1,'Snapshot changes replace the content and retain a single selector');
@@ -126,10 +132,11 @@ try{
  await evaluate(`window.loadingPhases=[];window.loadingObserver=new MutationObserver(()=>{const label=document.querySelector('[data-loading-label]');if(label)window.loadingPhases.push(label.textContent);});window.loadingObserver.observe(document.body,{subtree:true,childList:true,characterData:true});document.querySelector('#slow').click()`);await wait(`Boolean(document.querySelector('[data-reader-loading] [role=progressbar][aria-valuenow="50"]'))`);
  assert.ok(await evaluate(`document.querySelector('[data-reader-loading]').textContent.includes('Datei wird geladen')`),'Loading is visible instead of a blank viewer');
  await wait(`Boolean(document.querySelector('.document-reader.show .channel-strip'))`);assert.equal(await evaluate(`document.querySelector('[data-reader-loading]')`),null,'Loading bar is removed after rendering');
- assert.ok(await evaluate(`window.loadingPhases.some(text=>text.includes('1 von 2'))`),'Worker reports measured scene progress to the visible loading card');await evaluate(`window.loadingObserver.disconnect()`);
+ assert.ok(await evaluate(`window.loadingPhases.some(text=>text.includes('Aktueller Stand'))`),'Initial loading reports only the current stand instead of every scene');await evaluate(`window.loadingObserver.disconnect()`);
  await evaluate(`document.querySelector('.reading-close').click()`);await delay(350);
  assert.equal(await evaluate(`(async()=>{const {readYamahaAsync}=await import('/assets/yamaha-loader.mjs');const controller=new AbortController();const data=new Uint8Array(await(await fetch('/file/0')).arrayBuffer());const pending=readYamahaAsync(data,'dm7',controller.signal);controller.abort();try{await pending;return 'unexpected';}catch(error){return error.name;}})()`),'AbortError','Pending Yamaha workers can be cancelled without blocking the page');
  await evaluate(`document.querySelector('#bad').click()`);await wait(`document.querySelector('[data-reader-status]').classList.contains('alert-danger')`);assert.equal(await evaluate(`document.querySelector('[data-reader-loading]')`),null,'Errors remove the loading state');
+ assert.ok(await evaluate(`window.yamahaRequests.some(item=>item.type==='open')`),'Full Yamaha previews open a lazy worker session');
  assert.ok(network.some(url=>url.includes('/yamaha-worker.mjs')),'Yamaha parsing uses a local worker');
  assert.deepEqual(errors,[]);assert.ok(network.filter(url=>/^https?:/.test(url)).every(url=>new URL(url).origin===origin),'No files leave the local instance');
  console.log('PASS Yamaha: protected reader, thumbnails, channel strips, snapshots, known-only values, table mode, mobile, dark mode and bounded errors ('+files.length+' files).');

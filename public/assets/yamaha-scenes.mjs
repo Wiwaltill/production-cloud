@@ -188,3 +188,41 @@ export function parseClf(input,{thumbnail=false,onProgress=()=>{}}={}){
  snapshots.sort((a,b)=>Number(b.current)-Number(a.current));
  return {...snapshots[0].model,snapshots};
 }
+
+// Lazy sessions index containers only. Unselected scenes are neither inflated nor decoded.
+export async function openDm7(input){
+ const items=records(bytesOf(input)),entries=items.filter(item=>item.tag==='#FILE'&&!item.filename.endsWith('.old')&&(item.name==='Current'||item.name.startsWith('Scn/')&&item.filename.endsWith('.dm7s')));
+ if(!entries.length||entries.length>128)throw new Error('Die DM7-Datei enthält keine oder zu viele Speicherstände.');
+ entries.sort((a,b)=>Number(b.name==='Current')-Number(a.name==='Current'));
+ let scene=0,setupPromise;
+ const snapshots=entries.map(item=>({label:item.name==='Current'?'Aktueller Stand':'Szene '+(++scene),current:item.name==='Current'}));
+ const setupItem=items.find(item=>item.tag==='#FILE'&&item.name==='Setup'&&!item.filename.endsWith('.old'));
+ const setup=()=>setupPromise??=Promise.resolve().then(async()=>{if(!setupItem)return null;const fields=records(await inflate(setupItem.data,{total:0})),field=fields.find(item=>item.name==='Setup');return field?readYamahaMms(field.data):null;});
+ return {snapshots,async read(index,onProgress=()=>{}){
+  if(!Number.isInteger(index)||index<0||index>=entries.length)throw new Error('Ungültiger Speicherstand.');
+  onProgress({completed:0,total:1});const entry=entries[index],base=snapshots[index].current?'Aktueller Stand':snapshots[index].label.split(' · ')[0];
+  const model=dm7Model(await inflate(entry.data,{total:0}),base,await setup()),title=model.metadata[0][1];
+  const label=title===base?base:base+' · '+title;snapshots[index].label=label;onProgress({completed:1,total:1});return {model,label};
+ }};
+}
+export function openClf(input){
+ const bytes=bytesOf(input),r=reader(bytes);if(bytes.length<40||r.u32(0)!==1||r.u32(4,false)!==40)fail();
+ const ranges=clfSceneRanges(bytes),blocks=[];
+ for(let at=40;at+20<=bytes.length;at+=4){
+  if(r.u32(at)!==0x6cff)continue;const header=r.u32(at+4),size=r.u32(at+16);if(header!==20||at+header+size>bytes.length)fail();
+  if(string(bytes,at+8,8)==='MEMAPI'){
+   if(blocks.length>=128)fail();const range=ranges.find(range=>at>=range.start&&at+header+size<=range.end);
+   const label=range?.id===0xfffe?'Aktueller Stand':range?'Szene '+range.id:'Speicherblock '+(blocks.length+1);
+   blocks.push({at,header,size,label,current:range?.id===0xfffe,indexed:Boolean(range),original:blocks.length});
+  }
+  at=align(at+header+size)-4;
+ }
+ if(!blocks.length)throw new Error('Kein unterstützter Kanalspeicher gefunden.');
+ blocks.sort((a,b)=>Number(b.current)-Number(a.current));const snapshots=blocks.map(({label,current})=>({label,current}));
+ return {snapshots,read(index,onProgress=()=>{}){
+  if(!Number.isInteger(index)||index<0||index>=blocks.length)throw new Error('Ungültiger Speicherstand.');
+  const {at,header,size,label:base,original,indexed}=blocks[index];onProgress({completed:0,total:1});
+  const model=clfModel(bytes.subarray(at+header,at+header+size),original);if(indexed)model.metadata[0]=['Speicherstand',base];
+  const label=base+(model.metadata[1]?' · '+model.metadata[1][1]:'');snapshots[index].label=label;onProgress({completed:1,total:1});return {model,label};
+ }};
+}

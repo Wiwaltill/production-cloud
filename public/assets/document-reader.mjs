@@ -1,4 +1,4 @@
-import {readYamahaAsync} from './yamaha-loader.mjs?v=8ee2e5e6fa7e';
+import {openYamahaAsync} from './yamaha-loader.mjs?v=fd2f9c13ad54';
 import {observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {openPdf} from './pdf-source.mjs?v=bae7d5972957';
 import {fetchPreview} from './office-files.mjs?v=4eea045ed06a';
@@ -88,9 +88,10 @@ async function openReader(link){
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
   else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=b4c5001883c5');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
   else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=419c4f78f96e');if(active!==session)return;
-   const model=await (['dm7','clf'].includes(link.dataset.readPreview)?readYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{onProgress:({completed,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Speicherstände werden ausgewertet: '+completed+' von '+total,completed,total);}}):parseShow(bytes,link.dataset.readPreview));if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
-   showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal);
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=924ecdeb8ad2');if(active!==session)return;
+   const yamaha=['dm7','clf'].includes(link.dataset.readPreview),opened=yamaha?await openYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{onProgress:({completed,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Aktueller Stand wird ausgewertet …',completed,total);}}):null;
+   const model=yamaha?opened.model:await parseShow(bytes,link.dataset.readPreview);if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
+   showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal,{loadSnapshot:opened?.loadSnapshot});
    status(model.warnings.join(' '),model.warnings.length>0);
   }
   else if(link.dataset.readPreview==='xlsx'||link.dataset.readPreview==='xls')await readSpreadsheet(bytes,session);
