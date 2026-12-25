@@ -234,7 +234,7 @@ html:not([data-bs-theme]) .theme-picker { display: none; }
 .pc-services-menu {
   width: max-content;
   min-width: min(20rem, calc(100vw - 2rem));
-  max-width: calc(100vw - 2rem);
+  max-width: min(40rem, calc(100vw - 2rem));
   max-height: min(22rem, 55vh);
   overflow-y: auto;
 }
