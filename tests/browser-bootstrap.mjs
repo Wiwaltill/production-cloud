@@ -144,10 +144,12 @@ try {
         assert.equal(await evaluate(`[...document.querySelectorAll('.pc-header .dropdown-menu.show a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.rel.includes('noreferrer'))`),true,'Portal services open safely in new tabs');
         await evaluate(`(()=>{const link=document.querySelector('.pc-services-menu li:last-child a').cloneNode(true);link.querySelector('span[dir]').textContent='KB Cheatsheets und Anleitungen';const li=document.createElement('li');li.append(link);document.querySelector('.pc-services-menu').append(li);})()`);
         assert.equal(await evaluate(`(()=>{const label=document.querySelector('.pc-services-menu li:last-child span[dir]');const range=document.createRange();range.selectNodeContents(label);return range.getClientRects().length;})()`),1,'Long service name stays on one line on desktop');
+        await evaluate(`document.querySelector('.pc-services-menu li:last-child span[dir]').textContent+=' · '+'Additional service information '.repeat(6)`);
         for(const width of [390,320]){
           await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
           await evaluate(`document.querySelector('.navbar-collapse').classList.add('show')`);
-          assert.equal(await evaluate(`(()=>{const r=document.querySelector('.pc-services-menu').getBoundingClientRect();return r.width<=innerWidth-31&&r.left>=0&&r.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;})()`),true,'Services menu stays inside '+width+'px viewport');
+          const bounds=await evaluate(`(()=>{const menu=document.querySelector('.pc-services-menu'),r=menu.getBoundingClientRect(),style=getComputedStyle(menu);return {width:r.width,left:r.left,right:r.right,viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,maxWidth:style.maxWidth,translate:style.translate};})()`);
+          assert.ok(bounds.width<=width-31&&bounds.left>=0&&bounds.right<=width&&bounds.scrollWidth<=width,'Services menu stays inside '+width+'px viewport: '+JSON.stringify(bounds));
         }
         await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
       }
