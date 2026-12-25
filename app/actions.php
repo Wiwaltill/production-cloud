@@ -31,7 +31,7 @@ function login_action(): void {
         $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
         query('UPDATE users SET password_hash = ? WHERE id = ?', [$user['password_hash'], $user['id']]);
     }
-    unset($_SESSION['portal_auth'], $_SESSION['portal_subject'], $_SESSION['portal_service_menu'], $_SESSION['portal_login_pending']);
+    unset($_SESSION['portal_auth'], $_SESSION['portal_subject'], $_SESSION['portal_service_menu'], $_SESSION['portal_login_pending'], $_SESSION['signed_out']);
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id']; $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); $_SESSION['csrf'] = bin2hex(random_bytes(32));
     $_SESSION['last_seen'] = time();
@@ -122,7 +122,7 @@ function handle_action(?array $user): void {
     if ($action === 'password_forgot') { request_password_reset(); return; }
     if ($action === 'password_reset') { complete_password_reset(); return; }
     if (!$user) fail(401, 'Bitte zuerst anmelden.');
-    if ($action === 'logout') { remember_forget(); $_SESSION = []; session_regenerate_id(true); redirect(['page' => 'login', 'local' => '1']); }
+    if ($action === 'logout') { remember_forget(); $_SESSION = ['signed_out' => true]; session_regenerate_id(true); redirect(['page' => 'login']); }
     if ($action === 'portal_services_login') {
         remember_forget(); $_SESSION = []; session_regenerate_id(true);
         header('Location: ' . portal_sso_login_url(), true, 303); exit;

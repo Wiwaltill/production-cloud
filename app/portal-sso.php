@@ -174,6 +174,7 @@ function portal_login_route(): never {
     if (!portal_sso_enabled($c)) { $_SESSION['portal_login_error']='Die Portalverbindung ist nicht verfügbar. Bitte HTTPS und PHP-Erweiterungen prüfen.'; redirect(['page'=>'login']); }
     try {
         if ($_SERVER['REQUEST_METHOD']==='GET') {
+            unset($_SESSION['signed_out']);
             $reply=portal_sso_request($c,'connection');
             if(($reply['issuer']??null)!==$c['portal_url'] || ($reply['client_id']??null)!==$c['client_id'])throw new DomainException('Die Kopplung wurde nicht bestätigt.');
             $return=$_SESSION['portal_return_to']??url();unset($_SESSION['portal_return_to']);

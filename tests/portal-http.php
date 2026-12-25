@@ -43,5 +43,25 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         verify($r['status']===422 && one('SELECT role FROM users WHERE id=1')['role']==='admin','HTTP role change protects last administrator');
         $r = $request('/index.php?page=settings',['action'=>'portal_save','csrf'=>$csrf,'portal_url'=>$c['portal_url'],'client_id'=>$c['client_id'],'portal_key'=>''],null,false,$https);
         verify($r['status']===303 && portal_sso_config()['key']===$c['key'] && !portal_sso_config()['enabled'], 'Administrator can disable SSO and retain key without portal contact');
+        // An independent device logs out; preserve the suite's original admin session.
+        $cookies=[];
+        $login=$request('/index.php?page=login',null,null,false,$https);
+        $r=$request('/index.php',['action'=>'login','csrf'=>$token($login['body']),'email'=>'user0@example.invalid','password'=>'test-password-only'],null,false,$https);
+        verify($r['status']===303,'Independent local device signs in before logout regression');
+        $account=$request('/index.php?page=account',null,null,false,$https);
+        $r=$request('/index.php',['action'=>'logout','csrf'=>$token($account['body'])],null,false,$https);
+        verify($r['status']===303 && in_array('Location: /index.php?page=login',$r['headers'],true),'Logout ends at same-origin login instead of a SAML redirect chain');
+        $login=$request('/index.php?page=login',null,null,false,$https);
+        verify($login['status']===200 && str_contains($login['body'],'Du bist abgemeldet.') && str_contains($login['body'],'name="password"'),'Standalone logout confirms success and offers local sign-in');
+        $c['enabled']=true;setting_write('portal_connection',json_encode($c));
+        foreach(['/index.php?page=login','/index.php?page=account'] as $path){
+            $r=$request($path,null,null,false,$https);
+            verify($r['status']===200 && str_contains($r['body'],'Du bist abgemeldet.') && str_contains($r['body'],'Mit Produktionsportal anmelden') && !str_contains($r['body'],'name="password"'),'Signed-out device stays logged out with active SSO, without local bypass');
+        }
+        $r=$request('/portal-login',null,null,false,$https);
+        verify($r['status']===303,'Explicit portal sign-in restarts authentication after logout');
+        $request('/index.php?page=login',null,null,false,$https); // consume the expected unavailable-fixture-portal error
+        $r=$request('/index.php',null,null,false,$https);
+        verify($r['status']===303 && in_array('Location: /portal-login',$r['headers'],true),'Explicit sign-in clears signed-out state and restores normal SSO entry');
     } finally {query("DELETE FROM settings WHERE setting_key LIKE 'portal!_%' ESCAPE '!'");$cookies=$adminCookies;}
 }

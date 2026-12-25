@@ -1,3 +1,4 @@
+import {nativeSubmit} from './native-submit.mjs';
 import {bindProductionHistory} from './production-history.mjs?v=80af3e0e4ef6';
 bindProductionHistory();
 import './document-thumbnails.mjs?v=4f1aa24cc2ae';
@@ -27,20 +28,7 @@ document.addEventListener('click', event => {
   const jump = event.target.closest('[data-job-jump]');
   if (jump) { const panel = document.getElementById(jump.hash.slice(1)); if (panel?.tagName === 'DETAILS') panel.open = true; }
 });
-document.addEventListener('submit', event => {
-  const form = event.target;
-  if (event.defaultPrevented || form.method.toLowerCase() !== 'post') return;
-  if (form.matches('[data-document-upload], [data-document-delete]') && window.XMLHttpRequest && window.FormData) {
-    event.preventDefault();
-    void uploadDocumentForm(form);
-    return;
-  }
-  const submitter = event.submitter;
-  if (!submitter) return;
-  // Do not disable form controls: hidden actions and form values must be sent.
-  submitter.disabled = true;
-  submitter.textContent = form.enctype === 'multipart/form-data' ? 'Wird hochgeladen …' : 'Wird gespeichert …';
-});
+document.addEventListener('submit', event => nativeSubmit(event, uploadDocumentForm));
 // Back/forward cache may restore disabled submit buttons.
 window.addEventListener('pageshow', event => {
   if (event.persisted) window.location.reload();

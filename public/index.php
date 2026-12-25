@@ -67,7 +67,7 @@ try {
     if (in_array($page, ['forgot', 'reset'], true)) { render_password_recovery($page, $error); exit; }
     if (!$user) {
         if ($page === 'avatar') fail(401, 'Bitte zuerst anmelden.');
-        if ($portalConfigured && !isset($_SESSION['portal_login_error'])) {
+        if ($portalConfigured && empty($_SESSION['signed_out']) && !isset($_SESSION['portal_login_error'])) {
             $_SESSION['portal_return_to']=PortalSuiteSaml\SamlSp::returnTarget($_SERVER['REQUEST_URI']??null,url());
             header('Location: '.portal_sso_login_url(),true,303);exit;
         }
