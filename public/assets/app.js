@@ -1,14 +1,14 @@
 import {bindProductionHistory} from './production-history.mjs?v=80af3e0e4ef6';
 bindProductionHistory();
-import './document-thumbnails.mjs?v=7b3020fa2ae3';
+import './document-thumbnails.mjs?v=4f1aa24cc2ae';
 import {bindAppDialogs} from './app-dialogs.mjs?v=92dd7cf06d5c';
 import {bindJobNotes} from './job-notes.mjs?v=41bcb22d9922';
-import './document-reader.mjs?v=11f130284bb2';
+import './document-reader.mjs?v=424423c97cfc';
 import {bindPlaceSearch} from './place-search.mjs?v=3d7596097c52';
 import './model-viewer.mjs?v=4419c4bebba5';
 import {bindBrandControls} from './brand-controls.mjs?v=48a319889ef6';
-import {bindInlineEditing} from './inline-edit.mjs?v=fec6890b35e9';
-import {bindJobCreation} from './job-tools.mjs?v=980ff71425e6';
+import {bindInlineEditing} from './inline-edit.mjs?v=250b98bb8d27';
+import {bindJobCreation} from './job-tools.mjs?v=b63aceb04483';
 import './photo-gallery.mjs?v=2771416de963';
 import {inferCategory, setDroppedFiles, submitDroppedDocuments, uploadSelectionInBackground, applyUploadedDocuments} from './upload-tools.mjs?v=a5703489beea';
 

@@ -38,11 +38,11 @@ export function applyEditResult(doc, form, result, materialSection = form.closes
     material = {section, id: m.id, count: m.count, node: m.row === null ? null : parseNode(doc, m.row, 'tbody', `tr[data-material-id="${m.id}"]`)};
   }
   // Validate all fragments before touching a draft or an existing row.
-  for (const {current, node} of patches) current.replaceWith(node);
+  for (const {current, node} of patches) {if(globalThis.PortalUI)globalThis.PortalUI.morph(current,node);else current.replaceWith(node);}
   if (material) {
     const {section, id, count, node} = material;
     const existing = section.querySelector(`[data-material-id="${id}"]`);
-    if (node) { if (existing) existing.replaceWith(node); else section.querySelector('[data-material-list]').append(node); }
+    if (node) { if (existing) {if(globalThis.PortalUI)globalThis.PortalUI.morph(existing,node);else existing.replaceWith(node);} else section.querySelector('[data-material-list]').append(node); }
     else existing?.remove();
     section.querySelector('[data-material-count]').textContent = String(count);
     section.querySelector('[data-material-table]').hidden = count === 0;

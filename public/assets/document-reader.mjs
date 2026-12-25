@@ -14,7 +14,7 @@ function makeModal(){
  observePreviewDock(modal,el('[data-reader-stage]'));
 
  document.body.append(modal);
- modal.addEventListener('hidden.bs.modal',()=>{active?.abort.abort();active?.cleanup.forEach(fn=>fn());active=null;modal.querySelector('[data-reader-stage]').replaceChildren();});return modal;
+ modal.addEventListener('hidden.bs.modal',()=>{active?.suiteDone?.();active?.abort.abort();active?.cleanup.forEach(fn=>fn());active=null;modal.querySelector('[data-reader-stage]').replaceChildren();});return modal;
 }
 const el=selector=>modal.querySelector(selector);
 const status=(text,show=false,error=false)=>{el('[data-reader-status]').textContent=text;el('[data-reader-status]').classList.toggle('alert-danger',error);el('[data-reader-status]').classList.toggle('alert-info',!error);el('[data-reader-status]').hidden=!show;};
@@ -77,7 +77,7 @@ async function readSpreadsheet(bytes,session){
  el('[data-sheet-prev]').addEventListener('click',()=>{page=Math.max(0,page-1);run();},{signal:session.abort.signal});el('[data-sheet-next]').addEventListener('click',()=>{page++;run();},{signal:session.abort.signal});await render();
 }
 async function openReader(link){
- makeModal();active?.abort.abort();active?.cleanup.forEach(fn=>fn());
+ makeModal();active?.suiteDone?.();active?.abort.abort();active?.cleanup.forEach(fn=>fn());
  const session={abort:new AbortController(),cleanup:[]};active=session;
  modal.classList.toggle('show-reading-overview',['wing','wwb','m32','m32snippet','dm7','clf'].includes(link.dataset.readPreview));
  el('[data-sheet-prev]').hidden=false;el('[data-sheet-next]').hidden=false;
@@ -85,6 +85,7 @@ async function openReader(link){
  el('[data-sheet-select]').setAttribute('aria-label','Tabellenblatt');
  el('[data-reader-pdf]').hidden=true;el('[data-reader-sheet]').hidden=true;el('[data-reader-info]').textContent='';el('[data-reader-stage]').replaceChildren();el('.modal-title').textContent=link.dataset.readTitle||'Lesevorschau';el('[data-reader-download]').href=link.href;
  bootstrap.Modal.getOrCreateInstance(modal).show();status('Dokument wird geladen …');loading('Datei wird geladen …');
+ session.suiteDone=window.PortalUI?.busy(el('[data-reader-stage]'),{initial:true,shape:'preview'});
  try{
   const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','m32snippet','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined,({loaded,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Datei laden (Download)',loaded,total);});if(active!==session)return;loading('Vorschau wird vorbereitet …');
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
@@ -99,6 +100,6 @@ async function openReader(link){
   }
   else if(link.dataset.readPreview==='xlsx'||link.dataset.readPreview==='xls')await readSpreadsheet(bytes,session);
   else throw new Error('Dieses Dateiformat unterstützt keine Lesevorschau.');
- }catch(error){if(active===session&&!session.abort.signal.aborted){el('[data-reader-loading]')?.remove();status(error.name==='PasswordException'?'Passwortgeschützte PDFs werden in der Vorschau nicht unterstützt.':error.message||'Die Vorschau konnte nicht geladen werden. Bitte die Originaldatei herunterladen.',true,true);}}
+ }catch(error){if(active===session&&!session.abort.signal.aborted){el('[data-reader-loading]')?.remove();status(error.name==='PasswordException'?'Passwortgeschützte PDFs werden in der Vorschau nicht unterstützt.':error.message||'Die Vorschau konnte nicht geladen werden. Bitte die Originaldatei herunterladen.',true,true);}}finally{session.suiteDone?.();}
 }
 document.addEventListener('click',event=>{const link=event.target.closest('a[data-read-preview]');if(link){event.preventDefault();openReader(link);}});

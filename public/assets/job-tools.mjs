@@ -25,8 +25,9 @@ export function applyJobResult(doc, section, result) {
   const count = section.querySelector('[data-job-count]');
   if (!currentTabs || !list || !count) throw new Error('Unterjob-Bereich nicht gefunden.');
   // Replace only navigation and rows, leaving unrelated forms and drafts intact.
-  currentTabs.replaceWith(tabs);
-  list.innerHTML = result.rows;
+  if(globalThis.PortalUI)globalThis.PortalUI.morph(currentTabs,tabs);else currentTabs.replaceWith(tabs);
+  if(globalThis.PortalUI){const next=list.cloneNode(false);next.innerHTML=result.rows;globalThis.PortalUI.morph(list,next);}
+  else list.innerHTML=result.rows;
   count.textContent = String(result.count);
   const used = new Set(result.used_templates);
   const buttons = [...section.querySelectorAll('[data-job-template-id]')];

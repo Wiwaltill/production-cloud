@@ -39,8 +39,9 @@ const resize=new ResizeObserver(entries=>entries.forEach(entry=>fit(entry.target
 async function pump(){
  while(running<2&&queue.length){
   const link=queue.shift(),state=states.get(link);if(!state||!link.isConnected)continue;running++;
+  const done=window.PortalUI?.busy(link,{initial:link.dataset.thumbReady!=='true',shape:'preview'});
   const timer=setTimeout(()=>state.abort.abort(),15000);
-  void render(link,state).catch(()=>{state.cleanup.splice(0).forEach(cleanup=>cleanup());if(link.isConnected)link.querySelector('[data-document-thumb-fallback]').textContent='Vorschau öffnen';}).finally(()=>{clearTimeout(timer);running--;pump();});
+  void render(link,state).catch(()=>{state.cleanup.splice(0).forEach(cleanup=>cleanup());if(link.isConnected)link.querySelector('[data-document-thumb-fallback]').textContent='Vorschau öffnen';}).finally(()=>{done?.();clearTimeout(timer);running--;pump();});
  }
 }
 const observer=new IntersectionObserver(entries=>{
