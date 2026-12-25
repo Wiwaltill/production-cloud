@@ -15,7 +15,7 @@ function scene_selection_access(?array $user, mixed $version): int {
     $v=one('SELECT v.original_name,d.production_id FROM file_versions v JOIN documents d ON d.id=v.document_id WHERE v.id=?',[$version]);
     if(!$v)fail(404,'Dateiversion nicht gefunden.');
     production((int)$v['production_id'],$user);
-    if(!in_array(strtolower(pathinfo($v['original_name'],PATHINFO_EXTENSION)),['dm7f','clf','snap','snip','scn'],true))fail(422,'Diese Datei enthält keine unterstützten Pultstände.');
+    if(!in_array(strtolower(pathinfo($v['original_name'],PATHINFO_EXTENSION)),['dm7f','clf','snap','snip','scn','snp','shw'],true))fail(422,'Diese Datei enthält keine unterstützten Pultstände.');
     return (int)$version;
 }
 function scene_selection_read(array $user,int $version): ?string {

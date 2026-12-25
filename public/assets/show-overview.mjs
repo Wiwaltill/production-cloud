@@ -1,5 +1,6 @@
+import {isM32Show,parseM32Show} from './m32-show.mjs?v=faacd1cbafb3';
 import {sceneMatches} from './scene-search.mjs?v=3d04699d4196';
-import {previewPhase} from './preview-phase.mjs?v=46dc0e9ca95d';
+import {previewPhase} from './preview-phase.mjs?v=91f91d6f84a3';
 import {highCutView} from './high-cut.mjs?v=26e233b665d0';
 import {yamahaEqButton} from './yamaha-eq.mjs?v=cec23cd183c8';
 import {parseDm7,parseClf} from './yamaha-scenes.mjs?v=c8eb295f9926';
@@ -7,7 +8,7 @@ import {wingLowCut,lowCutView} from './low-cut.mjs?v=7f6eb1e5f93d';
 import {panGraphic,inputGainView,inputStatusView} from './channel-input.mjs?v=7704d02b0bf6';
 import {wingDynamics,dynamicsButton} from './dynamics-preview.mjs?v=e254e198a2ab';
 import {wingEq,eqGraphic,eqDetail} from './eq-curve.mjs?v=2d69e0b0c2cb';
-import {parseM32} from './m32-scene.mjs?v=492c679be212';
+import {parseM32} from './m32-scene.mjs?v=c0cdc5242d3d';
 // Read-only views of WING JSON snapshots and Wireless Workbench XML exports.
 // Format references and supported variants are documented in docs/show-previews.md.
 const LIMIT=8*1024*1024,MAX_ROWS=5000;
@@ -155,7 +156,7 @@ export function parseWorkbench(bytes){
  if(!sections.length)throw new Error('Die WWB-Datei enthält kein lesbares Geräteinventar und keine unterstützte Frequenzliste.');
  return {title:'Shure Wireless Workbench',metadata:[['Softwareversion',text(root.getAttribute('appl_version'))],['Dateiversion',text(root.getAttribute('version'))]].filter(([,v])=>v),sections,warnings};
 }
-export function parseShow(bytes,format){if(format==='dm7')return parseDm7(bytes);if(format==='clf')return parseClf(bytes);if(format==='m32')return parseM32(bytes);if(format==='wing')return parseWing(bytes);if(format==='wwb')return parseWorkbench(bytes);throw new Error('Unbekanntes Showformat.');}
+export function parseShow(bytes,format,{filename=''}={}){if(format==='m32snippet')return parseM32(bytes,{snippet:true});if(format==='wwb'&&isM32Show(bytes))return parseM32Show(bytes,filename);if(format==='dm7')return parseDm7(bytes);if(format==='clf')return parseClf(bytes);if(format==='m32')return parseM32(bytes);if(format==='wing')return parseWing(bytes);if(format==='wwb')return parseWorkbench(bytes);throw new Error('Unbekanntes Showformat.');}
 export function overviewTable(section,rows=section.rows){
  const table=document.createElement('table');table.className='table table-sm table-striped align-middle mb-0 show-overview-table';
  const head=table.createTHead().insertRow();for(const name of section.columns){const cell=document.createElement('th');cell.scope='col';cell.textContent=name;head.append(cell);}

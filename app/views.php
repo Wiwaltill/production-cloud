@@ -302,19 +302,20 @@ function render_production_location(string $location, string $fallback = 'Ort no
 
 function read_preview_format(array $version): string {
     $format=$version['mime']==='application/pdf'?'pdf':strtolower(pathinfo($version['original_name'],PATHINFO_EXTENSION));
-    return ['snap'=>'wing','snip'=>'wing','scn'=>'m32','dm7f'=>'dm7','clf'=>'clf','shw'=>'wwb','cws'=>'wwb'][$format] ?? (in_array($format,['pdf','docx','xlsx','xls'],true)?$format:'');
+    return ['snap'=>'wing','snip'=>'wing','scn'=>'m32','snp'=>'m32snippet','dm7f'=>'dm7','clf'=>'clf','shw'=>'wwb','cws'=>'wwb'][$format] ?? (in_array($format,['pdf','docx','xlsx','xls'],true)?$format:'');
 }
 function render_scene_preference_attributes(array $version,string $format): void {
-    if(!in_array($format,['dm7','clf','wing','m32'],true))return;
+    if(!in_array($format,['dm7','clf','wing','m32','m32snippet'],true)&&strtolower(pathinfo($version['original_name'],PATHINFO_EXTENSION))!=='shw')return;
+    if(strtolower(pathinfo($version['original_name'],PATHINFO_EXTENSION))==='shw')echo ' data-show-companions-url="'.e(url(['page'=>'m32-companions','version'=>$version['id']])).'"';
     echo ' data-scene-preference-url="'.e(url(['page'=>'scene-selection','version'=>$version['id']])).'" data-scene-preference-csrf="'.e($_SESSION['csrf']).'"';
 }
 function render_read_thumbnail(array $version,string $title): void {
     $format=read_preview_format($version);if($format==='')return; ?>
-<a class="document-thumbnail document-preview-thumbnail ratio ratio-16x9" data-document-thumb data-document-size="<?= (int)$version['size'] ?>" data-read-preview="<?= e($format) ?>"<?php render_scene_preference_attributes($version,$format); ?> data-read-title="<?= e($title) ?>" href="<?= e(url(['page'=>'download','version'=>$version['id']])) ?>" aria-label="<?= e('Vorschau von '.$title.' öffnen') ?>"><div data-document-thumb-content aria-hidden="true"></div><span class="document-thumb-fallback" data-document-thumb-fallback><?= e(strtoupper($format)) ?></span></a>
+<a class="document-thumbnail document-preview-thumbnail ratio ratio-16x9" data-document-thumb data-document-size="<?= (int)$version['size'] ?>" data-read-name="<?= e($version['original_name']) ?>" data-read-preview="<?= e($format) ?>"<?php render_scene_preference_attributes($version,$format); ?> data-read-title="<?= e($title) ?>" href="<?= e(url(['page'=>'download','version'=>$version['id']])) ?>" aria-label="<?= e('Vorschau von '.$title.' öffnen') ?>"><div data-document-thumb-content aria-hidden="true"></div><span class="document-thumb-fallback" data-document-thumb-fallback><?= e(strtoupper($format)) ?></span></a>
 <?php }
 function render_read_preview(array $version, string $title): void {
     $format=read_preview_format($version);if($format==='')return; ?>
-<a class="btn btn-outline-secondary btn-sm" data-read-preview="<?= e($format) ?>"<?php render_scene_preference_attributes($version,$format); ?> data-read-title="<?= e($title) ?>" href="<?= e(url(['page'=>'download','version'=>$version['id']])) ?>"><?= in_array($format,['wing','wwb','m32','dm7','clf'],true)?'Übersicht':'Ansehen' ?></a>
+<a class="btn btn-outline-secondary btn-sm" data-read-name="<?= e($version['original_name']) ?>" data-read-preview="<?= e($format) ?>"<?php render_scene_preference_attributes($version,$format); ?> data-read-title="<?= e($title) ?>" href="<?= e(url(['page'=>'download','version'=>$version['id']])) ?>"><?= in_array($format,['wing','wwb','m32','m32snippet','dm7','clf'],true)?'Übersicht':'Ansehen' ?></a>
 <?php }
 
 function job_note_color_dots(array $note,array $j): void { $selected=note_scope_call($j,'note_color',(int)$note['id']); ?>

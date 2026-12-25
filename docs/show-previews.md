@@ -14,7 +14,7 @@ Die Übersicht ist ein gespeicherter Dateistand, keine Verbindung zum Pult oder 
 
 ## Grenzen
 
-Die erste Version unterstützt die oben beschriebenen strukturierten Varianten, keine vollständigen WING-Showpakete und keine WWB-Show-Packs/ZIPs, Scandatenbanken oder fremden `.shw`-Formate. Show-Packs müssen zuvor entpackt und die enthaltene SHW separat hochgeladen werden. Softwareversionen können andere Strukturen enthalten. Nicht lesbare oder nicht unterstützte Varianten zeigen eine Fehlermeldung im Viewer; der Originaldownload bleibt verfügbar.
+Die erste Version unterstützt die oben beschriebenen strukturierten Varianten, keine vollständigen WING-Showpakete und keine WWB-Show-Packs/ZIPs, Scandatenbanken oder nicht dokumentierte `.shw`-Varianten. Show-Packs müssen zuvor entpackt und die enthaltene SHW separat hochgeladen werden. Softwareversionen können andere Strukturen enthalten. Nicht lesbare oder nicht unterstützte Varianten zeigen eine Fehlermeldung im Viewer; der Originaldownload bleibt verfügbar.
 
 Pro Vorschau gelten 8 MB, maximal 64 Strukturebenen, 250.000 JSON-Werte bzw. 100.000 XML-Elemente und 5.000 WWB-Einträge je Bereich. XML-Entities und DTDs werden abgewiesen. Aus Dateiinhalten wird ausschließlich Text erzeugt; URLs, HTML oder Skripte werden nicht ausgeführt. Es werden nur synthetische Fixtures im Repository gespeichert.
 
@@ -420,4 +420,48 @@ WING-SNAP/SNIP und M32/X32-SCN sind einzelne Speicherstände beziehungsweise
 Ausschnitte. Sie öffnen direkt als Channel-Strips und zeigen den gespeicherten
 Stand an. Sie enthalten keine zusätzliche Szenenliste wie eine Yamaha-Showdatei.
 Mehrere separat hochgeladene Snapshots bleiben separate Dateivorschauen;
-WING-Showarchive und M32-SHOW-Sammlungen werden nicht als Mehrszenenformat gelesen.
+WING-Showarchive werden bislang nicht gelesen. M32-/X32-SHW-Showlisten werden wie nachfolgend beschrieben unterstützt.
+
+
+### M32-/X32-Showlisten und Snippets
+
+Native `.shw`-Dateien sind Textindizes mit `show`, `cue/NNN`, `scene/NNN`
+und `snippet/NNN`. Die gleiche Endung wird auch von Wireless Workbench verwendet;
+die Vorschau unterscheidet den M32-Versionskopf vom WWB-XML anhand des Inhalts.
+Szenenplätze und Snippetplätze bleiben getrennt. Cue-Nummern, Namen,
+Szenen-/Snippet-Verweise und der gespeicherte Skip-Status erscheinen in der
+Showübersicht. Die durchsuchbare Auswahl enthält die originalen Speicherplätze.
+
+Die Showliste zusammen mit ihren Begleitdateien `<Dateiname>.NNN.scn` und
+`<Dateiname>.NNN.snp` unverändert in denselben Produktions- oder Unterjob-Bereich
+hochladen. Es wird jeweils die neueste Version eines passenden Dokuments
+verwendet. Mehrdeutige oder fehlende Begleitdateien ergeben einen Hinweis statt
+einer geratenen Zuordnung. Dateien anderer Produktionen oder anderer Unterjobs
+werden nicht zugeordnet. Es werden ausschließlich geschützte Downloadadressen
+der eigenen Instanz aufgerufen, keine Dateipfade oder Netzadressen aus der Show.
+ZIP-Archive werden nicht automatisch als M32-Showpakete entpackt.
+
+Beim Öffnen wird zunächst nur die Showliste gelesen. Ein gespeicherter Stand
+wird erst bei Auswahl geladen und in der offenen Vorschau zwischengespeichert.
+Die zuletzt erfolgreich gewählte Szene oder das Snippet wird pro Benutzer und
+Show-Dateiversion gespeichert und beim nächsten Öffnen direkt geladen. Fehlt
+die Begleitdatei inzwischen, bleibt die Showübersicht erreichbar.
+
+Snippets enthalten häufig nur einzelne OSC-Blätter (z. B. Kanal-Mute). Nur
+unterstützte gespeicherte Werte werden als Channel-Strips angezeigt; fehlende
+Fader-, Gain- und Quellenwerte bleiben unbekannt. Die Vorschau simuliert keine
+Cue-Abfolge und keinen durch Scene-Safes oder Snippet-Scope beeinflussten
+Pultzustand. Die Cue-Liste dokumentiert ihre Verweise, Szenen und Snippets werden
+separat als gespeicherte Stände betrachtet.
+
+Grenzen: 1 MB / 2500 Zeilen für die Showliste, höchstens 512 passende
+Begleitdateien; pro Szenen-/Snippetdatei gelten die SCN-Grenzen. Rein lesend;
+Originaldateien werden nicht geändert.
+
+Formatprüfung anhand der öffentlich bereitgestellten
+[X32-Show mit 16 Cues und Snippets](https://github.com/simoneves/X32/tree/master/examples/acc_2018)
+und des [Show-/Szenen-/Snippet-Beispiels](https://github.com/phierceweb/x32scene/tree/main/tests/fixtures).
+Ergänzende [SHW-Formatbeschreibung](https://github.com/phierceweb/x32scene/blob/main/docs/format.md).
+Die heruntergeladenen Originale werden nur lokal geprüft und nicht mitgeliefert;
+automatisierte Tests verwenden eigene synthetische Fixtures. Für WING-SHOW liegt
+noch kein öffentliches, unabhängig prüfbares Mehrszenen-Beispiel vor.

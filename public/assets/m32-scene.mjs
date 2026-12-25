@@ -7,7 +7,7 @@ const enabled=value=>value==='ON'?true:value==='OFF'?false:undefined;
 const numeric=value=>typeof value==='string'&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)&&Number.isFinite(Number(value))?Number(value):null;
 const level=value=>value==='-oo'?-Infinity:numeric(value);
 const db=value=>value===-Infinity?'−∞':value===null?'–':value.toLocaleString('de-DE',{maximumFractionDigits:2});
-function tokens(line){
+export function m32Tokens(line){
  const result=[];let i=0;
  while(i<line.length){
   while(/\s/.test(line[i]??'')&&i<line.length)i++;if(i===line.length)break;
@@ -108,14 +108,23 @@ function classifyScene(sections,records){
   else if(['bus','mtx','main'].includes(kind)&&!named(config[0],row[0])&&!edited&&!fed.has(kind+':'+id))meta.inactiveReason='Unbelegt';
  }
 }
-export function parseM32(bytes){
+export function parseM32(bytes,{snippet=false}={}){
  if(bytes.byteLength>8*1024*1024)throw new Error('Die SCN-Vorschau unterstützt Dateien bis 8 MB.');
  let source;try{source=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,'');}catch{throw new Error('Die SCN-Datei ist kein lesbarer UTF-8-Text.');}
  if(source.includes('\x00'))throw new Error('Die SCN-Datei enthält ungültige Steuerzeichen.');
  const lines=source.split(/\r?\n/);if(lines.length>10000||lines.some(line=>line.length>16384))throw new Error('Die SCN-Datei ist für die Vorschau zu umfangreich.');
  const header=lines.find(line=>line.trim());if(!/^#\d+\.\d+#\s/.test(header??''))throw new Error('Kein unterstützter M32-/X32-Szenenexport. Erwartet wird eine SCN-Datei mit Versionskopf.');
- const records=new Map();for(const line of lines){if(!line.startsWith('/'))continue;const values=tokens(line);records.set(values.shift(),values);}
- const parts=tokens(header),sections=[];
+ const records=new Map();for(const line of lines){if(!line.startsWith('/'))continue;const values=m32Tokens(line);records.set(values.shift(),values);}
+ if(snippet){
+  // Snippets may address individual OSC leaves instead of whole SCN records.
+  const fields={config:['name','icon','color','source'],mix:['on','fader','st','pan','mono','mlevel'],preamp:['trim','invert','hpon','hpslope','hpf']};
+  for(const [path,values] of [...records]){
+   const leaf=/^(\/(?:ch|auxin|fxrtn|bus|mtx)\/\d{2}|\/main\/(?:st|m)|\/dca\/\d{1,2})\/(config|mix|preamp)\/([a-z]+)$/.exec(path);
+   if(leaf){const layout=leaf[2]==='mix'&&leaf[1]==='/main/st'?['on','fader','pan']:fields[leaf[2]],index=layout.indexOf(leaf[3]);if(index>=0){const parent=leaf[1]+'/'+leaf[2],data=records.get(parent)??[];data[index]=values[0];records.set(parent,data);}}
+  }
+  for(const path of records.keys()){const base=/^(\/(?:ch|auxin|fxrtn|bus|mtx)\/\d{2}|\/main\/(?:st|m)|\/dca\/\d{1,2})\//.exec(path)?.[1];if(base&&!records.has(base+'/config'))records.set(base+'/config',[]);}
+ }
+ const parts=m32Tokens(header),sections=[];
  for(const [kind,title,maximum] of [['ch','Kanäle',32],['auxin','Aux-Kanäle',8],['fxrtn','FX-Returns',8],['bus','Busse',16],['mtx','Matrizen',6],['main','Main',2],['dca','DCAs',8]]){
   const ids=kind==='main'?['st','m']:Array.from({length:maximum},(_,i)=>kind==='dca'?String(i+1):String(i+1).padStart(2,'0'));
   const rows=[],stripData={};
@@ -140,7 +149,8 @@ export function parseM32(bytes){
   }
   if(rows.length)sections.push({title,columns:['Nr.','Name','Eingangsquelle','Quellenname','Modus','Mute','Fader (dB)','Aktive Sends / Main'],rows,stripData});
  }
- classifyScene(sections,records);
+ if(!snippet)classifyScene(sections,records);
  if(!sections.length)throw new Error('Die SCN-Datei enthält keine unterstützten Kanal- oder Busdaten.');
- return {kind:'mixer',inactiveFilter:true,title:'M32 / X32',storedStand:scalar(parts[1])||'Einzelne Szene',metadata:[['Szene',scalar(parts[1])],['Dateiversion',scalar(parts[0]).replaceAll('#','')]].filter(([,v])=>v),sections,warnings:[]};
+ if(snippet)for(const section of sections)section.note='Snippet: nur gespeicherte Einzelwerte. Fehlende Werte bleiben unbekannt; kein berechneter Zustand nach vorherigen Cues.';
+ return {kind:'mixer',inactiveFilter:!snippet,title:'M32 / X32'+(snippet?' · Snippet':''),storedStand:scalar(parts[1])||'Einzelne Szene',metadata:[['Szene',scalar(parts[1])],['Dateiversion',scalar(parts[0]).replaceAll('#','')]].filter(([,v])=>v),sections,warnings:snippet?['Dieses Snippet enthält nur einen Ausschnitt der Pulteinstellungen.']:[]};
 }

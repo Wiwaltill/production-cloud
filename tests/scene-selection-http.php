@@ -13,5 +13,11 @@ function run_scene_selection_http_checks(callable $request,callable $token,array
     $csrf=$token($request('/index.php?local=1')['body']);
     $request('/index.php',['action'=>'login','csrf'=>$csrf,'email'=>'user0@example.invalid','password'=>'test-password-only']);
     $r=$request($path);verify($r['status']===200&&json_decode($r['body'],true)['scene_id']==='m32:single','Independent login reads same account scene');
-    $cookies=$first;query('DELETE FROM user_scene_selections');query('UPDATE file_versions SET original_name=? WHERE id=1',['dach.vwx']);
+    $cookies=$first;
+    query('UPDATE file_versions SET original_name=? WHERE id=1',['Fixture.shw']);query('UPDATE file_versions SET original_name=? WHERE id=2',['Fixture.007.scn']);
+    $r=$request('/index.php?page=m32-companions&version=1');$data=json_decode($r['body'],true);
+    verify($r['status']===200&&count($data['files'])===1&&$data['files'][0]['name']==='Fixture.007.scn','HTTP resolves authorized show companions');
+    $r=$request('/index.php?page=m32-companions&version=1',['csrf'=>$csrf],null,true);verify($r['status']===405,'HTTP companion listing is read-only');
+    query('UPDATE file_versions SET original_name=? WHERE id=2',['dach.vwx']);
+    query('DELETE FROM user_scene_selections');query('UPDATE file_versions SET original_name=? WHERE id=1',['dach.vwx']);
 }

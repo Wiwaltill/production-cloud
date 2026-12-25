@@ -1,5 +1,5 @@
 import {openScenePreference} from './scene-account.mjs?v=acfabfcd41bb';
-import {previewPhase} from './preview-phase.mjs?v=46dc0e9ca95d';
+import {previewPhase} from './preview-phase.mjs?v=91f91d6f84a3';
 import {openYamahaAsync} from './yamaha-loader.mjs?v=6b798b8ff764';
 import {observePreviewDock} from './floating-preview.mjs?v=e2845302d13b';
 import {openPdf} from './pdf-source.mjs?v=bae7d5972957';
@@ -79,21 +79,22 @@ async function readSpreadsheet(bytes,session){
 async function openReader(link){
  makeModal();active?.abort.abort();active?.cleanup.forEach(fn=>fn());
  const session={abort:new AbortController(),cleanup:[]};active=session;
- modal.classList.toggle('show-reading-overview',['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview));
+ modal.classList.toggle('show-reading-overview',['wing','wwb','m32','m32snippet','dm7','clf'].includes(link.dataset.readPreview));
  el('[data-sheet-prev]').hidden=false;el('[data-sheet-next]').hidden=false;
  el('[data-pdf-search]').hidden=true;el('[data-reader-search-toggle]').setAttribute('aria-expanded','false');
  el('[data-sheet-select]').setAttribute('aria-label','Tabellenblatt');
  el('[data-reader-pdf]').hidden=true;el('[data-reader-sheet]').hidden=true;el('[data-reader-info]').textContent='';el('[data-reader-stage]').replaceChildren();el('.modal-title').textContent=link.dataset.readTitle||'Lesevorschau';el('[data-reader-download]').href=link.href;
  bootstrap.Modal.getOrCreateInstance(modal).show();status('Dokument wird geladen …');loading('Datei wird geladen …');
  try{
-  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined,({loaded,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Datei laden (Download)',loaded,total);});if(active!==session)return;loading('Vorschau wird vorbereitet …');
+  const bytes=await fetchPreview(link.href,session.abort.signal,['wing','wwb','m32','m32snippet','dm7','clf'].includes(link.dataset.readPreview)?8*1024*1024:undefined,({loaded,total})=>{if(active===session&&!session.abort.signal.aborted)loading('Datei laden (Download)',loaded,total);});if(active!==session)return;loading('Vorschau wird vorbereitet …');
   if(link.dataset.readPreview==='pdf')await readPdf(bytes,session);
   else if(link.dataset.readPreview==='docx'){const {renderWord}=await import('./word-reader.mjs?v=b4c5001883c5');if(active!==session)return;const rendered=renderWord(bytes,el('[data-reader-stage]'));session.cleanup.push(rendered.dispose);const warnings=rendered.warnings.filter(text=>!text.startsWith('Leseansicht:'));status(warnings.join(' ')||'Word-Vorschau geladen.',warnings.length>0);}
-  else if(['wing','wwb','m32','dm7','clf'].includes(link.dataset.readPreview)){
-   const {parseShow,showOverview}=await import('./show-overview.mjs?v=9f345a3b5c23');if(active!==session)return;
+  else if(['wing','wwb','m32','m32snippet','dm7','clf'].includes(link.dataset.readPreview)){
+   const {parseShow,showOverview}=await import('./show-overview.mjs?v=5bde6b0fa10b');if(active!==session)return;
    const yamaha=['dm7','clf'].includes(link.dataset.readPreview),preference=await openScenePreference(link,session.abort.signal,{onError:message=>{if(active===session)status(message,true);}}),opened=yamaha?await openYamahaAsync(bytes,link.dataset.readPreview,session.abort.signal,{preferredScene:preference.scene,onProgress:progress=>{if(active===session&&!session.abort.signal.aborted){const phase=previewPhase(progress);loading(phase.label,phase.completed,phase.total);}}}):null;
-   const model=yamaha?opened.model:await parseShow(bytes,link.dataset.readPreview);if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
-   showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal,{loadSnapshot:opened?.loadSnapshot,onSnapshotChange:(id,meta)=>preference.save(id,meta)});
+   let model=yamaha?opened.model:await parseShow(bytes,link.dataset.readPreview,{filename:link.dataset.readName});
+   const m32=model.m32Show?await(await import('./m32-show.mjs?v=faacd1cbafb3')).openM32Show(model,{signal:session.abort.signal,preferredScene:preference.scene,companionUrl:link.dataset.showCompanionsUrl,onProgress:progress=>{if(active===session&&!session.abort.signal.aborted){const phase=previewPhase(progress);loading(phase.label,phase.completed,phase.total);}}}):null;if(m32)model=m32.model;if(active!==session)return;loading('Channel-Strips werden aufgebaut …');el('[data-reader-sheet]').hidden=false;
+   showOverview(model,el('[data-reader-stage]'),{select:el('[data-sheet-select]'),prev:el('[data-sheet-prev]'),next:el('[data-sheet-next]'),page:el('[data-sheet-page]')},session.abort.signal,{loadSnapshot:opened?.loadSnapshot??m32?.loadSnapshot,onSnapshotChange:(id,meta)=>preference.save(id,meta)});
    status([...model.warnings,preference.warning].filter(Boolean).join(' '),model.warnings.length>0||Boolean(preference.warning));
   }
   else if(link.dataset.readPreview==='xlsx'||link.dataset.readPreview==='xls')await readSpreadsheet(bytes,session);

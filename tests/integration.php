@@ -128,6 +128,7 @@ try {
         ob_start();render_read_thumbnail($version,'Show');$thumbnail=ob_get_clean();
         verify(str_contains($thumbnail,'data-document-thumb')&&str_contains($thumbnail,'data-read-preview="'.$format.'"'),'Local show thumbnail for '.$extension);
     }
+    require __DIR__ . '/m32-show.php'; run_m32_show_checks($admin,$outsider,$key);
     require __DIR__ . '/scene-selection.php'; run_scene_selection_checks($admin,$member,$freelancer,$outsider);
     require __DIR__ . '/production-status.php'; run_production_status_checks();
     if ($mysql) { require __DIR__ . '/job-notes.php'; run_job_note_checks($admin); run_production_note_checks($admin); }
