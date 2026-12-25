@@ -2,6 +2,17 @@
 
 Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produktionen planen, technische Dokumentation zusammenführen und vergangene Aufbauten wiederverwenden. WebApp-Name, Firmenname, Logo und Akzentfarbe werden ausschließlich in der eigenen Instanz gespeichert. Das Repository bleibt neutral.
 
+## Leitfäden für Entwicklung und Portal-Integration
+
+Für neue Integrationen, die gemeinsame Oberfläche und beauftragte Fremdagenten gelten die zentralen Leitfäden des Produktionsportals:
+
+- [Verbindliche Agentenübergabe und Abnahme](https://github.com/Wiwaltill/sso/blob/main/integrations/AGENT-HANDOFF.md)
+- [Integrationsleitfaden](https://github.com/Wiwaltill/sso/blob/main/integrations/README.md)
+- [Dienste-Menüs: Layout, Bootstrap-Beispiel und Browser-Abnahme](https://github.com/Wiwaltill/sso/blob/main/integrations/header-menus.md)
+- [API-Vertrag v1](https://github.com/Wiwaltill/sso/blob/main/integrations/portal-api-v1.md)
+
+Sie enthalten die verbindlichen Vorgaben zu SSO, Freigaben, Gestaltung, Dienste-Menüs, mobiler Bedienung, Footer, Updater und Abnahme. Vor Änderungen den aktuellen Stand lesen und mit dem Code abgleichen.
+
 ## Erste Version
 
 - Produktionen mit Kunde, Ort, Kontakt, Zeitraum, Notizen und Status; Suche, Filter und Archiv.
