@@ -15,7 +15,7 @@ function render_portal_settings(): void {
 function render_portal_login(): void {
     $c = portal_sso_config();
     if (isset($_SESSION['portal_login_error'])) { echo '<div class="alert alert-danger" role="alert">' . e($_SESSION['portal_login_error']) . '</div>'; unset($_SESSION['portal_login_error']); }
-    if (portal_sso_enabled($c)) echo '<a class="btn btn-primary w-100 mb-3" href="' . e(portal_sso_login_url()) . '">' . icon('login') . ' Mit Produktionsportal anmelden</a><p class="small text-body-secondary">Oder mit bestehendem lokalem Zugang anmelden:</p>';
+    if (!empty($c['enabled'])) echo '<a class="btn btn-primary w-100 mb-3" href="' . e(portal_sso_login_url()) . '">' . icon('login') . ' Mit Produktionsportal anmelden</a><p class="small text-body-secondary">Die Anmeldung erfolgt ausschließlich über das Produktionsportal.</p>';
 }
 function render_portal_services(): void {
     $c=portal_sso_config();if(!portal_sso_enabled($c))return;$links=portal_sso_service_links($c); ?>

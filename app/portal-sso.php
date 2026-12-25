@@ -169,24 +169,24 @@ function portal_sso_validate_pending(array $c, mixed $pending, mixed $state, mix
 }
 function portal_login_route(): never {
     header('Referrer-Policy: no-referrer');
-    if ($_SERVER['REQUEST_METHOD'] !== 'GET') { header('Allow: GET'); fail(405, 'Die Portalanmeldung erfordert GET.'); }
+    if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {header('Allow: GET, POST');fail(405,'Ungültige Anmeldemethode.');}
     $c = portal_sso_config();
-    if (!portal_sso_enabled($c)) { unset($_SESSION['portal_login_pending']); redirect(['page' => 'login', 'local' => '1']); }
+    if (!portal_sso_enabled($c)) { $_SESSION['portal_login_error']='Die Portalverbindung ist nicht verfügbar. Bitte HTTPS und PHP-Erweiterungen prüfen.'; redirect(['page'=>'login']); }
     try {
-        if (!isset($_GET['code']) && !isset($_GET['state']) && !isset($_GET['error'])) {
-            $pending = portal_sso_pending($c); $_SESSION['portal_login_pending'] = $pending;
-            $query = http_build_query(['client_id' => $c['client_id'], 'state' => $pending['state'], 'challenge' => hash('sha256', $pending['verifier'])], '', '&', PHP_QUERY_RFC3986);
-            header('Location: ' . $c['portal_url'] . '?' . $query, true, 303); exit;
+        if ($_SERVER['REQUEST_METHOD']==='GET') {
+            $reply=portal_sso_request($c,'connection');
+            if(($reply['issuer']??null)!==$c['portal_url'] || ($reply['client_id']??null)!==$c['client_id'])throw new DomainException('Die Kopplung wurde nicht bestätigt.');
+            $return=$_SESSION['portal_return_to']??url();unset($_SESSION['portal_return_to']);
+            header('Location: '.PortalSuiteSaml\SamlSp::begin($c['portal_url'],portal_sso_callback_url(),$reply['saml']??[],portal_sso_fingerprint($c),$return),true,303);exit;
         }
-        $pending = $_SESSION['portal_login_pending'] ?? null; unset($_SESSION['portal_login_pending']);
-        $grant = portal_sso_validate_pending($c, $pending, $_GET['state'] ?? null, $_GET['code'] ?? null);
-        $identity = portal_sso_request($c, 'exchange', $grant);
+        $claim=PortalSuiteSaml\SamlSp::consume(portal_sso_fingerprint($c));
+        $identity=PortalSuiteSaml\SamlSp::identity($claim,portal_sso_request($c,'saml-session',['code'=>$claim['code'],'sub'=>$claim['sub']]),$c['portal_url']);
         $user = portal_local_user($c, $identity);
         remember_forget(); session_regenerate_id(true);
-        $_SESSION = ['user_id' => (int)$user['id'], 'auth_hash' => hash('sha256', $user['password_hash']), 'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'portal_auth' => portal_sso_fingerprint($c), 'portal_subject' => $identity['sub']];
+        $_SESSION = ['portal_saml'=>$_SESSION['portal_saml']??[], 'user_id' => (int)$user['id'], 'auth_hash' => hash('sha256', $user['password_hash']), 'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'portal_auth' => portal_sso_fingerprint($c), 'portal_subject' => $identity['sub']];
         $services = portal_services_identity($c, $identity);
         if ($services !== null) $_SESSION['portal_service_menu'] = $services;
-        redirect();
+        header('Location: '.PortalSuiteSaml\SamlSp::returnTarget($claim['return_to'],url()),true,303);exit;
     } catch (DomainException|InvalidArgumentException $e) { $_SESSION['portal_login_error'] = $e->getMessage(); }
     catch (Throwable $e) { error_log('Production Cloud: Portalanmeldung fehlgeschlagen.'); $_SESSION['portal_login_error'] = 'Die Portalanmeldung ist derzeit nicht verfügbar.'; }
     redirect(['page' => 'login', 'local' => '1']);

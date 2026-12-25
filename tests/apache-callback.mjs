@@ -15,7 +15,7 @@ try {
     const directory = join(root, prefix);
     await mkdir(directory, {recursive:true, mode:0o755});
     await copyFile(new URL('../public/.htaccess', import.meta.url), join(directory,'.htaccess'));
-    await writeFile(join(directory,'portal-login.php'), `<?php header('Content-Type: application/json'); echo json_encode(['script'=>$_SERVER['SCRIPT_NAME'],'query'=>$_GET,'method'=>$_SERVER['REQUEST_METHOD']]);`, {mode:0o644});
+    await writeFile(join(directory,'portal-login.php'), `<?php header('Content-Type: application/json'); echo json_encode(['script'=>$_SERVER['SCRIPT_NAME'],'query'=>$_GET,'method'=>$_SERVER['REQUEST_METHOD'],'post'=>$_POST]);`, {mode:0o644});
   }
   const started = await exec('docker',['run','--rm','-d','-p','127.0.0.1::80','-v',root+':/var/www/html:ro','php:8.2-apache','sh','-ec','a2enmod rewrite >/dev/null; sed -i "s/AllowOverride None/AllowOverride All/g" /etc/apache2/apache2.conf; exec apache2-foreground']);
   container = started.stdout.trim();
@@ -32,6 +32,12 @@ try {
     assert.equal(body.script,prefix+'/portal-login.php');
     assert.deepEqual(body.query,{code,state},'Apache preserves both SSO parameters');
     assert.equal(response.headers.get('location'),null,'No external redirect changes the callback');
+  }
+  for (const prefix of ['', '/cloud']) {
+    const response=await fetch(base+prefix+'/portal-login',{method:'POST',body:new URLSearchParams({SAMLResponse:'synthetic-response',RelayState:'a'.repeat(64)}),redirect:'manual'});
+    assert.equal(response.status,200);const body=await response.json();
+    assert.equal(body.method,'POST');assert.equal(body.post.SAMLResponse,'synthetic-response');
+    assert.equal(response.headers.get('location'),null,'SAML POST must not be redirected externally');
   }
   console.log('PASS actual Apache .htaccess: /portal-login, code/state preservation and subdirectory installs');
 } finally {

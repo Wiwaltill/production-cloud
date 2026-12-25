@@ -6,6 +6,7 @@ function run_portal_account_checks(): void {
     $ids = [];
     try {
         setting_write('portal_connection', json_encode($c));
+        try{login_action();verify(false,'Enabled SSO must reject local password login');}catch(InvalidArgumentException $e){verify(str_contains($e->getMessage(),'Produktionsportal'),'Enabled SSO rejects local login before password verification');}
         $identity = ['iss' => $c['portal_url'], 'sub' => 'portal-test-1', 'name' => 'Alex Admin', 'email' => 'user0@example.invalid', 'username'=>'alex.portal'];
         $user = portal_local_user($c, $identity); $ids[] = (int)$user['id'];
         ob_start(); render_account($user); $accountHtml = ob_get_clean();

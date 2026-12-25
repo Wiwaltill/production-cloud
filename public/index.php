@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 header('X-Robots-Tag: noindex, nofollow');
+require_once dirname(__DIR__).'/app/saml/SamlSp.php';
+if(defined('PRODUCTION_CLOUD_PORTAL_CALLBACK') || ($_GET['page']??'')==='portal-login')PortalSuiteSaml\SamlSp::bridge();
 require dirname(__DIR__) . '/app/core.php';
 require dirname(__DIR__) . '/app/actions.php';
 require dirname(__DIR__) . '/app/views.php';
@@ -34,7 +36,9 @@ try {
             $_SESSION = ['csrf' => bin2hex(random_bytes(32))]; $user = null; session_regenerate_id(true);
         }
     }
-    if (!$user) $user = remember_restore();
+    $portalConfigured=!empty(portal_sso_config()['enabled']);
+    if($portalConfigured && $user && !isset($_SESSION['portal_auth'])) {unset($_SESSION['user_id'],$_SESSION['auth_hash']);$user=null;}
+    if (!$user && !$portalConfigured) $user = remember_restore();
     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
     capture_instance_url($user);
     if ($user) portal_refresh();
@@ -43,7 +47,7 @@ try {
     if ($page === 'm32-companions') m32_show_companions_route($user);
     if ($page === 'scene-selection') scene_selection_route($user);
     if ($page === 'place-search') place_search_route($user);
-    if ($page === 'portal-login') { header('Referrer-Policy: no-referrer'); if ($user) redirect(); portal_login_route(); }
+    if ($page === 'portal-login') { header('Referrer-Policy: no-referrer'); if ($user && $_SERVER['REQUEST_METHOD']==='GET') redirect(); portal_login_route(); }
     if ($page === 'reset' && (isset($_GET['user']) || isset($_GET['token']))) {
         unset($_SESSION['password_reset_claim']);
         if (is_string($_GET['user'] ?? null) && is_string($_GET['token'] ?? null) && preg_match('/^[1-9][0-9]{0,19}$/D', $_GET['user']) && preg_match('/^[a-f0-9]{64}$/D', $_GET['token'])) {
@@ -63,7 +67,10 @@ try {
     if (in_array($page, ['forgot', 'reset'], true)) { render_password_recovery($page, $error); exit; }
     if (!$user) {
         if ($page === 'avatar') fail(401, 'Bitte zuerst anmelden.');
-        if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['local'] ?? '') !== '1' && !isset($_SESSION['portal_login_error']) && portal_sso_enabled(portal_sso_config())) { header('Location: ' . portal_sso_login_url(), true, 303); exit; }
+        if ($portalConfigured && !isset($_SESSION['portal_login_error'])) {
+            $_SESSION['portal_return_to']=PortalSuiteSaml\SamlSp::returnTarget($_SERVER['REQUEST_URI']??null,url());
+            header('Location: '.portal_sso_login_url(),true,303);exit;
+        }
         render_login($error); exit;
     }
     if ($page === 'avatar') {

@@ -1,5 +1,7 @@
 # Production Cloud
 
+Für die zusätzliche SAML-Anmeldung und die verbindliche SSO-Pflicht bei aktiver Kopplung gilt der [zentrale SAML-Leitfaden](https://github.com/Wiwaltill/sso/blob/main/integrations/saml.md). Zuerst das Portal mit PHP 8.3+ aktualisieren, anschließend dieses Tool (PHP 8.2+, OpenSSL, DOM, zlib, cURL). Bestehende Kontenzuordnungen und Rollen bleiben erhalten. Lokale Passwortanmeldungen und `local=1` sind bei aktiver Kopplung gesperrt; ohne aktive Kopplung bleibt die lokale Anmeldung verfügbar. Ein Portalausfall aktiviert keinen lokalen Zugang.
+
 Eine deutschsprachige, selbst hostbare WebApp für Veranstaltungstechnik: Produktionen planen, technische Dokumentation zusammenführen und vergangene Aufbauten wiederverwenden. WebApp-Name, Firmenname, Logo und Akzentfarbe werden ausschließlich in der eigenen Instanz gespeichert. Das Repository bleibt neutral.
 
 ## Leitfäden für Entwicklung und Portal-Integration
@@ -167,16 +169,14 @@ im Browser hat Vorrang. Ein Dienste-Menü bietet nach SSO-Anmeldung die vom Port
 
 Schlüssel und Identitätszuordnungen liegen ausschließlich in privaten Einträgen der bestehenden
 Datenbank. Sie werden weder in öffentliche Einstellungen noch ins Repository übernommen. Bestehende
-Produktionen, Dateien und lokale Konten bleiben unverändert. Lokale Anmeldung bleibt für vorhandene
+Produktionen, Dateien und lokale Konten bleiben unverändert. Lokale Anmeldung bleibt ohne aktive Kopplung für vorhandene
 Konten verfügbar; Logout beendet die lokale Sitzung, nicht die zentrale Portal-Sitzung.
 
-Die SSO-Rücksprungadresse lautet `/portal-login`, passend zur automatischen Adresse des Portals. Apache leitet sie mit der mitgelieferten `public/.htaccess` intern an `portal-login.php` weiter; Code und State bleiben erhalten. Beim Update auch die versteckte `.htaccess` übertragen. `mod_rewrite` und die Freigabe von Rewrite-Regeln für diesen Ordner sind erforderlich. Die Datei `portal-login.php` bleibt als technischer Einstieg erhalten; im Portal ist keine Endung `.php` einzutragen. Bei Nginx eine entsprechende interne Weiterleitung von `/portal-login` auf `/portal-login.php` einrichten; bei Unterverzeichnissen den Installationspfad berücksichtigen.
+Die SSO-Rücksprungadresse lautet `/portal-login`, passend zur automatischen Adresse des Portals. Apache leitet sie mit der mitgelieferten `public/.htaccess` intern an `portal-login.php` weiter; SAML-POST-Daten bleiben erhalten. Beim Update auch die versteckte `.htaccess` übertragen. `mod_rewrite` und die Freigabe von Rewrite-Regeln für diesen Ordner sind erforderlich. Die Datei `portal-login.php` bleibt als technischer Einstieg erhalten; im Portal ist keine Endung `.php` einzutragen. Bei Nginx eine entsprechende interne Weiterleitung von `/portal-login` auf `/portal-login.php` einrichten; bei Unterverzeichnissen den Installationspfad berücksichtigen.
 
 #### Verhalten bei gekoppeltem SSO (wie im Stromplaner)
 
-- Die normale Anmeldung führt bei aktivem SSO direkt zum Portal. Der lokale Zugang bleibt
-  über `index.php?page=login&local=1` erreichbar; nach Abmeldung oder SSO-Fehlern wird er ohne
-  Weiterleitungsschleife angezeigt.
+- Die normale Anmeldung führt bei aktivem SSO direkt zum Portal. Der lokale Zugang ist dabei gesperrt, auch mit `local=1`. Nach SSO-Fehlern erscheint eine Wiederholen-Schaltfläche ohne lokales Passwortformular.
 - Solange eine Kopplung gespeichert ist, werden Konten und Profile zentral verwaltet.
   Lokales Anlegen, Aktivieren/Deaktivieren, Passwort-Reset und Profilbildänderungen sind gesperrt.
   Bestehende Konten und Bilder bleiben erhalten. Im Team lassen sich nur Rollen ändern,

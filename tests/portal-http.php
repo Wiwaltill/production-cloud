@@ -11,22 +11,19 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         $r = $request('/index.php',null,null,false,$https);
         verify($r['status']===303 && in_array('Location: /portal-login',$r['headers'],true),'Enabled SSO is the default sign-in route');
         $r = $request('/index.php?page=login&local=1',null,null,false,$https);
-        verify(str_contains($r['body'],'href="/portal-login"') && str_contains($r['body'],'Mit Produktionsportal anmelden') && !str_contains($r['body'],$c['key']), 'HTTPS login offers SSO without exposing coupling key');
+        verify($r['status']===303 && in_array('Location: /portal-login',$r['headers'],true),'local=1 cannot bypass active SSO');
         $r = $request('/portal-login',null,null,false,$https);
-        $location = ''; foreach($r['headers'] as $header) if(str_starts_with($header,'Location: '))$location=substr($header,10);
-        parse_str(parse_url($location,PHP_URL_QUERY) ?: '',$auth);
-        verify($r['status']===303 && str_starts_with($location,$c['portal_url'].'?') && portal_sso_token($auth['state']??null) && portal_sso_token($auth['challenge']??null) && !str_contains($location,$c['key']) && !isset($auth['verifier']), 'Browser receives state and challenge but never key or verifier');
-        $r = $request('/portal-login?state='.str_repeat('d',64).'&code='.str_repeat('c',64),null,null,false,$https);
-        verify($r['status']===303 && in_array('Referrer-Policy: no-referrer',$r['headers'],true), 'Invalid callback strips code through redirect and blocks referrers');
-        $r = $request('/index.php',null,null,false,$https);
-        verify(str_contains($r['body'],'abgelaufen oder ungültig') && str_contains($r['body'],'Willkommen zurück'), 'Invalid callback stays logged out and explains retry');
-        $r = $request('/portal-login?state='.($auth['state']??'').'&code='.str_repeat('c',64),null,null,false,$https);
-        $r = $request('/index.php',null,null,false,$https);
-        verify(str_contains($r['body'],'Willkommen zurück'), 'Consumed pending login cannot be reused');
+        verify($r['status']===303 && !str_contains(implode(' ', $r['headers']),$c['key']),'Unavailable portal returns safely without exposing credentials');
+        $r = $request('/index.php?page=login',null,null,false,$https);
+        verify(str_contains($r['body'],'Mit Produktionsportal anmelden') && !str_contains($r['body'],'name="password"'),'Portal failure offers retry without a local password form');
+        $r = $request('/portal-login',['SAMLResponse'=>'invalid','RelayState'=>str_repeat('d',64),'portal_saml_bridge'=>'1'],null,false,$https);
+        verify($r['status']===303,'Unsolicited SAML POST is rejected without opening a session');
+        $r = $request('/index.php?page=login',null,null,false,$https);
+        verify(str_contains($r['body'],'abgelaufen oder ungültig') && !str_contains($r['body'],'name="password"'),'Invalid SAML stays logged out and explains retry');
         $r = $request('/portal-login',null,null,false,['X-Forwarded-Proto: https']);
-        verify($r['status']===303 && in_array('Location: /index.php?page=login&local=1',$r['headers'],true), 'Forwarded header cannot enable SSO on plaintext HTTP');
-        $r = $request('/portal-login', [], null, false, $https);
-        verify($r['status'] === 405, 'Dedicated callback rejects POST without dispatching application actions');
+        verify($r['status']===303 && in_array('Location: /index.php?page=login',$r['headers'],true),'Forwarded header cannot enable plaintext SSO');
+        // Existing account-management guards remain testable with pairing saved but disabled.
+        $c['enabled']=false;setting_write('portal_connection',json_encode($c));
         $cookies = $adminCookies;
         $r = $request('/index.php?page=settings',null,null,false,$https); $csrf=$token($r['body']);
         verify(str_contains($r['body'],'Single Sign-on') && !str_contains($r['body'],'value="'.$c['key'].'"'), 'Administrator sees coupling controls but never stored key');
@@ -44,22 +41,6 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         verify(str_contains($team['body'],'name="action" value="portal_role"')&&!str_contains($team['body'],'name="action" value="user_create"')&&!str_contains($team['body'],'name="action" value="user_update"'),'Coupled team offers roles including own administrator without local account editors');
         $r = $request('/index.php?page=users',['action'=>'portal_role','csrf'=>$csrf,'user_id'=>1,'role'=>'member'],null,false,$https);
         verify($r['status']===422 && one('SELECT role FROM users WHERE id=1')['role']==='admin','HTTP role change protects last administrator');
-        $r = $request('/index.php',null,null,false,$https);
-        verify(str_contains($r['body'],'target="_blank" rel="noopener noreferrer"') && str_contains($r['body'],'bi-grid-3x3-gap-fill'),'Services menu uses Stromplaner icon and safe new tabs');
-
-        $menu=$request('/index.php',null,null,false,$https);
-        verify(!str_contains($menu['body'],'name="action" value="portal_services_login"')&&!str_contains($menu['body'],'Dienste aktualisieren'),'Services dropdown remains navigation-only');
-        $serviceSettings=$request('/index.php?page=settings',null,null,false,$https);
-        verify(str_contains($serviceSettings['body'],'Dienste-Verbindung')&&str_contains($serviceSettings['body'],'erneute Portal-Anmeldung erforderlich')&&str_contains($serviceSettings['body'],'name="action" value="portal_services_login"'),'Service recovery lives in SSO settings instead of the header menu');
-        $savedCookies=$cookies;$cookies=[];
-        $local=$request('/index.php?page=login&local=1',null,null,false,$https);$localCsrf=$token($local['body']);
-        $request('/index.php',['action'=>'login','csrf'=>$localCsrf,'email'=>'user0@example.invalid','password'=>'test-password-only'],null,false,$https);
-        $local=$request('/index.php',null,null,false,$https);$localCsrf=$token($local['body']);
-        $reauth=$request('/index.php',['action'=>'portal_services_login','csrf'=>$localCsrf],null,false,$https);
-        verify($reauth['status']===303&&in_array('Location: /portal-login',$reauth['headers'],true),'Services reauthentication starts a fresh SSO flow');
-        $next=$request('/portal-login',null,null,false,$https);$nextLocation='';foreach($next['headers']as$header)if(str_starts_with($header,'Location: '))$nextLocation=substr($header,10);
-        verify(str_starts_with($nextLocation,$c['portal_url'].'?'),'Existing local session no longer prevents a fresh portal sign-in');
-        $cookies=$savedCookies;
         $r = $request('/index.php?page=settings',['action'=>'portal_save','csrf'=>$csrf,'portal_url'=>$c['portal_url'],'client_id'=>$c['client_id'],'portal_key'=>''],null,false,$https);
         verify($r['status']===303 && portal_sso_config()['key']===$c['key'] && !portal_sso_config()['enabled'], 'Administrator can disable SSO and retain key without portal contact');
     } finally {query("DELETE FROM settings WHERE setting_key LIKE 'portal!_%' ESCAPE '!'");$cookies=$adminCookies;}

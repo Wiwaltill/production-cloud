@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 function login_action(): void {
+    if(!empty(portal_sso_config()['enabled']))throw new InvalidArgumentException('Bitte über das Produktionsportal anmelden.');
     $email = strtolower(text_input('email', 190, true));
     $password = (string)($_POST['password'] ?? '');
     $user = PortalLocalLogin\account(db(), $email);
