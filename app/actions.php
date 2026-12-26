@@ -158,7 +158,7 @@ function handle_action(?array $user): void {
     if ($user['must_change_password']) fail(403, 'Bitte zuerst dein temporäres Passwort ändern.');
     if (in_array($action, ['portal_save', 'portal_test', 'portal_sync', 'portal_map'], true)) { portal_sso_action($action, $user); return; }
     if (in_array($action, ['avatar_upload','avatar_remove'], true) && (portal_accounts_locked() || portal_user_managed((int)$user['id']))) throw new InvalidArgumentException('Die Profilverwaltung erfolgt bei gekoppeltem SSO im Produktionsportal.');
-    if ($action === 'portal_role') { portal_role_update($user, (int)($_POST['user_id'] ?? 0), (string)($_POST['role'] ?? '')); flash('Rolle gespeichert.'); redirect((int)($_POST['user_id'] ?? 0) === (int)$user['id'] && ($_POST['role'] ?? '') !== 'admin' ? [] : ['page'=>'users']); }
+    if ($action === 'portal_role') { portal_role_update($user, (int)($_POST['user_id'] ?? 0), (string)($_POST['role'] ?? ''),isset($_POST['status_present'])?isset($_POST['active']):null); flash('Rolle gespeichert.'); redirect((int)($_POST['user_id'] ?? 0) === (int)$user['id'] && ($_POST['role'] ?? '') !== 'admin' ? [] : ['page'=>'users']); }
     if ($action === 'avatar_upload') {
         $file = image_upload_received('avatar');
         $key = store_upload($file);

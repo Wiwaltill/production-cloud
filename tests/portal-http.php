@@ -29,7 +29,7 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         verify(str_contains($r['body'],'Single Sign-on') && !str_contains($r['body'],'value="'.$c['key'].'"'), 'Administrator sees coupling controls but never stored key');
 
         $profile=$request('/index.php?page=account',null,null,false,$https);
-        verify(str_contains($profile['body'],'schreibgeschützt') && !str_contains($profile['body'],'name="current_password"') && !str_contains($profile['body'],'name="avatar"'),'Pairing makes all local profiles read-only');
+        verify(str_contains($profile['body'],'Profil im Produktionsportal verwalten') && !str_contains($profile['body'],'name="current_password"') && !str_contains($profile['body'],'name="avatar"'),'Pairing makes all local profiles read-only');
         $beforeUsers=all('SELECT * FROM users ORDER BY id');
         foreach(['user_create','user_update','user_reset','avatar_remove','password'] as $action){
             $result=$request('/index.php?page=settings',['action'=>$action,'csrf'=>$csrf,'user_id'=>2,'role'=>'admin','active'=>'1'],null,false,$https);
@@ -37,6 +37,7 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         }
         verify(all('SELECT * FROM users ORDER BY id')===$beforeUsers,'Rejected account edits leave data unchanged');
         setting_write('portal_sync_state',json_encode(['connection'=>portal_sso_fingerprint($c),'checked'=>time(),'ok'=>true]));
+        setting_write(portal_identity_key($c,'http-admin'),json_encode(['id'=>1,'email'=>one('SELECT email FROM users WHERE id=1')['email'],'sub'=>'http-admin']));
         $team=$request('/index.php?page=users',null,null,false,$https);
         verify(str_contains($team['body'],'name="action" value="portal_role"')&&!str_contains($team['body'],'name="action" value="user_create"')&&!str_contains($team['body'],'name="action" value="user_update"'),'Coupled team offers roles including own administrator without local account editors');
         $r = $request('/index.php?page=users',['action'=>'portal_role','csrf'=>$csrf,'user_id'=>1,'role'=>'member'],null,false,$https);

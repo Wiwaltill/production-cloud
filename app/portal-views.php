@@ -26,20 +26,21 @@ function render_portal_services(): void {
 </ul></div>
 <?php }
 function render_portal_users(array $actor): void {
-    $synced = portal_sync_team(); $users = all('SELECT id,name,email,role,active FROM users ORDER BY name,id');
-    $admins = array_map(fn($row)=>(int)$row['id'],all("SELECT id FROM users WHERE role='admin' AND active=1 ORDER BY id")); ?>
+    require_once __DIR__.'/AccountUi.php';
+    $synced = portal_sync_team(); $users = array_values(array_filter(all('SELECT id,name,email,role,active FROM users ORDER BY name,id'),fn($u)=>portal_user_connected((int)$u['id'])));
+    $admins = array_map(fn($row)=>(int)$row['id'],array_filter($users,fn($u)=>$u['role']==='admin'&&!empty($u['active']))); ?>
 <div class="mb-4"><h1 class="h3">Team</h1><p class="text-body-secondary">Konten und Profile werden im Produktionsportal verwaltet. Hier vergibst du Rollen; Produktionsfreigaben bleiben bei der jeweiligen Produktion.</p></div>
 <?php if(!$synced): ?><p class="alert alert-warning">Portal-Konten konnten gerade nicht synchronisiert werden. Bestehende Konten und Rollen bleiben erhalten.</p><?php endif ?>
 <div class="suite-team vstack gap-3"><section class="card card-body"><h2 class="h5">Konten</h2>
 <?php foreach($users as $account): $last=$admins===[(int)$account['id']]; ?>
-<?php form_start('portal_role'); ?><div data-suite-account-content><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><strong><?= e($account['name']) ?></strong><div class="small text-body-secondary"><?= e(portal_account_label($account)) ?></div><label class="form-label mt-2">Rolle<select class="form-select" name="role"><?php foreach(ROLES as $key=>$label): ?><option value="<?= e($key) ?>" <?= $key===$account['role']?'selected':'' ?><?= $last&&$key!=='admin'?' disabled':'' ?>><?= e($label) ?></option><?php endforeach ?></select></label><button class="btn btn-outline-secondary">Speichern</button><?php if($last): ?><p class="small text-body-secondary">Mindestens ein aktiver Administrator muss erhalten bleiben.</p><?php endif ?></div></form>
-<?php endforeach ?></section><section class="card card-body"><h2 class="h5">Rollen</h2><p class="small">Admins verwalten alle Produktionen und das System. Nutzer bearbeiten alle Produktionen. Freelancer sehen ausdrücklich freigegebene Produktionen.</p></section><section class="card card-body"><h2 class="h5">Lokaler Zugang</h2><p class="small text-body-secondary mb-0">Bei aktivem SSO sind lokale Anmeldungen gesperrt. Profil und Passwort werden im Produktionsportal verwaltet.</p></section></div>
+<div class="suite-account-row"><?php form_start('portal_role'); ?><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><input type="hidden" name="status_present" value="1"><?php PortalSuiteUi\AccountUi::row(['name'=>$account['name'],'username'=>portal_account_label($account),'email'=>$account['email'],'self'=>(int)$account['id']===(int)$actor['id']],fn()=>PortalSuiteUi\AccountUi::controls(['name'=>$account['name'],'roles'=>['admin'=>'Admin','member'=>'Nutzer','freelancer'=>'Freelancer'],'role'=>$account['role'],'active'=>$account['active'],'disabled'=>(int)$account['id']===(int)$actor['id']])); ?></form></div>
+<?php endforeach ?></section><section class="card card-body"><h2 class="h5">Rollen</h2><p class="small">Admins verwalten alle Produktionen und das System. Nutzer bearbeiten alle Produktionen. Freelancer sehen ausdrücklich freigegebene Produktionen.</p></section></div>
 
 <?php }
-function render_portal_profile(array $user): void { $c=portal_sso_config(); ?>
-<div class="suite-profile"><h1 class="h3">Mein Profil</h1><p class="text-body-secondary">Die Profilverwaltung ist bei gekoppeltem SSO schreibgeschützt.</p><section class="card card-body"><div class="d-flex flex-wrap align-items-center gap-3"><?php render_avatar($user,true); ?><div class="flex-grow-1 text-break"><strong><?= e($user['name']) ?></strong><p class="text-body-secondary mb-0"><?= e(portal_account_label($user)) ?></p></div></div><p class="mt-3 mb-0">Profil und Passwort werden im Produktionsportal verwaltet.</p><?php if($c): ?><a class="btn btn-outline-primary align-self-start mt-3" href="<?= e($c['portal_url']) ?>" target="_blank" rel="noopener noreferrer">Produktionsportal öffnen<span class="visually-hidden"> (öffnet in einem neuen Tab)</span></a><?php endif ?></section>
-</div>
-<?php }
+function render_portal_profile(array $user): void {
+    require_once __DIR__.'/AccountUi.php';$c=portal_sso_config();$label=portal_account_label($user);
+    PortalSuiteUi\AccountUi::profile(['name'=>$user['name'],'username'=>$label==='Portal-Konto'?'':$label,'email'=>$_SESSION['portal_profile_email']??'','avatar'=>user_avatar_key((int)$user['id'])!==''?url(['page'=>'avatar']):'','role'=>['admin'=>'Admin','member'=>'Nutzer','freelancer'=>'Freelancer'][$user['role']]??$user['role'],'sso'=>true],$c['portal_url']??null);
+}
 function render_portal_brand_controls(array $s): void {
     $c=portal_sso_config();$options=portal_brand_options();$brand=$c['branding']??[];
     $portalLogo=!empty($brand['logo_key'])?url(['page'=>'logo','source'=>'portal']):'';

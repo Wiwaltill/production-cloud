@@ -16,7 +16,7 @@ function run_portal_account_checks(): void {
         $identity = ['iss' => $c['portal_url'], 'sub' => 'portal-test-1', 'name' => 'Alex Admin', 'email' => 'user0@example.invalid', 'username'=>'alex.portal'];
         $user = portal_local_user($c, $identity); $ids[] = (int)$user['id'];
         ob_start(); render_account($user); $accountHtml = ob_get_clean();
-        verify(str_contains($accountHtml, 'Profil und Passwort werden im Produktionsportal verwaltet.') && !str_contains($accountHtml, 'name="current_password"'), 'Managed portal account cannot edit a local password');
+        verify(str_contains($accountHtml, 'Profil im Produktionsportal verwalten') && !str_contains($accountHtml, 'name="current_password"'), 'Managed portal account cannot edit a local password');
         verify($user['role'] === 'freelancer' && (int)$user['must_change_password'] === 0 && $user['password_hash'] === '!', 'New portal accounts have read-only role and no local password');
         verify((int)$user['id'] !== 1 && $user['email'] !== 'user0@example.invalid', 'Portal never merges accounts by supplied email or name');
         denied(fn() => production(1, $user), 403, 'New portal account has no production access');
@@ -32,13 +32,13 @@ function run_portal_account_checks(): void {
         $admin = one('SELECT * FROM users WHERE id = 1');
         $mapped = portal_local_user($c, ['iss'=>$c['portal_url'],'sub'=>'existing-admin','name'=>'Do not overwrite local name']);
         verify($mapped === $admin && !portal_user_managed(1), 'Explicit mapping retains existing account data and administrator role');
+        verify(portal_user_connected(1)&&portal_user_connected((int)$user['id'])&&!portal_user_connected(2),'Connected account filtering includes explicit mappings and excludes unrelated local accounts');
         verify(!array_key_exists('portal_connection', settings()) && !array_filter(array_keys(settings()),fn($key)=>str_starts_with($key,'portal_')), 'Private coupling key and identity mappings never enter public settings');
 
         try { portal_role_update($admin,1,'member'); verify(false,'Last administrator protected'); } catch(InvalidArgumentException $e){verify(true,'Role change cannot remove last active administrator');}
         portal_role_update($admin,(int)$user['id'],'admin');
         query('UPDATE users SET active = 1 WHERE id = ?',[$user['id']]);
-        portal_role_update($admin,1,'member');
-        verify(one('SELECT role FROM users WHERE id = 1')['role']==='member','Signed-in administrator can change their own role when another active admin exists');
+        try{portal_role_update($admin,1,'member');verify(false,'Self administrator protected');}catch(InvalidArgumentException $e){verify(one('SELECT role FROM users WHERE id = 1')['role']==='admin','Signed-in administrator cannot remove their own administrator access');}
         query("UPDATE users SET role='admin' WHERE id=1");
         $before = settings(); $_SERVER['HTTPS']='on';
         $branded=array_replace($c,['use_branding'=>true,'branding'=>['company_name'=>'Portal Company','primary_color'=>'#f3941e','header_color'=>'#213d4c','logo_key'=>'']]);

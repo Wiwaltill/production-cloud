@@ -184,7 +184,7 @@ function portal_login_route(): never {
         $identity=PortalSuiteSaml\SamlSp::identity($claim,portal_sso_request($c,'saml-session',['code'=>$claim['code'],'sub'=>$claim['sub']]),$c['portal_url']);
         $user = portal_local_user($c, $identity);
         remember_forget(); session_regenerate_id(true);
-        $_SESSION = ['portal_saml'=>$_SESSION['portal_saml']??[], 'user_id' => (int)$user['id'], 'auth_hash' => hash('sha256', $user['password_hash']), 'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'portal_auth' => portal_sso_fingerprint($c), 'portal_subject' => $identity['sub']];
+        $_SESSION = ['portal_saml'=>$_SESSION['portal_saml']??[], 'user_id' => (int)$user['id'], 'auth_hash' => hash('sha256', $user['password_hash']), 'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'portal_auth' => portal_sso_fingerprint($c), 'portal_subject' => $identity['sub'],'portal_profile_email'=>is_string($identity['email']??null)?mb_substr($identity['email'],0,254):''];
         $services = portal_services_identity($c, $identity);
         if ($services !== null) $_SESSION['portal_service_menu'] = $services;
         header('Location: '.PortalSuiteSaml\SamlSp::returnTarget($claim['return_to'],url()),true,303);exit;
@@ -345,18 +345,29 @@ function portal_account_label(array $user): string {
     $username = one('SELECT setting_value FROM settings WHERE setting_key = ?', ['portal_username_' . $user['id']])['setting_value'] ?? '';
     return $username !== '' ? $username : (portal_user_managed((int)$user['id']) ? 'Portal-Konto' : $user['email']);
 }
-function portal_role_update(array $actor, int $id, string $role): void {
+// Includes explicit mappings of pre-existing accounts, without changing their credentials.
+function portal_user_connected(int $id): bool {
+    $c=portal_sso_config();if(!$c)return portal_user_managed($id);
+    foreach(all("SELECT setting_key,setting_value FROM settings WHERE setting_key LIKE 'portal_i_%'") as $row){
+        $mapping=json_decode($row['setting_value'],true);
+        if(is_array($mapping)&&(int)($mapping['id']??0)===$id&&is_string($mapping['sub']??null)&&hash_equals(portal_identity_key($c,$mapping['sub']),$row['setting_key']))return true;
+    }
+    return false;
+}
+function portal_role_update(array $actor, int $id, string $role, ?bool $active=null): void {
     require_admin($actor);
     if (!isset(ROLES[$role])) throw new InvalidArgumentException('Ungültige Rolle.');
-    if (!portal_accounts_locked() && !portal_user_managed($id)) throw new InvalidArgumentException('Dieses Konto wird lokal verwaltet.');
+    if (!portal_user_connected($id)) throw new InvalidArgumentException('Dieses Konto wird lokal verwaltet.');
     db()->beginTransaction();
     try {
-        $admins = array_map(fn($row) => (int)$row['id'], all("SELECT id FROM users WHERE role = 'admin' AND active = 1 ORDER BY id FOR UPDATE"));
+        $admins = array_map(fn($row) => (int)$row['id'], array_filter(all("SELECT id FROM users WHERE role = 'admin' AND active = 1 ORDER BY id FOR UPDATE"),fn($u)=>!portal_sso_enabled(portal_sso_config())||portal_user_connected((int)$u['id'])));
         if (!in_array((int)$actor['id'], $admins, true)) fail(403, 'Nur ein aktiver Administrator kann Rollen ändern.');
         $target = one('SELECT * FROM users WHERE id = ? FOR UPDATE', [$id]);
         if (!$target) throw new InvalidArgumentException('Konto nicht gefunden.');
-        if ($role !== 'admin' && $admins === [$id]) throw new InvalidArgumentException('Mindestens ein aktiver Administrator muss erhalten bleiben.');
-        query('UPDATE users SET role = ? WHERE id = ?', [$role, $id]); db()->commit();
+        $active??=(bool)$target['active'];
+        if($id===(int)$actor['id']&&($role!=='admin'||!$active))throw new InvalidArgumentException('Der eigene Admin-Zugang muss aktiv bleiben.');
+        if (($role !== 'admin'||!$active) && $admins === [$id]) throw new InvalidArgumentException('Mindestens ein aktiver Administrator muss erhalten bleiben.');
+        query('UPDATE users SET role = ?, active = ? WHERE id = ?', [$role, (int)$active, $id]); db()->commit();
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
 }
 function portal_sync_team(): bool {
