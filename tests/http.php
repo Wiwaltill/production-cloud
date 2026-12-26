@@ -57,6 +57,8 @@ function run_http_checks(string $configPath): void {
             return ['status' => (int)$status[1], 'body' => $result, 'headers' => $responseHeaders, 'json' => $async ? json_decode($result, true) : null];
         };
         $token = function (string $html): string { if (!preg_match('/name="csrf" value="([a-f0-9]+)"/', $html, $m)) throw new RuntimeException('Missing CSRF token.'); return $m[1]; };
+        $theme = $request('/index.php?page=theme'); verify($theme['status']===200 && str_contains($theme['body'],'--bs-primary:') && !str_contains($theme['body'],'password'),'Anonymous login branding is served as local CSS without account data');
+        $themePost = $request('/index.php?page=theme',['action'=>'login']); verify($themePost['status']===405,'Public branding CSS does not accept POST actions');
         $places = $request('/index.php?page=place-search&q=Berlin'); verify($places['status'] === 401 && json_decode($places['body'], true)['ok'] === false, 'Place search requires authentication and returns JSON');
         $r = $request('/index.php'); verify($r['status'] === 200 && str_contains($r['body'], 'data-portal-login'), 'HTTP login renders'); $csrf = $token($r['body']);
         $anonymousUpload = $request('/index.php', ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1], null, true);

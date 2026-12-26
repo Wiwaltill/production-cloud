@@ -43,6 +43,10 @@ try {
     capture_instance_url($user);
     if ($user) portal_refresh();
     $page = defined('PRODUCTION_CLOUD_PORTAL_CALLBACK') ? 'portal-login' : (string)($_GET['page'] ?? 'dashboard');
+    if ($page === 'theme') {
+        if(!in_array($_SERVER['REQUEST_METHOD']??'GET',['GET','HEAD'],true)){header('Allow: GET, HEAD');http_response_code(405);exit;}
+        header('Content-Type: text/css; charset=utf-8'); echo bootstrap_theme(portal_display_settings(settings())['accent'], portal_display_settings(settings())['header_color']); exit;
+    }
     if($page==='settings')require dirname(__DIR__).'/app/portal-pairing-adapter.php';
     if ($page === 'updates' && $user) { require_admin($user); require dirname(__DIR__) . '/app/updater.php'; exit; }
     if ($page === 'm32-companions') m32_show_companions_route($user);
@@ -95,9 +99,7 @@ try {
         $path = storage_path($key); $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
         stream_file($path, 'Logo', $mime ?: 'application/octet-stream', true);
     }
-    if ($page === 'theme') {
-        header('Content-Type: text/css; charset=utf-8'); echo bootstrap_theme(portal_display_settings(settings())['accent'], portal_display_settings(settings())['header_color']); exit;
-    }
+
     // Buffer HTML until access checks/rendering succeed, so errors retain their HTTP status.
     ob_start(); $renderBuffer = true;
     render_header($user, $page);
