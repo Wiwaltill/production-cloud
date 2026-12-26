@@ -46,6 +46,15 @@ $_SESSION['portal_service_menu']['status']='unavailable';$_SESSION['portal_servi
 check(portal_services_status($portalTest)['message']==='HTTP 503','Service failure is visible instead of appearing as an empty authorization list');
 unset($_SESSION['portal_service_menu']);
 check(portal_services_status($portalTest)['state']==='login','Missing services credentials request a fresh portal sign-in');
+$launchPrefix=$portalTest['portal_url'].(str_contains($portalTest['portal_url'],'?')?'&':'?').'launch=';
+$launchReply=['issuer'=>$portalTest['portal_url'],'client_id'=>$portalTest['client_id'],'services'=>[['name'=>'Tool','url'=>'https://tool.example.org/admin','launch_url'=>$launchPrefix.'client%3Aexample']]];
+check((portal_services_reply($portalTest,$launchReply))[0]['url']===$launchPrefix.'client%3Aexample','Service menu uses portal transition');
+foreach (['https://other.example.org/?launch=client%3Aexample',$launchPrefix.'client%3Aexample&url=https://other.example.org/',$launchPrefix.'client%3Aexample#fragment',$launchPrefix.'client%3Aexample/extra',[],null] as $unsafeLaunch){
+    $launchReply['services'][0]['launch_url']=$unsafeLaunch;
+    check(portal_services_reply($portalTest,$launchReply)===[],'Untrusted launch endpoint rejected');
+}
+unset($launchReply['services'][0]['launch_url']);
+check((portal_services_reply($portalTest,$launchReply))[0]['url']==='https://tool.example.org/admin','Older portal response remains compatible');
 $pending = portal_sso_pending($portalTest); $code = str_repeat('c', 64);
 check($pending['state'] !== $pending['verifier'] && portal_sso_token($pending['state']) && portal_sso_token($pending['verifier']), 'Portal state and verifier are independent secure tokens');
 check(portal_sso_validate_pending($portalTest, $pending, $pending['state'], $code) === ['code' => $code, 'verifier' => $pending['verifier']], 'Portal exchange sends the original verifier with the one-time code');
