@@ -321,3 +321,7 @@ In WING-Vorschauen lassen sich ausgegraute OFF-/Unbelegt-Strips über „Ausgegr
 Der WING-Filter erfasst auch als „Standard“ gekennzeichnete Kanäle ohne eigenen Namen, aktive Bearbeitung oder geöffneten Fader. Benannte beziehungsweise erkennbar bearbeitete Kanäle werden von dieser Standard-Heuristik nicht ausgegraut; alle ausgegrauten Einträge lassen sich jederzeit wieder einblenden.
 
 Der Filter „Ausgegraute ausblenden“ wird im Browser gespeichert und funktioniert auch für M32/X32. Benannte, eingerichtete WING-Busse und Matrizen bleiben sichtbar; Main und DCA werden ebenfalls geprüft. DCA-Zuordnungen stammen aus den gespeicherten Tags bzw. SCN-Gruppenmasken.
+
+## Automatische Bereinigung nach Uploads
+
+Nach einem vollständig übertragenen und zweimal geprüften Programmstand läuft eine gedrosselte Hintergrundbereinigung. Nachweislich veralteter, unveränderter Programmcode wird außerhalb des Webroots gesichert; Nutzdaten und Konfiguration bleiben geschützt. Unbekannte Dateien werden nur privat protokolliert. Beim ersten Durchlauf entsteht zunächst die Ausgangsbasis. Das mitgelieferte `app/portal-updater/program-files.php` beim Upload mit übertragen. [Betrieb und Entwicklungsregeln](https://github.com/Wiwaltill/sso/blob/main/integrations/background-cleanup.md).
