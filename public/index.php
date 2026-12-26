@@ -24,6 +24,7 @@ try {
     session_start(['use_strict_mode' => 1, 'cookie_httponly' => 1, 'cookie_secure' => $c['secure_cookies'], 'cookie_samesite' => 'Lax', 'cookie_path' => ($c['base_path'] ?: '') . '/']);
     if (!isset($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
     // Expire idle sessions and invalidate sessions after a password reset/change.
+    if(($_SERVER['HTTP_X_PORTAL_SESSION_CHECK']??'')==='1')unset($_SESSION['portal_access_check']);
     $user = current_user();
     if ($user && ((isset($_SESSION['last_seen']) && $_SESSION['last_seen'] < time() - 7200) || (isset($_SESSION['auth_hash']) && !hash_equals($_SESSION['auth_hash'], hash('sha256', $user['password_hash']))))) {
         unset($_SESSION['user_id'], $_SESSION['auth_hash']); $user = null; session_regenerate_id(true);
@@ -32,13 +33,14 @@ try {
         $portal = portal_sso_config();
         $binding = $portal && is_string($_SESSION['portal_subject'] ?? null) ? one('SELECT setting_value FROM settings WHERE setting_key = ?', [portal_identity_key($portal, $_SESSION['portal_subject'])]) : null;
         $binding = json_decode($binding['setting_value'] ?? '', true);
-        if (!portal_sso_enabled($portal) || !hash_equals($_SESSION['portal_auth'], portal_sso_fingerprint($portal)) || ($binding['id'] ?? null) !== (int)$user['id'] || ($binding['email'] ?? null) !== $user['email'] || !PortalSessionAccess\allowed($portal, $_SESSION['portal_subject'] ?? null, portal_sso_fingerprint($portal), 'portal_sso_request')) {
-            $_SESSION = ['csrf' => bin2hex(random_bytes(32))]; $user = null; session_regenerate_id(true);
+        if (!portal_sso_enabled($portal) || !hash_equals($_SESSION['portal_auth'], portal_sso_fingerprint($portal)) || ($binding['id'] ?? null) !== (int)$user['id'] || ($binding['email'] ?? null) !== $user['email'] || !PortalSessionAccess\sessionAllowed($portal, $_SESSION['portal_subject'] ?? null, portal_sso_fingerprint($portal), 'portal_sso_request',null,$_SESSION['portal_service_menu']['ticket']??null)) {
+            $_SESSION = ['csrf' => bin2hex(random_bytes(32)),'signed_out'=>true]; $user = null; session_regenerate_id(true);
         }
     }
     $portalConfigured=!empty(portal_sso_config()['enabled']);
     if($portalConfigured && $user && !isset($_SESSION['portal_auth'])) {unset($_SESSION['user_id'],$_SESSION['auth_hash']);$user=null;}
     if (!$user && !$portalConfigured) $user = remember_restore();
+    if(($_SERVER['HTTP_X_PORTAL_SESSION_CHECK']??'')==='1'){header('Cache-Control: no-store');header('Content-Type: application/json');echo json_encode(['active'=>$user!==null,'sso'=>isset($_SESSION['portal_auth'])]);exit;}
     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
     capture_instance_url($user);
     if ($user) portal_refresh();
