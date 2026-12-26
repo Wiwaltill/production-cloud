@@ -43,6 +43,7 @@ try {
     capture_instance_url($user);
     if ($user) portal_refresh();
     $page = defined('PRODUCTION_CLOUD_PORTAL_CALLBACK') ? 'portal-login' : (string)($_GET['page'] ?? 'dashboard');
+    if($page==='settings')require dirname(__DIR__).'/app/portal-pairing-adapter.php';
     if ($page === 'updates' && $user) { require_admin($user); require dirname(__DIR__) . '/app/updater.php'; exit; }
     if ($page === 'm32-companions') m32_show_companions_route($user);
     if ($page === 'scene-selection') scene_selection_route($user);

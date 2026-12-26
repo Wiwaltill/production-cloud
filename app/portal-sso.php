@@ -131,7 +131,7 @@ function portal_sso_save(array $input): void {
     } else { $c['branding'] = $old['branding'] ?? []; $c['confirmed_at'] = $old['confirmed_at'] ?? 0; }
     setting_write('portal_connection', json_encode($c, JSON_THROW_ON_ERROR));
 }
-function portal_local_user(array $c, array $identity): array {
+function portal_local_user(array $c, array $identity, bool $setupImport = false): array {
     if (($identity['iss'] ?? null) !== $c['portal_url']) throw new InvalidArgumentException('Die Portalidentität stammt nicht vom gekoppelten Portal.');
     $sub = portal_subject($identity['sub'] ?? null); $key = portal_identity_key($c, $sub);
     $name = $identity['name'] ?? '';
@@ -141,7 +141,7 @@ function portal_local_user(array $c, array $identity): array {
         // Serialize imports and callbacks; never let a stale connection create accounts.
         $stored = one('SELECT setting_value FROM settings WHERE setting_key = ? FOR UPDATE', ['portal_connection']);
         $fresh = json_decode($stored['setting_value'] ?? '', true);
-        if (!$fresh || !hash_equals(portal_sso_fingerprint($fresh), portal_sso_fingerprint($c)) || empty($fresh['enabled'])) throw new InvalidArgumentException('Die Portalverbindung wurde geändert oder deaktiviert.');
+        if (!$fresh || !hash_equals(portal_sso_fingerprint($fresh), portal_sso_fingerprint($c)) || (empty($fresh['enabled']) && !$setupImport)) throw new InvalidArgumentException('Die Portalverbindung wurde geändert oder deaktiviert.');
         $record = one('SELECT setting_value FROM settings WHERE setting_key = ?', [$key]);
         $mapping = json_decode($record['setting_value'] ?? '', true);
         if ($mapping) {
@@ -192,13 +192,13 @@ function portal_login_route(): never {
     catch (Throwable $e) { error_log('Production Cloud: Portalanmeldung fehlgeschlagen.'); $_SESSION['portal_login_error'] = 'Die Portalanmeldung ist derzeit nicht verfügbar.'; }
     redirect(['page' => 'login', 'local' => '1']);
 }
-function portal_account_sync(array $c): int {
+function portal_account_sync(array $c, bool $setupImport = false): int {
     $reply = portal_sso_request($c, 'accounts');
     if (($reply['issuer'] ?? null) !== $c['portal_url'] || ($reply['client_id'] ?? null) !== $c['client_id'] || !is_array($reply['accounts'] ?? null)) throw new InvalidArgumentException('Die Kontoliste konnte nicht bestätigt werden.');
     $count = 0;
     foreach ($reply['accounts'] as $account) {
         if (!is_array($account)) continue;
-        portal_local_user($c, ['iss' => $c['portal_url']] + $account); $count++;
+        portal_local_user($c, ['iss' => $c['portal_url']] + $account, $setupImport); $count++;
     }
     return $count;
 }
@@ -212,8 +212,9 @@ function portal_sso_action(string $action, array $user): void {
             $c['branding'] = portal_connection_check($c); $c['confirmed_at'] = time();
             setting_write('portal_connection', json_encode($c, JSON_THROW_ON_ERROR));
         } elseif ($action === 'portal_sync') {
-            if (!portal_sso_enabled($c)) throw new InvalidArgumentException('Bitte zuerst SSO aktivieren.');
-            portal_account_sync($c);
+            if (!$c || !portal_sso_https()) throw new InvalidArgumentException('Bitte zuerst eine geprüfte HTTPS-Kopplung speichern.');
+            // Explicit admin-only import also prepares roles before SSO activation.
+            portal_account_sync($c, true);
         } elseif ($action === 'portal_map') {
             if (!$c) throw new InvalidArgumentException('Bitte zuerst die Portalverbindung einrichten.');
             $sub = portal_subject($_POST['portal_subject'] ?? null);

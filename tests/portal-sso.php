@@ -5,6 +5,12 @@ function run_portal_account_checks(): void {
     $c = ['portal_url' => 'https://portal.example.invalid/index.php', 'client_id' => str_repeat('a',64), 'key' => str_repeat('b',64), 'enabled' => true, 'use_branding' => false];
     $ids = [];
     try {
+        $inactive=array_replace($c,['enabled'=>false]);
+        setting_write('portal_connection',json_encode($inactive));
+        $setupIdentity=['iss'=>$c['portal_url'],'sub'=>'setup-fixture','name'=>'Setup Member','username'=>'setup.member'];
+        try{portal_local_user($inactive,$setupIdentity);verify(false,'Inactive SSO must not accept normal provisioning');}catch(InvalidArgumentException $e){verify(true,'Inactive SSO still rejects normal login provisioning');}
+        $prepared=portal_local_user($inactive,$setupIdentity,true);$ids[]=(int)$prepared['id'];
+        verify($prepared['role']==='freelancer'&&$prepared['password_hash']==='!'&&!portal_sso_config()['enabled'],'Admin setup import creates minimal accounts while login remains disabled');
         setting_write('portal_connection', json_encode($c));
         try{login_action();verify(false,'Enabled SSO must reject local password login');}catch(InvalidArgumentException $e){verify(str_contains($e->getMessage(),'Produktionsportal'),'Enabled SSO rejects local login before password verification');}
         $identity = ['iss' => $c['portal_url'], 'sub' => 'portal-test-1', 'name' => 'Alex Admin', 'email' => 'user0@example.invalid', 'username'=>'alex.portal'];
@@ -48,6 +54,7 @@ function run_portal_account_checks(): void {
         query('UPDATE settings SET setting_value=? WHERE setting_key=?',[$before['accent'],'accent']);query('UPDATE settings SET setting_value=? WHERE setting_key=?',[$before['header_color'],'header_color']);
         unset($_SERVER['HTTPS']);
         $changed = $c; $changed['key'] = str_repeat('c',64); setting_write('portal_connection',json_encode($changed));
+        try { portal_local_user($c, ['iss'=>$c['portal_url'],'sub'=>'stale-setup'],true); verify(false,'Stale setup import rejected'); } catch (InvalidArgumentException $e) { verify(true,'Setup import also rejects changed connections'); }
         try { portal_local_user($c, ['iss'=>$c['portal_url'],'sub'=>'stale']); verify(false,'Stale connection rejected'); } catch (InvalidArgumentException $e) { verify(true,'Changed connection blocks stale callbacks before provisioning'); }
     } finally {
         query("UPDATE users SET role='admin' WHERE id=1");
