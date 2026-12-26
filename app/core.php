@@ -3,8 +3,20 @@ declare(strict_types=1);
 require_once __DIR__.'/local-login.php';
 require_once __DIR__.'/portal-session-access.php';
 require_once __DIR__.'/portal-updater/maintenance.php';
+function updater_state_path(array $configuration): string {
+ $root=realpath(dirname(__DIR__));$storage=realpath($configuration['storage']??dirname(__DIR__).'/storage');$public=realpath(dirname(__DIR__).'/public');
+ if($storage&&($storage===$root||str_starts_with($storage,$root.'/'))&&$storage!==$public&&!str_starts_with($storage,$public.'/'))return $storage.'/.portal-updater';
+ return $root.'/.portal-updater';
+}
+
 $updaterConfigFile=defined('PRODUCTION_CLOUD_CONFIG')?PRODUCTION_CLOUD_CONFIG:dirname(__DIR__).'/config.local.php';
-if(is_file($updaterConfigFile)) { $updaterConfig=require $updaterConfigFile; $updaterState=($updaterConfig['storage']??dirname(__DIR__).'/storage').'/.portal-updater'; PortalSuiteUpdater\maintenance($updaterState,(in_array($_GET['page']??'',['updates','forgot','reset','portal-login'],true)||($_POST['action']??'')==='login'||defined('PRODUCTION_CLOUD_PORTAL_CALLBACK')), 'index.php?page=updates'); }
+if(is_file($updaterConfigFile)) {
+ $updaterConfig=require $updaterConfigFile;$updaterState=updater_state_path($updaterConfig);
+ $legacyUpdaterState=($updaterConfig['storage']??dirname(__DIR__).'/storage').'/.portal-updater';
+ $updaterRecovery=in_array($_GET['page']??'',['updates','forgot','reset','portal-login'],true)||($_POST['action']??'')==='login'||defined('PRODUCTION_CLOUD_PORTAL_CALLBACK');
+ if($legacyUpdaterState!==$updaterState)PortalSuiteUpdater\maintenance($legacyUpdaterState,$updaterRecovery,'index.php?page=updates');
+ PortalSuiteUpdater\maintenance($updaterState,$updaterRecovery,'index.php?page=updates');
+}
 if(PHP_SAPI!=='cli' && is_file(__DIR__.'/portal-updater'.'/cleanup.php') && is_file(__DIR__.'/portal-updater'.'/program-files.php'))try{
     require_once __DIR__.'/portal-updater'.'/cleanup.php';
     \PortalSuiteMaintenance\Cleanup::register(['root'=>dirname(__DIR__),'webroot'=>dirname(__DIR__).'/public','state'=>$updaterState??'','protected_roots'=>[$updaterConfig['storage']??'', $updaterConfigFile]]);
