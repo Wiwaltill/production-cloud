@@ -56,7 +56,7 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         $c['enabled']=true;setting_write('portal_connection',json_encode($c));
         foreach(['/index.php?page=login','/index.php?page=account'] as $path){
             $r=$request($path,null,null,false,$https);
-            verify($r['status']===200 && str_contains($r['body'],'Du bist abgemeldet.') && str_contains($r['body'],'Mit Produktionsportal anmelden') && !str_contains($r['body'],'name="password"'),'Signed-out device stays logged out with active SSO, without local bypass');
+            verify($r['status']===200 && str_contains($r['body'],'Du bist abgemeldet.') && str_contains($r['body'],'Erneut anmelden') && str_contains($r['body'],'Überall abmelden') && str_contains($r['body'],'page=logout') && !str_contains($r['body'],'name="password"'),'Signed-out device stays logged out with active SSO, without local bypass');
         }
         $r=$request('/portal-login',null,null,false,$https);
         verify($r['status']===303,'Explicit portal sign-in restarts authentication after logout');

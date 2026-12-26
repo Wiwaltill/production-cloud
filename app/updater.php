@@ -6,7 +6,7 @@ $updateState=PortalSuiteUpdater\run([
  'name'=>'Production Cloud','repository'=>'Wiwaltill/production-cloud','manifest'=>'portal-version.json',
  'allowed'=>['app/','public/','bin/','config.example.php','schema.sql','portal-version.json','.htaccess','LICENSE','README.md'],
  'protected'=>['config.local.php','storage/'],
- 'required'=>['public/assets/native-submit.mjs','app/saml/SamlSp.php','app/saml/vendor/autoload.php','app/saml/vendor/onelogin/php-saml/src/Saml2/Response.php','public/assets/suite-ui.js','public/assets/suite-ui.css','app/portal-session-access.php','app/portal-updater/footer.php','public/assets/updater-ui.js','public/index.php','app/core.php','app/portal-updater/maintenance.php','app/portal-updater/engine.php','app/portal-updater/controller.php','app/portal-updater/view.php','app/portal-updater/ui.js','portal-version.json'],
+ 'required'=>['app/saml/AuthUi.php','public/assets/native-submit.mjs','app/saml/SamlSp.php','app/saml/vendor/autoload.php','app/saml/vendor/onelogin/php-saml/src/Saml2/Response.php','public/assets/suite-ui.js','public/assets/suite-ui.css','app/portal-session-access.php','app/portal-updater/footer.php','public/assets/updater-ui.js','public/index.php','app/core.php','app/portal-updater/maintenance.php','app/portal-updater/engine.php','app/portal-updater/controller.php','app/portal-updater/view.php','app/portal-updater/ui.js','portal-version.json'],
  'url'=>url(['page'=>'updates']),'is_admin'=>true,'csrf_name'=>'csrf','csrf'=>$_SESSION['csrf']
 ]);
 render_header($user,'updates');
