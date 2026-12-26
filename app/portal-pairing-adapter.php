@@ -4,7 +4,7 @@ require_once __DIR__.'/portal-pairing/Wizard.php';
 
 $pairOld=portal_sso_config();$pairBase=substr(portal_sso_callback_url(),0,-strlen('/portal-login'));
 PortalSuitePairing\Wizard::handle([
- 'admin'=>($user['role']??'')==='admin','actor'=>(string)($user['id']??''),'csrf'=>$_SESSION['csrf'],'csrf_name'=>'csrf',
+ 'admin'=>($user['role']??'')==='admin' && empty($user['must_change_password']),'actor'=>(string)($user['id']??''),'csrf'=>$_SESSION['csrf'],'csrf_name'=>'csrf',
  'application'=>'production-cloud','name'=>'Production Cloud','start'=>$pairBase.'/','callback'=>portal_sso_callback_url(),
  'return'=>url(['page'=>'settings']),'return_absolute'=>$pairBase.'/index.php?page=settings','team'=>url(['page'=>'team']),'script'=>'assets/portal-pairing.js',
  'current'=>$pairOld?['issuer'=>$pairOld['portal_url'],'client_id'=>$pairOld['client_id'],'key'=>$pairOld['key']]:null,

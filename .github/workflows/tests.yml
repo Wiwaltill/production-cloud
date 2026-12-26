@@ -76,7 +76,7 @@ jobs:
             php:8.2-cli sh -ec '
               docker-php-ext-install pdo_mysql
               find app public bin tests -name "*.php" -exec php -l {} \;
-              php tests/run.php
+              php tests/run.php && php tests/pairing-access.php
               php tests/installer.php
               php tests/integration.php
               php tests/installer-http.php
