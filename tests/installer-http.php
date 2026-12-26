@@ -54,7 +54,7 @@ try {
     rename($root . '/config.saved.php', $root . '/config.local.php');
     unlink($root . '/.install.complete');
     $r = $request('/install.php', $form); installer_http_check(str_contains($r['body'], 'Assistent gesperrt') && hash_file('sha256', $root . '/config.local.php') === $checksum, 'Existing configurations from earlier versions also block installer');
-    $r = $request('/index.php'); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'Willkommen zurück'), 'Installed application reaches login');
+    $r = $request('/index.php'); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'data-portal-login'), 'Installed application reaches login');
     $r = $request('/index.php', ['action' => 'login', 'csrf' => $token($r['body']), 'email' => 'setup@example.invalid', 'password' => 'installer-test-passphrase']); installer_http_check($r['status'] === 303, 'New administrator can sign in');
     $r = $request('/index.php'); installer_http_check($r['status'] === 200 && str_contains($r['body'], 'Produktionen im Blick.'), 'Freshly installed administrator reaches workspace');
     echo "\n$count installer HTTP checks passed (MariaDB).\n";

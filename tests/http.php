@@ -58,7 +58,7 @@ function run_http_checks(string $configPath): void {
         };
         $token = function (string $html): string { if (!preg_match('/name="csrf" value="([a-f0-9]+)"/', $html, $m)) throw new RuntimeException('Missing CSRF token.'); return $m[1]; };
         $places = $request('/index.php?page=place-search&q=Berlin'); verify($places['status'] === 401 && json_decode($places['body'], true)['ok'] === false, 'Place search requires authentication and returns JSON');
-        $r = $request('/index.php'); verify($r['status'] === 200 && str_contains($r['body'], 'Willkommen zurück'), 'HTTP login renders'); $csrf = $token($r['body']);
+        $r = $request('/index.php'); verify($r['status'] === 200 && str_contains($r['body'], 'data-portal-login'), 'HTTP login renders'); $csrf = $token($r['body']);
         $anonymousUpload = $request('/index.php', ['action' => 'upload', 'csrf' => $csrf, 'production_id' => 1], null, true);
         verify($anonymousUpload['status'] === 401 && $anonymousUpload['json']['ok'] === false, 'Background upload without login returns JSON authentication error');
         $anonymousAvatar = $request('/index.php?page=avatar'); verify($anonymousAvatar['status'] === 401, 'Profile images require authentication');
@@ -305,7 +305,8 @@ function run_http_checks(string $configPath): void {
         // Create freelancer grant, then verify web sessions enforce it on downloads too.
         query('INSERT INTO production_access (production_id, user_id) VALUES (1, 3)');
         $request('/index.php', ['action' => 'logout', 'csrf' => $csrf]);
-        $r = $request('/index.php'); $csrf = $token($r['body']);
+        $r = $request('/index.php'); verify(str_contains($r['body'],'data-portal-logout') && !str_contains($r['body'],'data-portal-login'),'Local logout shows an explicit re-login action');
+        $r = $request('/index.php?page=login&login=1'); $csrf = $token($r['body']);
         $request('/index.php', ['action' => 'login', 'csrf' => $csrf, 'email' => 'user2@example.invalid', 'password' => 'test-password-only']);
         $r = $request('/index.php'); $csrf = $token($r['body']);
         $disciplineForm['csrf'] = $csrf;
@@ -351,7 +352,7 @@ function run_http_checks(string $configPath): void {
         $r = $request('/index.php', ['action' => 'password', 'csrf' => $csrf, 'current_password' => 'test-password-only', 'password' => 'new-test-password-only', 'password_confirmation' => 'new-test-password-only']); verify($r['status'] === 303, 'HTTP password change succeeds');
         $r = $request('/index.php'); verify(str_contains($r['body'], 'Produktionen im Blick.'), 'HTTP password change preserves current session');
         query('UPDATE users SET password_hash = ? WHERE id = 3', [password_hash('reset-password-only', PASSWORD_DEFAULT)]);
-        $r = $request('/index.php'); verify(str_contains($r['body'], 'Willkommen zurück'), 'HTTP password reset invalidates existing session');
+        $r = $request('/index.php'); verify(str_contains($r['body'], 'data-portal-login'), 'HTTP password reset invalidates existing session');
     } catch (Throwable $e) {
         if (is_file($log)) fwrite(STDERR, file_get_contents($log));
         throw $e;

@@ -79,9 +79,9 @@ function run_password_reset_checks(callable $request, callable $token, array &$c
     $r = $request('/index.php?page=reset', $form);
     verify($r['status'] === 303 && password_verify('recovered-test-password-only', one('SELECT password_hash FROM users WHERE id = 4')['password_hash']) && !one('SELECT setting_key FROM settings WHERE setting_key = ?', ['password_reset_4']), 'Reset updates password and atomically consumes the link');
     verify(!one("SELECT setting_key FROM settings WHERE setting_key LIKE 'remember!_4!_%' ESCAPE '!'"), 'Recovery revokes remembered device credentials');
-    $r = $request('/index.php'); verify(str_contains($r['body'], 'Passwort gespeichert') && str_contains($r['body'], 'Willkommen zurück'), 'Recovery confirms success and requires a fresh login');
+    $r = $request('/index.php'); verify(str_contains($r['body'], 'Passwort gespeichert') && str_contains($r['body'], 'data-portal-login'), 'Recovery confirms success and requires a fresh login');
     $cookies = $oldCookies; $r = $request('/index.php');
-    verify(str_contains($r['body'], 'Willkommen zurück'), 'Recovery invalidates pre-existing sessions and remember cookies');
+    verify(str_contains($r['body'], 'data-portal-login'), 'Recovery invalidates pre-existing sessions and remember cookies');
     $request($link); $r = $request('/index.php?page=reset');
     verify(str_contains($r['body'], 'ungültig oder abgelaufen'), 'Consumed link cannot be reused');
     // Reset only the disposable fixture's recovery throttles to exercise expiry and delivery limits.
