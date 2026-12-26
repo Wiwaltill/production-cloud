@@ -52,7 +52,7 @@ function run_portal_http_checks(callable $request, callable $token, array &$cook
         $r=$request('/index.php',['action'=>'logout','csrf'=>$token($account['body'])],null,false,$https);
         verify($r['status']===303 && in_array('Location: /index.php?page=login',$r['headers'],true),'Logout ends at same-origin login instead of a SAML redirect chain');
         $login=$request('/index.php?page=login',null,null,false,$https);
-        verify($login['status']===200 && str_contains($login['body'],'Du bist abgemeldet.') && str_contains($login['body'],'name="password"'),'Standalone logout confirms success and offers local sign-in');
+        verify($login['status']===200 && str_contains($login['body'],'Du bist abgemeldet.') && str_contains($login['body'],'data-login-again') && !str_contains($login['body'],'data-logout-everywhere') && !str_contains($login['body'],'name="password"'),'Standalone logout confirms success and offers explicit local sign-in');
         $c['enabled']=true;setting_write('portal_connection',json_encode($c));
         foreach(['/index.php?page=login','/index.php?page=account'] as $path){
             $r=$request($path,null,null,false,$https);
