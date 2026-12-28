@@ -247,7 +247,16 @@ try {
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-job-tabs]').parentElement).display`),'block','Mobile job navigation remains available above the files');
       await send('Emulation.setDeviceMetricsOverride',{width:1280,height:1000,deviceScaleFactor:1,mobile:false});
       assert.ok(await evaluate(`(()=>{const side=document.querySelector('.production-workspace > aside').getBoundingClientRect(),main=document.querySelector('[data-production-content]').getBoundingClientRect();return side.right<=main.left && Math.abs(side.top-main.top)<2 && side.width<main.width/2;})()`),'Desktop jobs form a narrow left sidebar beside the main content');
-      assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-job-tabs]').parentElement).display`),'none','Desktop overview avoids duplicating the sidebar as tabs');
+      for(const width of [320,393,768,1024,1200,1280,1440]){
+        await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<768});
+        for(const theme of ['light','dark']){
+          await evaluate(`document.documentElement.dataset.bsTheme='${theme}'`);
+          assert.ok(await evaluate(`(()=>{const tabs=document.querySelector('[data-job-tabs]'),rect=tabs.getBoundingClientRect(),workspace=document.querySelector('.production-workspace').getBoundingClientRect();return rect.height>0 && rect.width>0 && rect.bottom<=workspace.top && rect.left>=0 && rect.right<=document.documentElement.clientWidth+1;})()`),'Production tabs remain visible above content at '+width+'px in '+theme);
+          assert.ok(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth+1`),'Production tabs do not widen the page at '+width+'px');
+        }
+      }
+      assert.equal(await evaluate(`document.querySelector('[data-job-tabs] [aria-current="page"]').textContent`),'Übersicht','Production overview retains the selected overview tab');
+      assert.ok(await evaluate(`document.querySelector('[data-job-tabs] a[href*="job="]')?.href.includes('page=production')`),'Top tabs link directly to the production subjobs');
       await send('Emulation.setDeviceMetricsOverride',{width:390,height:1000,deviceScaleFactor:1,mobile:false});
       await evaluate(`window.dispatchEvent(new Event('beforeprint'))`);
       assert.equal(await evaluate(`document.querySelector('.production-workspace > div > details').open`),true,'Print includes collapsed production notes');

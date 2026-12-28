@@ -108,7 +108,7 @@ function render_production(array $user): void {
     $j = !empty($_GET['job']) ? job((int)$_GET['job'], (int)$p['id']) : null; $edit = editor($user);
 ?>
 <?php render_production_heading($p); ?>
-<?php if (!$j): ?><div class="d-lg-none"><?php render_job_tabs($p, $jobs, $j); ?></div><?php else: render_job_tabs($p, $jobs, $j); endif; ?>
+<?php render_job_tabs($p, $jobs, $j); ?>
 <?php if (!$j): ?>
 <div class="row g-3 align-items-start mb-3 production-workspace">
 <aside class="col-12 col-lg-3 order-2 order-lg-1" aria-label="Unterjobs"><section class="card card-body" data-jobs><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="h5 mb-0">Unterjobs</h2><span class="badge text-bg-secondary" data-job-count><?= count($jobs) ?></span></div><p class="alert alert-info py-2" data-job-feedback role="status" aria-live="polite" hidden></p><div class="list-group list-group-flush" data-job-list><?php render_job_rows($p,$jobs); ?></div><?php if($edit): ?><details class="production-job-create mt-2"<?= !$jobs?' open':'' ?>><summary class="text-primary small">Unterjob hinzufügen</summary><?php render_job_create($p,!$jobs,$jobs); ?></details><?php endif ?></section></aside>
